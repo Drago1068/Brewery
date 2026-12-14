@@ -197,6 +197,8 @@ class RecipeIngredientInput(BaseModel):
     timing_minutes: int | None = Field(default=None, ge=0, le=10080)
     percentage: Decimal | None = Field(default=None, ge=0, le=100)
     notes: str | None = Field(default=None, max_length=2000)
+    hop_alpha_acid_percent: Decimal | None = Field(default=None, ge=0, le=100)
+    whirlpool_temperature_c: Decimal | None = Field(default=None, ge=0, le=100)
 
 
 class ProcessStepInput(BaseModel):

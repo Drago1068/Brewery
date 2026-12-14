@@ -32,11 +32,11 @@ class RecipeResponse(BaseModel):
     name: str
     version_id: uuid.UUID
     version_number: int
-    target_mash_temperature: Decimal
+    target_mash_temperature: Decimal | None
     mash_temperature_unit: str
-    target_mash_ph: Decimal
+    target_mash_ph: Decimal | None
     mash_ph_tolerance: Decimal
-    target_mash_gravity: Decimal
+    target_mash_gravity: Decimal | None
     mash_gravity_tolerance: Decimal
     planned_mash_duration_minutes: int
 

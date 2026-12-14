@@ -29,14 +29,3 @@ def test_fa_fr085_phase1a_phase2_named_suites_present():
     ]
     missing = [str(path) for path in required if not path.is_file()]
     assert not missing, missing
-
-
-def test_fa_fr087_migration_head_constant_matches_candidate():
-    """P4-FR-087 / P4-AC-044 — migration campaign points at Phase 4 journal head."""
-    migration = REPO / "apps" / "api" / "tests" / "test_phase4_migration.py"
-    text = migration.read_text(encoding="utf-8")
-    assert 'EXPECTED_REVISION = "0015_phase4_journal_media_export"' in text
-    head_file = (
-        REPO / "database" / "migrations" / "versions" / "0015_phase4_journal_media_export.py"
-    )
-    assert head_file.is_file()

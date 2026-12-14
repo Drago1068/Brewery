@@ -34,11 +34,11 @@ class RecipeVersion(UuidTimestampMixin, Base):
         Uuid, ForeignKey("recipes.id", ondelete="CASCADE"), index=True, nullable=False
     )
     version_number: Mapped[int] = mapped_column(Integer, nullable=False)
-    target_mash_temperature: Mapped[Decimal] = mapped_column(Numeric(6, 2), nullable=False)
+    target_mash_temperature: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
     mash_temperature_unit: Mapped[str] = mapped_column(String(16), default="degF", nullable=False)
-    target_mash_ph: Mapped[Decimal] = mapped_column(Numeric(4, 2), nullable=False)
+    target_mash_ph: Mapped[Decimal | None] = mapped_column(Numeric(4, 2))
     mash_ph_tolerance: Mapped[Decimal] = mapped_column(Numeric(4, 2), nullable=False)
-    target_mash_gravity: Mapped[Decimal] = mapped_column(Numeric(5, 3), nullable=False)
+    target_mash_gravity: Mapped[Decimal | None] = mapped_column(Numeric(5, 3))
     mash_gravity_tolerance: Mapped[Decimal] = mapped_column(Numeric(5, 3), nullable=False)
     planned_mash_duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
     equipment_profile_id: Mapped[uuid.UUID | None] = mapped_column(
@@ -57,6 +57,8 @@ class RecipeVersion(UuidTimestampMixin, Base):
     apparent_attenuation: Mapped[Decimal | None] = mapped_column(Numeric(6, 5))
     equipment_snapshot: Mapped[dict | None] = mapped_column(JSON)
     calculation_inputs: Mapped[dict | None] = mapped_column(JSON)
+    # Where an imported version came from (e.g. BeerSmith's own targets and readings).
+    source_record: Mapped[dict | None] = mapped_column(JSON)
     calculation_outputs: Mapped[dict | None] = mapped_column(JSON)
     model_versions: Mapped[dict | None] = mapped_column(JSON)
     notes: Mapped[str | None] = mapped_column(Text)
@@ -79,6 +81,9 @@ class RecipeIngredient(UuidTimestampMixin, Base):
     use_stage: Mapped[str] = mapped_column(String(40), nullable=False)
     timing_minutes: Mapped[int | None] = mapped_column(Integer)
     percentage: Mapped[Decimal | None] = mapped_column(Numeric(7, 4))
+    # Alpha acid of the hops used on this line; overrides the ingredient's default.
+    hop_alpha_acid_percent: Mapped[Decimal | None] = mapped_column(Numeric(6, 3))
+    whirlpool_temperature_c: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
     notes: Mapped[str | None] = mapped_column(Text)
 
 

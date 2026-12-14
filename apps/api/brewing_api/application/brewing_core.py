@@ -14,6 +14,7 @@ from calculations import (
     scale_quantity,
     strike_temperature_c,
     tinseth_ibu,
+    whirlpool_ibu,
     yeast_pitch_cells,
 )
 from sqlalchemy import func, select
@@ -44,6 +45,9 @@ from brewing_api.domain.recipes.models import (
     WaterProfileTarget,
 )
 from brewing_api.platform.time import utc_now
+
+# Hop stands with no recorded temperature are assumed to sit just below 180 F.
+DEFAULT_WHIRLPOOL_C = Decimal("80")
 
 
 def _owned(db: Session, model, owner_id: uuid.UUID, entity_id: uuid.UUID, label: str):
@@ -429,15 +433,27 @@ def _calculate(
     ibu = Decimal("0")
     colors = []
     for line, ingredient, lot in ingredients:
-        if ingredient.category == "HOP" and line.use_stage in {"BOIL", "FIRST_WORT"}:
-            alpha = (
-                lot.hop_alpha_acid_percent
-                if lot and lot.hop_alpha_acid_percent is not None
-                else Decimal(str(ingredient.attributes["alpha_acid_percent"]))
-            )
-            ibu += tinseth_ibu(
-                line.amount, alpha, Decimal(line.timing_minutes or 0), og, batch_liters
-            )
+        if ingredient.category == "HOP" and line.use_stage in {"BOIL", "FIRST_WORT", "WHIRLPOOL"}:
+            line_alpha = getattr(line, "hop_alpha_acid_percent", None)
+            if lot and lot.hop_alpha_acid_percent is not None:
+                alpha = lot.hop_alpha_acid_percent
+            elif line_alpha is not None:
+                alpha = Decimal(str(line_alpha))
+            else:
+                alpha = Decimal(str(ingredient.attributes["alpha_acid_percent"]))
+            minutes = Decimal(line.timing_minutes or 0)
+            if line.use_stage == "WHIRLPOOL":
+                temperature = getattr(line, "whirlpool_temperature_c", None)
+                ibu += whirlpool_ibu(
+                    line.amount,
+                    alpha,
+                    minutes,
+                    DEFAULT_WHIRLPOOL_C if temperature is None else Decimal(str(temperature)),
+                    og,
+                    batch_liters,
+                )
+            else:
+                ibu += tinseth_ibu(line.amount, alpha, minutes, og, batch_liters)
         if ingredient.category == "FERMENTABLE":
             colors.append(
                 (line.amount, Decimal(str(ingredient.attributes.get("color_lovibond", 0))))
@@ -625,7 +641,21 @@ def clone_recipe_version(db: Session, user: User, version_id: uuid.UUID, command
         db.scalars(select(RecipeIngredient).where(RecipeIngredient.recipe_version_id == source.id))
     )
     source_inputs = source.calculation_inputs or {}
-    source_liquor = Decimal((source.calculation_outputs or {})["total_liquor_liters"])
+    source_outputs = source.calculation_outputs or {}
+    needed_inputs = ("mash_ratio_liters_per_kg", "grain_temperature_c", "mash_temperature_c")
+    if (
+        "total_liquor_liters" not in source_outputs
+        or any(key not in source_inputs for key in needed_inputs)
+        or not source.batch_size_liters
+        or source.boil_duration_minutes is None
+        or source.apparent_attenuation is None
+        or not (source.equipment_snapshot or {}).get("brewhouse_efficiency")
+    ):
+        raise DomainError(
+            "This version has no calculated brew sheet to scale from; "
+            "give it an equipment profile and batch size first"
+        )
+    source_liquor = Decimal(source_outputs["total_liquor_liters"])
     grain_kg = sum(
         (
             line.amount
@@ -675,6 +705,8 @@ def clone_recipe_version(db: Session, user: User, version_id: uuid.UUID, command
             "timing_minutes",
             "percentage",
             "notes",
+            "hop_alpha_acid_percent",
+            "whirlpool_temperature_c",
         ):
             setattr(clone_line, field, getattr(line, field))
         clone_line.amount = scale_quantity(line.amount, factor)
@@ -689,7 +721,8 @@ def clone_recipe_version(db: Session, user: User, version_id: uuid.UUID, command
         Decimal(source_inputs["mash_ratio_liters_per_kg"]),
         Decimal(source_inputs["grain_temperature_c"]),
         Decimal(source_inputs["mash_temperature_c"]),
-        source.target_carbonation_volumes,
+        source.target_carbonation_volumes
+        or Decimal(str(source_inputs.get("carbonation_volumes", "2.4"))),
     )
     version_number = (
         db.scalar(
@@ -741,6 +774,8 @@ def clone_recipe_version(db: Session, user: User, version_id: uuid.UUID, command
                 timing_minutes=line.timing_minutes,
                 percentage=line.percentage,
                 notes=line.notes,
+                hop_alpha_acid_percent=line.hop_alpha_acid_percent,
+                whirlpool_temperature_c=line.whirlpool_temperature_c,
             )
         )
     source_steps = list(

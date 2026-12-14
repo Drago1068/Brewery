@@ -10,11 +10,13 @@ from .brewing import (
     expected_og,
     fermentable_gravity_points,
     gravity_points,
+    hop_utilization_temperature_factor,
     mineral_ppm,
     morey_srm,
     priming_sugar_grams,
     strike_temperature_c,
     tinseth_ibu,
+    whirlpool_ibu,
     yeast_pitch_cells,
 )
 from .fermentation import (
@@ -59,6 +61,7 @@ __all__ = [
     "fermentation_progress",
     "final_gravity_from_leaves",
     "gravity_points",
+    "hop_utilization_temperature_factor",
     "mineral_ppm",
     "morey_srm",
     "planned_versus_actual",
@@ -72,5 +75,6 @@ __all__ = [
     "try_abv_percent",
     "try_apparent_attenuation_ratio",
     "tinseth_ibu",
+    "whirlpool_ibu",
     "yeast_pitch_cells",
 ]

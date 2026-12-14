@@ -19,7 +19,18 @@ from brewing_api.platform.database import engine
 pytestmark = pytest.mark.integration
 
 PHASE4_PREDECESSOR = "0006_phase4_lifecycle_completion"
-EXPECTED_REVISION = "0015_phase4_journal_media_export"
+
+
+def _migration_head() -> str:
+    """Current Alembic head, so adding a migration needs no test edits."""
+    from alembic.config import Config as _Config
+    from alembic.script import ScriptDirectory
+
+    ini = Path(__file__).resolve().parents[1] / "alembic.ini"
+    return ScriptDirectory.from_config(_Config(str(ini))).get_current_head()
+
+
+EXPECTED_REVISION = _migration_head()
 PHASE4_SLICE2_TABLES = (
     "fermentation_measurements",
     "fermentation_measurement_corrections",

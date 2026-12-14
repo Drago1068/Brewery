@@ -91,7 +91,8 @@ def test_recipe_addition_edits_persist_on_immutable_version(authenticated_client
     assert by_ingredient[ingredients[1]["id"]]["timing_minutes"] == 15
     assert by_ingredient[ingredients[2]["id"]]["use_stage"] == "PACKAGING"
     assert by_ingredient[ingredients[2]["id"]]["timing_minutes"] is None
-    assert Decimal(body["calculations"]["ibu_estimate"]) == Decimal("0")
+    # The only hop is a 15-minute whirlpool addition: it adds some IBU, far less than a boil.
+    assert Decimal("0") < Decimal(body["calculations"]["ibu_estimate"]) < Decimal("10")
     with SessionLocal() as db:
         version = db.get(RecipeVersion, UUID(body["version_id"]))
         assert version.version_number == 1

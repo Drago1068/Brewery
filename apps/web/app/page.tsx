@@ -12,9 +12,9 @@ type Recipe = {
   name: string;
   version_id: string;
   version_number: number;
-  target_mash_temperature: string;
-  target_mash_ph: string;
-  target_mash_gravity: string;
+  target_mash_temperature: string | null;
+  target_mash_ph: string | null;
+  target_mash_gravity: string | null;
   planned_mash_duration_minutes: number;
 };
 
@@ -130,9 +130,9 @@ export default function Dashboard() {
                 <div className="version-pill">v{recipe.version_number}</div>
                 <h3>{recipe.name}</h3>
                 <dl>
-                  <div><dt>Mash</dt><dd>{recipe.target_mash_temperature}°F</dd></div>
-                  <div><dt>pH</dt><dd>{recipe.target_mash_ph}</dd></div>
-                  <div><dt>Gravity</dt><dd>{recipe.target_mash_gravity}</dd></div>
+                  <div><dt>Mash</dt><dd>{recipe.target_mash_temperature ? `${recipe.target_mash_temperature}°F` : "Not set"}</dd></div>
+                  <div><dt>pH</dt><dd>{recipe.target_mash_ph ?? "Not set"}</dd></div>
+                  <div><dt>Gravity</dt><dd>{recipe.target_mash_gravity ?? "Not set"}</dd></div>
                   <div><dt>Time</dt><dd>{recipe.planned_mash_duration_minutes} min</dd></div>
                 </dl>
                 <button className="primary" disabled={busy || Boolean(activeId)} onClick={() => startBrew(recipe)}>
