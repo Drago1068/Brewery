@@ -1,0 +1,131 @@
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    Uuid,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from brewing_api.domain.common import UuidTimestampMixin
+from brewing_api.platform.database import Base
+from brewing_api.platform.time import utc_now
+
+# BJCP 50-point scoresheet: section -> maximum points.
+SCORE_SECTIONS = {
+    "aroma": 12,
+    "appearance": 3,
+    "flavor": 20,
+    "mouthfeel": 5,
+    "overall": 10,
+}
+
+# Off-flavor descriptors from the BJCP beer scoresheet.
+OFF_FLAVORS = (
+    "acetaldehyde",
+    "alcoholic",
+    "astringent",
+    "diacetyl",
+    "dms",
+    "estery",
+    "grassy",
+    "light_struck",
+    "metallic",
+    "musty",
+    "oxidized",
+    "phenolic",
+    "solvent",
+    "sour_acidic",
+    "sulfur",
+    "vegetal",
+    "yeasty",
+)
+
+
+class SensoryTarget(UuidTimestampMixin, Base):
+    """What a recipe version should taste like; tastings are scored against it."""
+
+    __tablename__ = "lab_sensory_targets"
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    recipe_version_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        ForeignKey("recipe_versions.id", ondelete="CASCADE"),
+        unique=True,
+        nullable=False,
+    )
+    summary: Mapped[str | None] = mapped_column(Text)
+    aroma: Mapped[str | None] = mapped_column(Text)
+    appearance: Mapped[str | None] = mapped_column(Text)
+    flavor: Mapped[str | None] = mapped_column(Text)
+    mouthfeel: Mapped[str | None] = mapped_column(Text)
+    descriptors: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+
+# Who scored a tasting: the brewer, a tasting panel, or a competition judge.
+TASTING_SOURCES = ("self", "panel", "competition")
+
+
+class LabBatch(UuidTimestampMixin, Base):
+    """One brew of one recipe version, entered by hand."""
+
+    __tablename__ = "lab_batches"
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    recipe_version_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("recipe_versions.id", ondelete="RESTRICT"), index=True, nullable=False
+    )
+    label: Mapped[str] = mapped_column(String(160), nullable=False)
+    brew_date: Mapped[date | None] = mapped_column(Date)
+    og: Mapped[Decimal | None] = mapped_column(Numeric(6, 4))
+    fg: Mapped[Decimal | None] = mapped_column(Numeric(6, 4))
+    fermenter_volume_liters: Mapped[Decimal | None] = mapped_column(Numeric(10, 3))
+    packaged_on: Mapped[date | None] = mapped_column(Date)
+    notes: Mapped[str | None] = mapped_column(Text)
+
+
+class Tasting(UuidTimestampMixin, Base):
+    """One scored tasting of a batch: the brewer's own, a panel member's, or a
+    competition judge's scoresheet (comments kept word for word)."""
+
+    __tablename__ = "lab_tastings"
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    batch_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("lab_batches.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    source: Mapped[str] = mapped_column(String(16), default="self", nullable=False)
+    tasted_on: Mapped[date] = mapped_column(Date, nullable=False)
+    taster: Mapped[str] = mapped_column(String(120), nullable=False)
+    blind: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    aroma_score: Mapped[int | None] = mapped_column(Integer)
+    appearance_score: Mapped[int | None] = mapped_column(Integer)
+    flavor_score: Mapped[int | None] = mapped_column(Integer)
+    mouthfeel_score: Mapped[int | None] = mapped_column(Integer)
+    overall_score: Mapped[int | None] = mapped_column(Integer)
+    total_score: Mapped[int | None] = mapped_column(Integer)
+    off_flavors: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    comments: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    target_match: Mapped[int | None] = mapped_column(Integer)
+    competition: Mapped[str | None] = mapped_column(String(200))
+    judge_rank: Mapped[str | None] = mapped_column(String(60))
+    place: Mapped[str | None] = mapped_column(String(60))
+    notes: Mapped[str | None] = mapped_column(Text)
