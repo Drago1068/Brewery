@@ -37,6 +37,26 @@ MISC_USE = {
     "5": "sparge",
 }
 
+# BeerSmith's misc-ingredient unit codes, inferred from a real library: salts in
+# grams (1), Whirlfloc in items (13), nutrient in teaspoons (6), lactic acid in
+# ounces (2) or ml (5). Unknown codes map to None and keep their raw code.
+MISC_UNITS = {
+    "0": "mg",
+    "1": "g",
+    "2": "oz",
+    "3": "lb",
+    "4": "kg",
+    "5": "ml",
+    "6": "tsp",
+    "7": "tbsp",
+    "8": "cup",
+    "9": "pt",
+    "10": "qt",
+    "11": "l",
+    "12": "gal",
+    "13": "items",
+}
+
 _XML_ENTITIES = {"amp", "lt", "gt", "quot", "apos"}
 _ENTITY = re.compile(r"&([A-Za-z][A-Za-z0-9]*);")
 
@@ -123,6 +143,7 @@ class Hop:
 @dataclass(frozen=True)
 class Yeast:
     name: str
+    amount: Decimal | None
     lab: str | None
     product_id: str | None
     min_attenuation_pct: Decimal | None
@@ -133,6 +154,7 @@ class Yeast:
 class Misc:
     name: str
     amount: Decimal | None
+    units: str | None
     units_code: str | None
     use: str
     use_code: str | None
@@ -191,6 +213,7 @@ class EquipmentProfile:
 @dataclass(frozen=True)
 class Recipe:
     name: str
+    source_id: str | None
     folder: str | None
     brewer: str | None
     brew_date: str | None
@@ -199,6 +222,7 @@ class Recipe:
     style_guide: str | None
     equipment: EquipmentProfile | None
     target_og: Decimal | None
+    target_mash_ph: Decimal | None
     carbonation_vols: Decimal | None
     rating: Decimal | None
     notes: str | None
@@ -247,6 +271,7 @@ def _recipe(rec: ET.Element, folder: str | None) -> Recipe:
     amount = lambda el: _dec(el, "F_G_AMOUNT")  # noqa: E731
     return Recipe(
         name=_text(rec, "F_R_NAME") or "",
+        source_id=_text(rec, "_PERMID_"),
         folder=folder,
         brewer=_text(rec, "F_R_BREWER"),
         brew_date=_text(rec, "F_R_DATE"),
@@ -255,6 +280,7 @@ def _recipe(rec: ET.Element, folder: str | None) -> Recipe:
         style_guide=_text(style_el, "F_S_GUIDE"),
         equipment=_equipment(equipment_el),
         target_og=_dec(rec, "F_R_DESIRED_OG"),
+        target_mash_ph=_dec(rec, "F_R_TARGET_PH"),
         carbonation_vols=_dec(rec, "F_R_CARB_VOLS"),
         rating=_dec(rec, "F_R_RATING"),
         notes=_text(rec, "F_R_NOTES"),
@@ -297,6 +323,7 @@ def _recipe(rec: ET.Element, folder: str | None) -> Recipe:
         yeasts=[
             Yeast(
                 name=(_text(y, "F_Y_NAME") or "").strip(),
+                amount=_dec(y, "F_Y_AMOUNT"),
                 lab=_text(y, "F_Y_LAB"),
                 product_id=_text(y, "F_Y_PRODUCT_ID"),
                 min_attenuation_pct=_dec(y, "F_Y_MIN_ATTENUATION"),
@@ -308,6 +335,7 @@ def _recipe(rec: ET.Element, folder: str | None) -> Recipe:
             Misc(
                 name=_text(m, "F_M_NAME") or "",
                 amount=_dec(m, "F_M_AMOUNT"),
+                units=MISC_UNITS.get(_text(m, "F_M_UNITS") or ""),
                 units_code=_text(m, "F_M_UNITS"),
                 use=MISC_USE.get(_text(m, "F_M_USE") or "", "unknown"),
                 use_code=_text(m, "F_M_USE"),
