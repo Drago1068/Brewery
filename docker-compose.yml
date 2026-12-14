@@ -16,23 +16,12 @@ services:
       retries: 20
     networks: [internal]
 
-  redis:
-    image: redis:8.2.1-alpine
-    command: ["redis-server", "--save", "", "--appendonly", "no"]
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-    networks: [internal]
-
   api:
     build:
       context: .
       dockerfile: infrastructure/docker/api.Dockerfile
     environment:
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://brewing_app:${POSTGRES_PASSWORD}@db:5432/brewing}
-      REDIS_URL: redis://redis:6379/0
       BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-brewer}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:?Set BOOTSTRAP_ADMIN_PASSWORD in .env}
       PHASE3_RATE_LIMIT_MUTATIONS: ${PHASE3_RATE_LIMIT_MUTATIONS:-500}
@@ -47,8 +36,6 @@ services:
       - "127.0.0.1:${API_PORT:-18100}:8000"
     depends_on:
       db:
-        condition: service_healthy
-      redis:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready')"]

@@ -11,7 +11,6 @@ class Settings(BaseSettings):
     app_name: str = "Brewing Platform API"
     environment: str = "development"
     database_url: str
-    redis_url: str = "redis://localhost:6379/0"
     bootstrap_admin_username: str
     bootstrap_admin_password: str
     session_secret: str
