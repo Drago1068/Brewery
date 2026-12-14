@@ -1,0 +1,125 @@
+"""Competition Lab: sensory targets, batches and tastings.
+
+A tasting's total is computed from its section scores, never typed in, so a
+sheet cannot disagree with itself.
+"""
+
+from __future__ import annotations
+
+import uuid
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from brewing_api.application.errors import NotFoundError
+from brewing_api.application.events import audit
+from brewing_api.domain.identity.models import User
+from brewing_api.domain.lab.models import (
+    SCORE_SECTIONS,
+    LabBatch,
+    SensoryTarget,
+    Tasting,
+)
+from brewing_api.domain.recipes.models import Recipe, RecipeVersion
+
+
+def _owned_version(db: Session, user: User, version_id: uuid.UUID) -> RecipeVersion:
+    version = db.scalar(
+        select(RecipeVersion)
+        .join(Recipe, Recipe.id == RecipeVersion.recipe_id)
+        .where(RecipeVersion.id == version_id, Recipe.owner_id == user.id)
+    )
+    if version is None:
+        raise NotFoundError("Recipe version not found")
+    return version
+
+
+def _owned_batch(db: Session, user: User, batch_id: uuid.UUID) -> LabBatch:
+    batch = db.scalar(select(LabBatch).where(LabBatch.id == batch_id, LabBatch.owner_id == user.id))
+    if batch is None:
+        raise NotFoundError("Batch not found")
+    return batch
+
+
+def _total(command) -> int | None:
+    scores = [getattr(command, f"{name}_score") for name in SCORE_SECTIONS]
+    return sum(scores) if all(score is not None for score in scores) else None
+
+
+def set_sensory_target(db: Session, user: User, version_id: uuid.UUID, command) -> SensoryTarget:
+    _owned_version(db, user, version_id)
+    target = db.scalar(select(SensoryTarget).where(SensoryTarget.recipe_version_id == version_id))
+    values = command.model_dump()
+    if target is None:
+        target = SensoryTarget(owner_id=user.id, recipe_version_id=version_id, **values)
+        db.add(target)
+    else:
+        for key, value in values.items():
+            setattr(target, key, value)
+    db.flush()
+    audit(db, user.id, "SENSORY_TARGET_SET", "SensoryTarget", target.id)
+    db.commit()
+    db.refresh(target)
+    return target
+
+
+def get_sensory_target(db: Session, user: User, version_id: uuid.UUID) -> SensoryTarget:
+    _owned_version(db, user, version_id)
+    target = db.scalar(select(SensoryTarget).where(SensoryTarget.recipe_version_id == version_id))
+    if target is None:
+        raise NotFoundError("No sensory target for this recipe version")
+    return target
+
+
+def create_batch(db: Session, user: User, command) -> LabBatch:
+    _owned_version(db, user, command.recipe_version_id)
+    batch = LabBatch(owner_id=user.id, **command.model_dump())
+    db.add(batch)
+    db.flush()
+    audit(db, user.id, "LAB_BATCH_CREATED", "LabBatch", batch.id)
+    db.commit()
+    db.refresh(batch)
+    return batch
+
+
+def list_batches(
+    db: Session, user: User, recipe_version_id: uuid.UUID | None = None
+) -> list[LabBatch]:
+    query = select(LabBatch).where(LabBatch.owner_id == user.id)
+    if recipe_version_id is not None:
+        query = query.where(LabBatch.recipe_version_id == recipe_version_id)
+    return list(db.scalars(query.order_by(LabBatch.brew_date.desc(), LabBatch.created_at.desc())))
+
+
+def add_tasting(db: Session, user: User, batch_id: uuid.UUID, command) -> Tasting:
+    _owned_batch(db, user, batch_id)
+    tasting = Tasting(
+        owner_id=user.id, batch_id=batch_id, total_score=_total(command), **command.model_dump()
+    )
+    db.add(tasting)
+    db.flush()
+    audit(db, user.id, "TASTING_RECORDED", "Tasting", tasting.id, {"source": tasting.source})
+    db.commit()
+    db.refresh(tasting)
+    return tasting
+
+
+def batch_detail(db: Session, user: User, batch_id: uuid.UUID) -> dict:
+    batch = _owned_batch(db, user, batch_id)
+    version = db.get(RecipeVersion, batch.recipe_version_id)
+    recipe = db.get(Recipe, version.recipe_id)
+    target = db.scalar(select(SensoryTarget).where(SensoryTarget.recipe_version_id == version.id))
+    tastings = list(
+        db.scalars(
+            select(Tasting)
+            .where(Tasting.batch_id == batch.id)
+            .order_by(Tasting.tasted_on, Tasting.created_at)
+        )
+    )
+    return {
+        "batch": batch,
+        "recipe_name": recipe.name,
+        "version_number": version.version_number,
+        "sensory_target": target,
+        "tastings": tastings,
+    }
