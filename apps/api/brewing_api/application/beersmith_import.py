@@ -43,6 +43,7 @@ LITERS_PER_GALLON = Decimal("3.785411784")
 GRAMS_PER_OUNCE = Decimal("28.349523125")
 GRAMS_PER_POUND = Decimal("453.59237")
 SUCROSE_PPG = Decimal("46.214")
+BEERSMITH_DEFAULT_OG = Decimal("1.050")
 
 # Assumptions for our own calculations where BeerSmith's file does not say.
 DEFAULT_ATTENUATION = Decimal("0.75")
@@ -428,7 +429,13 @@ class _Importer:
         first_step = bs.mash_steps[0] if bs.mash_steps else None
         mash_temp_f = first_step.temp_f if first_step and first_step.temp_f else None
         mash_minutes = sum(int(s.time_min or 0) for s in bs.mash_steps) or 60
-        target_og = bs.target_og if bs.target_og and bs.target_og > 1 else None
+        # BeerSmith stores 1.050 as the desired OG until the brewer sets one, so that
+        # value is not trusted as a target; it stays in the source record.
+        target_og = (
+            bs.target_og
+            if bs.target_og and bs.target_og > 1 and bs.target_og != BEERSMITH_DEFAULT_OG
+            else None
+        )
         mash_ph = bs.target_mash_ph if bs.target_mash_ph and bs.target_mash_ph > 0 else None
         measured = {k: _s(v) for k, v in vars(bs.measured).items() if v is not None}
         if measured:

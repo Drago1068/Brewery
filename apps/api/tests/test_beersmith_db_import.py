@@ -266,3 +266,13 @@ def test_imported_version_can_be_scaled(db_user):
     }
     assert lines[("WHIRLPOOL", "g")].hop_alpha_acid_percent == Decimal("11.500")
     assert Decimal(scaled["calculations"]["batch_liters"]) == Decimal("20.82")
+
+
+def test_beersmith_default_og_is_not_a_target(db_user):
+    db, user = db_user
+    hazy = _hazy(load_recipes(SAMPLE))
+    default = replace(hazy, source_id="95", name="Default OG", target_og=Decimal("1.0500000"))
+    import_beersmith_recipes(db, user, [default])
+    version = _version(db, "Default OG")
+    assert version.target_og is None
+    assert version.source_record["beersmith_targets"]["og"] == "1.05"
