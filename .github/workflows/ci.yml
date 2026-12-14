@@ -12,7 +12,6 @@ jobs:
         working-directory: apps/api
     env:
       DATABASE_URL: sqlite+pysqlite:///./.test-brewing.db
-      REDIS_URL: redis://localhost:6379/15
       BOOTSTRAP_ADMIN_USERNAME: brewer
       BOOTSTRAP_ADMIN_PASSWORD: ci-test-password
       SESSION_SECRET: ci-test-session-secret-with-at-least-32-characters
@@ -53,7 +52,6 @@ jobs:
         working-directory: apps/api
     env:
       DATABASE_URL: postgresql+psycopg://brewing_app:ci-postgres-password@localhost:5432/brewing
-      REDIS_URL: redis://localhost:6379/15
       BOOTSTRAP_ADMIN_USERNAME: brewer
       BOOTSTRAP_ADMIN_PASSWORD: ci-test-password
       SESSION_SECRET: ci-test-session-secret-with-at-least-32-characters
@@ -94,7 +92,7 @@ jobs:
           POSTGRES_PASSWORD=ci-postgres-password \
           BOOTSTRAP_ADMIN_PASSWORD=ci-test-password \
           SESSION_SECRET=ci-test-session-secret-with-at-least-32-characters \
-          docker compose up -d --build db redis api web
+          docker compose up -d --build db api web
       - run: |
           POSTGRES_PASSWORD=ci-postgres-password \
           BOOTSTRAP_ADMIN_PASSWORD=ci-test-password \

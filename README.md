@@ -1,34 +1,29 @@
 # Brewing Platform
 
-Accepted Phase 4 Fermentation and Conditioning OS on `main` at `v0.4.0-phase4`. Phase 3 Brew-Day OS is accepted at `v0.3.0-phase3`. Phase 5 and NAS production deployment are not authorized.
+A brewing record and coach for home and professional brewers: design a beer for a
+sensory target, brew it, taste it, find out why it turned out the way it did, and
+decide what to change next.
 
-## Status
+## Direction (December 2026)
 
-**Latest accepted implementation baseline: Phase 4 — `v0.4.0-phase4`**
+Work follows the revised plan ("Lab first"): learn from the brewer's existing
+BeerSmith library before rebuilding a recipe designer.
 
-**Phase 3 Brew-Day OS accepted — `v0.3.0-phase3`**
+- **Release 0** – clean base: Redis removed (it only served a health ping);
+  phase-freeze test gates that blocked new migrations and AI features retired.
+- **Release 1** – BeerSmith 3 import (done: `python -m brewing_api.import_beersmith`),
+  sensory target per recipe, structured tasting, BJCP scoresheets, rule checks and
+  AI recipe review, Education placement.
+- **Release 2** – phone brew day, Tilt and other sensor readings, planned vs actual.
+- **Release 3** – AI diagnosis and AI-drafted next version, compared with the best batch.
+- **Release 4** – recipe designer parity with BeerSmith; professional quality tools.
 
-Formal acceptance records:
+Rule that carries over: the software calculates, the AI interprets. Brewing numbers
+come from tested formulas; the AI explains, reviews and suggests, and the brewer
+approves every change.
 
-- Phase 3 implementation: [Phase 3 Formal Acceptance Record](docs/evidence/PHASE_3_ACCEPTANCE.md)
-- Phase 4 specification: [Phase 4 Formal Specification Acceptance](docs/evidence/PHASE_4_FORMAL_SPECIFICATION_ACCEPTANCE.md)
-- Phase 4 implementation: [Phase 4 Formal Implementation Acceptance](docs/evidence/PHASE_4_FORMAL_IMPLEMENTATION_ACCEPTANCE.md)
-
-Phase 2 Brewing Core remains the immutable earlier baseline `v0.2.0-phase2`. Historical specification files keep their original in-document status wording because their exact bytes are bound by those acceptance records; later formal acceptance records establish accepted status. No additional Phase 3 specification freeze is required.
-
-Phase 4 fermentation and conditioning is accepted and formally closed. Phase 5 quality, packaging, and later-phase work, and NAS production deployment, remain unauthorized.
-
-### Current state (canonical default branch)
-
-- GitHub default branch: `phase5a/recipe-editing-completeness`.
-- Canonical head at this decision: `885df59895d70e4134f14565dccc829a8d7a6721`.
-- Legacy `main` head: `bec32cd2bed5897a6e2ea2899cfbf2e94b928d2a`.
-- The canonical and legacy histories are unrelated (different root commits, no
-  merge base); merging, rebasing one onto the other, or force-pushing either is
-  prohibited. See `docs/governance/BICOS_CANONICAL_BRANCH_LINEAGE.md`.
-- Phase 5A specification installed and published on the canonical branch.
-- Deployment is not authorized.
-- Next action: branch-protection / CI policy decision.
+Earlier phase records (Phases 0–5A) remain under `docs/` as history. Their status
+wording describes the project as it was then.
 
 ## Repository
 

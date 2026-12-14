@@ -4,7 +4,6 @@ from pathlib import Path
 
 if os.environ.get("TEST_USE_POSTGRES") != "1":
     os.environ["DATABASE_URL"] = "sqlite+pysqlite:///./.test-brewing.db"
-os.environ["REDIS_URL"] = "redis://localhost:6379/15"
 os.environ["BOOTSTRAP_ADMIN_USERNAME"] = "brewer"
 os.environ["BOOTSTRAP_ADMIN_PASSWORD"] = "test-password-not-a-secret"
 os.environ["SESSION_SECRET"] = "test-session-secret-with-at-least-32-characters"
