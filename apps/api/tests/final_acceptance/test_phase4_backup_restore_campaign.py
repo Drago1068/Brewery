@@ -35,7 +35,18 @@ pytestmark = pytest.mark.integration
 
 SOURCE_DB = "phase4_fa_backup_source"
 RESTORE_DB = "phase4_fa_backup_restore"
-MIGRATION_HEAD = "0015_phase4_journal_media_export"
+
+
+def _migration_head() -> str:
+    """Current Alembic head, so adding a migration needs no test edits."""
+    from alembic.config import Config as _Config
+    from alembic.script import ScriptDirectory
+
+    ini = Path(__file__).resolve().parents[2] / "alembic.ini"
+    return ScriptDirectory.from_config(_Config(str(ini))).get_current_head()
+
+
+MIGRATION_HEAD = _migration_head()
 REPO_ROOT = Path(__file__).resolve().parents[4]
 BACKUP_SCRIPT = REPO_ROOT / "infrastructure" / "docker" / "backup-postgres.ps1"
 RESTORE_SCRIPT = REPO_ROOT / "infrastructure" / "docker" / "restore-postgres.ps1"

@@ -47,7 +47,8 @@ def main(argv: list[str] | None = None) -> int:
 
     prefix = "Would import" if args.dry_run else "Imported"
     print(f"{prefix} {report.recipes_imported} recipes ({len(recipes)} in the file)")
-    print(f"Already imported or duplicate in file: {report.recipes_already_present}")
+    print(f"Changed in BeerSmith, saved as a new version: {report.recipes_updated}")
+    print(f"Unchanged since last import or duplicate in file: {report.recipes_already_present}")
     print(f"Recipes with brew-day readings: {report.recipes_with_measurements}")
     print(f"New equipment profiles: {report.equipment_created}")
     print(f"New ingredients: {report.ingredients_created}")

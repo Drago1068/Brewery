@@ -1,11 +1,15 @@
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from importers.beersmith import load_recipes
+from importers.beersmith import Misc, load_recipes
 from sqlalchemy import func, select
 
 from brewing_api.application.beersmith_import import import_beersmith_recipes
+from brewing_api.application.brew_day import start_session
+from brewing_api.application.brewing_core import clone_recipe_version
+from brewing_api.application.errors import DomainError
 from brewing_api.domain.audit.models import AuditEvent
 from brewing_api.domain.equipment.models import EquipmentProfile
 from brewing_api.domain.identity.models import User
@@ -18,6 +22,7 @@ from brewing_api.domain.recipes.models import (
 )
 from brewing_api.import_beersmith import main
 from brewing_api.platform.database import SessionLocal
+from brewing_api.presentation.phase2_schemas import RecipeScaleRequest
 
 SAMPLE = Path(__file__).parent / "fixtures" / "beersmith_sample.bsmx"
 
@@ -56,10 +61,18 @@ def test_import_creates_recipe_version_with_lines_and_steps(db_user):
     assert version.target_og == Decimal("1.0650")
     assert version.style_name == "New England IPA"
     assert version.batch_size_liters == Decimal("41.640")
-    assert version.model_versions == {"source": "beersmith3-import-v1"}
-    assert version.calculation_outputs is None
+    assert version.model_versions["source"] == "beersmith3-import-v2"
+    # Our own numbers are calculated so the version can be scaled; BeerSmith's stay separate.
+    assert version.calculation_inputs["mash_temperature_c"] == "67.78"
+    assert Decimal(version.calculation_outputs["og"]) > Decimal("1.040")
+    assert Decimal(version.calculation_outputs["ibu_estimate"]) > 0
+    assert version.apparent_attenuation == Decimal("0.73000")
+    assert version.equipment_snapshot["brewhouse_efficiency"] == "0.72000"
+    # BeerSmith recorded no mash pH or mash gravity target, so none is invented.
+    assert version.target_mash_ph is None
+    assert version.target_mash_gravity is None
 
-    source = version.calculation_inputs
+    source = version.source_record
     assert source["source"] == "beersmith3"
     assert source["source_id"] == "permid:2"
     assert source["folder"] == "Brewed Beers"
@@ -81,7 +94,8 @@ def test_import_creates_recipe_version_with_lines_and_steps(db_user):
     assert dry.timing_minutes == 3 * 1440
     assert dry.amount == Decimal("170.0971")
     whirlpool = by_stage[("WHIRLPOOL", "g")]
-    assert "whirlpool 180 F" in whirlpool.notes
+    assert whirlpool.whirlpool_temperature_c == Decimal("82.22")
+    assert whirlpool.hop_alpha_acid_percent == Decimal("11.500")
     assert by_stage[("FERMENTATION", "each")].amount == Decimal("1.0000")
 
     steps = list(
@@ -145,3 +159,110 @@ def test_command_rejects_unknown_user_and_missing_file(tmp_path, db_user):
     assert main([str(tmp_path), "--user", "importer"]) == 2
     (tmp_path / "Recipe.bsmx").write_bytes(SAMPLE.read_bytes())
     assert main([str(tmp_path), "--user", "nobody"]) == 2
+
+
+def _hazy(recipes):
+    return next(r for r in recipes if r.name.startswith("Sample"))
+
+
+def test_changed_recipe_becomes_new_version(db_user):
+    db, user = db_user
+    recipes = load_recipes(SAMPLE)
+    import_beersmith_recipes(db, user, recipes)
+    hazy = _hazy(recipes)
+    changed = replace(hazy, hops=[replace(hazy.hops[0], amount_oz=Decimal("2"))] + hazy.hops[1:])
+    report = import_beersmith_recipes(db, user, [changed])
+    assert report.recipes_updated == 1
+    assert report.recipes_imported == 0
+    versions = list(db.scalars(select(RecipeVersion).order_by(RecipeVersion.version_number)))
+    assert [v.version_number for v in versions] == [1, 2]
+    assert versions[0].recipe_id == versions[1].recipe_id
+    # Filing it in another folder is not a change to the recipe.
+    moved = replace(changed, folder="Archive")
+    again = import_beersmith_recipes(db, user, [moved])
+    assert again.recipes_updated == 0
+    assert again.recipes_already_present == 1
+
+
+def test_hop_alpha_is_kept_per_recipe_line(db_user):
+    db, user = db_user
+    hazy = _hazy(load_recipes(SAMPLE))
+    low = replace(hazy, source_id="91", name="Low alpha")
+    high = replace(
+        hazy,
+        source_id="92",
+        name="High alpha",
+        hops=[replace(hazy.hops[0], alpha_pct=Decimal("15"))] + hazy.hops[1:],
+    )
+    import_beersmith_recipes(db, user, [low, high])
+    citra = db.scalar(select(Ingredient).where(Ingredient.name == "Citra"))
+    alphas = {}
+    ibus = {}
+    for name in ("Low alpha", "High alpha"):
+        version = _version(db, name)
+        line = db.scalar(
+            select(RecipeIngredient).where(
+                RecipeIngredient.recipe_version_id == version.id,
+                RecipeIngredient.ingredient_id == citra.id,
+            )
+        )
+        alphas[name] = line.hop_alpha_acid_percent
+        ibus[name] = Decimal(version.calculation_outputs["ibu_estimate"])
+    assert alphas == {"Low alpha": Decimal("12.000"), "High alpha": Decimal("15.000")}
+    assert ibus["High alpha"] > ibus["Low alpha"]
+
+
+def test_missing_targets_stay_blank_and_block_brewing(db_user):
+    db, user = db_user
+    hazy = _hazy(load_recipes(SAMPLE))
+    bare = replace(hazy, source_id="93", name="No targets", mash_steps=[], target_og=None)
+    import_beersmith_recipes(db, user, [bare])
+    version = _version(db, "No targets")
+    assert version.target_mash_temperature is None
+    assert version.target_mash_ph is None
+    assert version.target_mash_gravity is None
+    assert version.target_og is None
+    with pytest.raises(DomainError, match="mash temperature, mash pH, mash gravity"):
+        start_session(db, user, version.id)
+
+
+def test_spoon_measured_salts_are_weighed(db_user):
+    db, user = db_user
+    hazy = _hazy(load_recipes(SAMPLE))
+    salty = replace(
+        hazy,
+        source_id="94",
+        name="Salty",
+        miscs=[
+            Misc("Gypsum (Calcium Sulfate)", Decimal("2"), "tsp", "6", "mash", "1"),
+            Misc("Lactic Acid", Decimal("1"), "tsp", "6", "mash", "1"),
+        ],
+    )
+    import_beersmith_recipes(db, user, [salty])
+    version = _version(db, "Salty")
+    lines = {
+        db.get(Ingredient, line.ingredient_id).name: line
+        for line in db.scalars(
+            select(RecipeIngredient).where(RecipeIngredient.recipe_version_id == version.id)
+        )
+    }
+    gypsum = lines["Gypsum (Calcium Sulfate)"]
+    assert (gypsum.amount, gypsum.unit) == (Decimal("8.0000"), "g")
+    assert lines["Lactic Acid"].unit == "L"
+
+
+def test_imported_version_can_be_scaled(db_user):
+    db, user = db_user
+    import_beersmith_recipes(db, user, load_recipes(SAMPLE))
+    version = _version(db, "Sample’s Hazy IPA")
+    scaled = clone_recipe_version(
+        db, user, version.id, RecipeScaleRequest(target_batch_liters=Decimal("20.82"))
+    )
+    assert scaled["version_number"] == 2
+    lines = {
+        (line.use_stage, line.unit): line
+        for line in scaled["ingredients"]
+        if line.hop_alpha_acid_percent is not None
+    }
+    assert lines[("WHIRLPOOL", "g")].hop_alpha_acid_percent == Decimal("11.500")
+    assert Decimal(scaled["calculations"]["batch_liters"]) == Decimal("20.82")

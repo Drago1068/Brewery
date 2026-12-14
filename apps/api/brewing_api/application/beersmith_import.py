@@ -1,27 +1,30 @@
 """Save recipes read from a BeerSmith backup into the brewing record.
 
 Each BeerSmith recipe becomes a recipe with one version. Ingredients and
-equipment profiles are created once per name and reused. Importing the same
-backup twice adds nothing new: a recipe is matched by BeerSmith's own record id.
+equipment profiles are created once per name and reused. A recipe is matched by
+BeerSmith's own record id: importing the same backup again adds nothing, and a
+recipe that changed in BeerSmith since the last import gets a new version.
 
-BeerSmith's own targets and the brew-day readings the brewer entered are kept
-on the version as the imported source record (``calculation_inputs``) so that
-nothing is lost. Our own calculations are not run on import; comparing them
-with BeerSmith's numbers is a separate step.
+BeerSmith's own targets, equipment and brew-day readings are kept on the version
+as its source record (``source_record``). Our own calculations run on import
+with stated assumptions (``calculation_inputs``), so imported versions can be
+scaled and compared. Targets BeerSmith did not record stay blank.
 """
 
 from __future__ import annotations
 
 import hashlib
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import ROUND_HALF_UP, Decimal
 
 from importers.beersmith import EquipmentProfile as BsEquipment
 from importers.beersmith import Recipe as BsRecipe
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from brewing_api.application.brewing_core import _calculate, _equipment_snapshot
+from brewing_api.application.errors import DomainError
 from brewing_api.application.events import audit
 from brewing_api.domain.equipment.models import EquipmentProfile
 from brewing_api.domain.identity.models import User
@@ -34,12 +37,25 @@ from brewing_api.domain.recipes.models import (
 )
 
 SOURCE = "beersmith3"
-IMPORT_MODEL = "beersmith3-import-v1"
+IMPORT_MODEL = "beersmith3-import-v2"
 
 LITERS_PER_GALLON = Decimal("3.785411784")
 GRAMS_PER_OUNCE = Decimal("28.349523125")
 GRAMS_PER_POUND = Decimal("453.59237")
 SUCROSE_PPG = Decimal("46.214")
+
+# Assumptions for our own calculations where BeerSmith's file does not say.
+DEFAULT_ATTENUATION = Decimal("0.75")
+DEFAULT_MASH_RATIO = Decimal("2.6")  # L/kg, about 1.25 qt/lb
+DEFAULT_GRAIN_C = Decimal("20")
+DEFAULT_MASH_C = Decimal("66.67")
+DEFAULT_CARBONATION = Decimal("2.4")
+CALCULATION_MODELS = {
+    "bitterness": "tinseth-v1+whirlpool-malowicki-v1",
+    "color": "morey-v1",
+    "abv": "simple-131.25-v1",
+    "units": "canonical-si-v1",
+}
 
 # Misc units: (canonical unit, factor to convert the BeerSmith amount into it).
 MISC_TO_CANONICAL = {
@@ -58,6 +74,21 @@ MISC_TO_CANONICAL = {
     "gal": ("L", LITERS_PER_GALLON),
     "items": ("each", Decimal("1")),
 }
+
+# Teaspoons per spoon unit, and approximate grams per level teaspoon of common salts.
+SPOON_TSP = {"tsp": Decimal("1"), "tbsp": Decimal("3")}
+SALT_GRAMS_PER_TSP = {
+    "gypsum": Decimal("4.0"),
+    "calcium chloride": Decimal("3.4"),
+    "epsom": Decimal("4.5"),
+    "baking soda": Decimal("4.6"),
+    "chalk": Decimal("1.8"),
+    "pickling lime": Decimal("2.3"),
+    "canning salt": Decimal("6.0"),
+    "table salt": Decimal("6.0"),
+    "salt": Decimal("6.0"),
+}
+LIQUIDS = ("acid", "lactic", "phosphoric", "extract", "liquid", "solution")
 
 HOP_STAGE = {
     "boil": "BOIL",
@@ -89,9 +120,17 @@ WATER_SALTS = (
 
 
 @dataclass
+class _Imported:
+    recipe_id: uuid.UUID
+    latest_version: int
+    fingerprints: set[str]
+
+
+@dataclass
 class ImportReport:
     recipes_imported: int = 0
     recipes_already_present: int = 0
+    recipes_updated: int = 0
     recipes_skipped: list[str] = field(default_factory=list)
     equipment_created: int = 0
     ingredients_created: int = 0
@@ -127,6 +166,11 @@ def source_key(bs: BsRecipe) -> str:
     return "content:" + hashlib.sha256("|".join(parts).encode()).hexdigest()[:24]
 
 
+def content_fingerprint(bs: BsRecipe) -> str:
+    """Hash of everything BeerSmith holds for the recipe except where it is filed."""
+    return hashlib.sha256(repr(replace(bs, folder=None)).encode()).hexdigest()[:24]
+
+
 class _Importer:
     def __init__(self, db: Session, user: User, report: ImportReport) -> None:
         self.db = db
@@ -141,15 +185,25 @@ class _Importer:
         self.ingredients = {
             i.name: i for i in db.scalars(select(Ingredient).where(Ingredient.owner_id == user.id))
         }
-        self.imported_ids = set()
+        self.by_id = {i.id: i for i in self.ingredients.values()}
+        self.imported: dict[str, _Imported] = {}
         rows = db.execute(
-            select(RecipeVersion.calculation_inputs)
+            select(RecipeVersion.recipe_id, RecipeVersion.source_record)
             .join(Recipe, Recipe.id == RecipeVersion.recipe_id)
             .where(Recipe.owner_id == user.id)
         )
-        for (inputs,) in rows:
-            if isinstance(inputs, dict) and inputs.get("source") == SOURCE:
-                self.imported_ids.add(inputs.get("source_id"))
+        for recipe_id, record in rows:
+            if isinstance(record, dict) and record.get("source") == SOURCE:
+                entry = self.imported.setdefault(
+                    record.get("source_id"), _Imported(recipe_id, 0, set())
+                )
+                entry.fingerprints.add(record.get("fingerprint"))
+        for entry in self.imported.values():
+            entry.latest_version = db.scalar(
+                select(func.max(RecipeVersion.version_number)).where(
+                    RecipeVersion.recipe_id == entry.recipe_id
+                )
+            )
 
     def equipment_for(self, bs: BsEquipment | None) -> EquipmentProfile | None:
         if bs is None or bs.batch_volume_gal is None or bs.batch_volume_gal <= 0:
@@ -207,6 +261,7 @@ class _Importer:
         self.db.add(ingredient)
         self.db.flush()
         self.ingredients[name] = ingredient
+        self.by_id[ingredient.id] = ingredient
         self.report.ingredients_created += 1
         return ingredient
 
@@ -242,9 +297,11 @@ class _Importer:
             timing = h.time_min
             if stage == "DRY_HOP":
                 timing = (h.dry_hop_days or Decimal("0")) * Decimal("1440")
-            note = f"alpha {_s(alpha)}%"
-            if h.whirlpool_temp_f is not None:
-                note += f", whirlpool {_s(h.whirlpool_temp_f)} F"
+            whirlpool_c = None
+            note = None
+            if stage == "WHIRLPOOL" and h.whirlpool_temp_f is not None:
+                whirlpool_c = _q(_f_to_c(h.whirlpool_temp_f), "0.01")
+                note = f"whirlpool {_s(h.whirlpool_temp_f)} F"
             lines.append(
                 RecipeIngredient(
                     ingredient_id=ing.id,
@@ -252,6 +309,8 @@ class _Importer:
                     unit="g",
                     use_stage=stage,
                     timing_minutes=None if timing is None else min(int(timing), 10080),
+                    hop_alpha_acid_percent=_q(alpha, "0.001"),
+                    whirlpool_temperature_c=whirlpool_c,
                     notes=note,
                 )
             )
@@ -287,6 +346,17 @@ class _Importer:
                 continue
             unit, factor = conversion
             lower = m.name.lower()
+            if m.units in SPOON_TSP:
+                # Salts measured by the spoon are solids: weigh them, don't call them liquid.
+                grams_per_tsp = next(
+                    (g for key, g in SALT_GRAMS_PER_TSP.items() if key in lower), None
+                )
+                if grams_per_tsp is not None:
+                    unit, factor = "g", grams_per_tsp * SPOON_TSP[m.units]
+                elif not any(k in lower for k in LIQUIDS):
+                    self.report.warnings.append(
+                        f"{bs.name}: {m.name} measured in {m.units}; saved by volume"
+                    )
             category = "WATER_ADDITION" if any(k in lower for k in WATER_SALTS) else "MISCELLANEOUS"
             ing = self.ingredient(m.name, category, unit, {}, None)
             lines.append(
@@ -300,9 +370,51 @@ class _Importer:
             )
         return [line for line in lines if line.amount > 0]
 
+    def calculate(
+        self,
+        bs: BsRecipe,
+        lines: list[RecipeIngredient],
+        equipment: EquipmentProfile | None,
+        batch_l: Decimal | None,
+        boil_minutes: int | None,
+        mash_temp_f: Decimal | None,
+    ) -> tuple[dict | None, dict | None, Decimal | None]:
+        """Run our own calculations so the version can be scaled and compared later.
+        BeerSmith's numbers stay in the source record."""
+        if equipment is None or not batch_l:
+            return None, None, None
+        attenuation = DEFAULT_ATTENUATION
+        yeast = bs.yeasts[0] if bs.yeasts else None
+        if yeast and yeast.min_attenuation_pct and yeast.max_attenuation_pct:
+            attenuation = (yeast.min_attenuation_pct + yeast.max_attenuation_pct) / Decimal("200")
+            if not Decimal("0.4") <= attenuation <= Decimal("0.95"):
+                attenuation = DEFAULT_ATTENUATION
+        attenuation = _q(attenuation, "0.00001")
+        mash_c = _q(_f_to_c(mash_temp_f), "0.01") if mash_temp_f else DEFAULT_MASH_C
+        carbonation = bs.carbonation_vols if bs.carbonation_vols else DEFAULT_CARBONATION
+        resolved = [(line, self.by_id[line.ingredient_id], None) for line in lines]
+        try:
+            inputs, outputs = _calculate(
+                resolved,
+                equipment,
+                batch_l,
+                boil_minutes if boil_minutes is not None else 60,
+                attenuation,
+                DEFAULT_MASH_RATIO,
+                DEFAULT_GRAIN_C,
+                mash_c,
+                carbonation,
+            )
+        except (DomainError, ValueError, ArithmeticError) as error:
+            self.report.warnings.append(f"{bs.name}: no calculations ({error})")
+            return None, None, None
+        return inputs, outputs, attenuation
+
     def recipe(self, bs: BsRecipe) -> None:
         source_id = source_key(bs)
-        if source_id in self.imported_ids:
+        fingerprint = content_fingerprint(bs)
+        previous = self.imported.get(source_id)
+        if previous is not None and fingerprint in previous.fingerprints:
             self.report.recipes_already_present += 1
             return
         if not bs.name.strip():
@@ -314,7 +426,7 @@ class _Importer:
             return
         equipment = self.equipment_for(bs.equipment)
         first_step = bs.mash_steps[0] if bs.mash_steps else None
-        mash_temp_f = first_step.temp_f if first_step and first_step.temp_f else Decimal("152")
+        mash_temp_f = first_step.temp_f if first_step and first_step.temp_f else None
         mash_minutes = sum(int(s.time_min or 0) for s in bs.mash_steps) or 60
         target_og = bs.target_og if bs.target_og and bs.target_og > 1 else None
         mash_ph = bs.target_mash_ph if bs.target_mash_ph and bs.target_mash_ph > 0 else None
@@ -324,6 +436,7 @@ class _Importer:
         source = {
             "source": SOURCE,
             "source_id": source_id,
+            "fingerprint": fingerprint,
             "folder": bs.folder,
             "brew_date": bs.brew_date,
             "brewer": bs.brewer,
@@ -335,25 +448,47 @@ class _Importer:
                 "mash_ph": _s(bs.target_mash_ph),
                 "efficiency_percent": _s(bs.equipment.efficiency_pct) if bs.equipment else None,
             },
+            "equipment": (
+                {k: _s(v) if isinstance(v, Decimal) else v for k, v in vars(bs.equipment).items()}
+                if bs.equipment
+                else None
+            ),
             "waters": [{"name": w.name, "gallons": _s(w.amount_gal)} for w in bs.waters if w.name],
             "measured": measured,
         }
-        recipe = Recipe(owner_id=self.user.id, name=bs.name.strip()[:160])
-        self.db.add(recipe)
-        self.db.flush()
         batch_l = (
             _q(_gal_to_l(bs.equipment.batch_volume_gal), "0.001")
             if bs.equipment and bs.equipment.batch_volume_gal
             else None
         )
+        boil_minutes = (
+            int(bs.equipment.boil_time_min)
+            if bs.equipment and bs.equipment.boil_time_min is not None
+            else None
+        )
+        inputs, outputs, attenuation = self.calculate(
+            bs, lines, equipment, batch_l, boil_minutes, mash_temp_f
+        )
+        if previous is None:
+            recipe = Recipe(owner_id=self.user.id, name=bs.name.strip()[:160])
+            self.db.add(recipe)
+            self.db.flush()
+            version_number = 1
+        else:
+            recipe = self.db.get(Recipe, previous.recipe_id)
+            version_number = previous.latest_version + 1
+        model_versions = {"source": IMPORT_MODEL}
+        if outputs is not None:
+            model_versions.update(CALCULATION_MODELS)
         version = RecipeVersion(
             recipe_id=recipe.id,
-            version_number=1,
-            target_mash_temperature=_q(mash_temp_f, "0.01"),
+            version_number=version_number,
+            target_mash_temperature=_q(mash_temp_f, "0.01") if mash_temp_f else None,
             mash_temperature_unit="degF",
-            target_mash_ph=_q(mash_ph or Decimal("5.40"), "0.01"),
+            target_mash_ph=_q(mash_ph, "0.01") if mash_ph else None,
             mash_ph_tolerance=Decimal("0.10"),
-            target_mash_gravity=_q(target_og or Decimal("1.050"), "0.001"),
+            # BeerSmith has no mash gravity target; set one before brewing.
+            target_mash_gravity=None,
             mash_gravity_tolerance=Decimal("0.003"),
             planned_mash_duration_minutes=mash_minutes,
             equipment_profile_id=equipment.id if equipment else None,
@@ -364,19 +499,13 @@ class _Importer:
             target_carbonation_volumes=(
                 _q(bs.carbonation_vols, "0.001") if bs.carbonation_vols else None
             ),
-            boil_duration_minutes=(
-                int(bs.equipment.boil_time_min)
-                if bs.equipment and bs.equipment.boil_time_min is not None
-                else None
-            ),
-            equipment_snapshot=(
-                {k: _s(v) if isinstance(v, Decimal) else v for k, v in vars(bs.equipment).items()}
-                if bs.equipment
-                else None
-            ),
-            calculation_inputs=source,
-            calculation_outputs=None,
-            model_versions={"source": IMPORT_MODEL},
+            boil_duration_minutes=boil_minutes,
+            apparent_attenuation=attenuation,
+            equipment_snapshot=_equipment_snapshot(equipment) if equipment else None,
+            calculation_inputs=inputs,
+            calculation_outputs=outputs,
+            source_record=source,
+            model_versions=model_versions,
             notes=bs.notes,
         )
         self.db.add(version)
@@ -412,13 +541,18 @@ class _Importer:
         audit(
             self.db,
             self.user.id,
-            "RECIPE_IMPORTED",
+            "RECIPE_IMPORTED" if previous is None else "RECIPE_REIMPORTED_CHANGED",
             "RecipeVersion",
             version.id,
-            {"source": SOURCE, "source_id": source_id},
+            {"source": SOURCE, "source_id": source_id, "version_number": version_number},
         )
-        self.imported_ids.add(source_id)
-        self.report.recipes_imported += 1
+        if previous is None:
+            self.imported[source_id] = _Imported(recipe.id, version_number, {fingerprint})
+            self.report.recipes_imported += 1
+        else:
+            previous.latest_version = version_number
+            previous.fingerprints.add(fingerprint)
+            self.report.recipes_updated += 1
 
 
 def import_beersmith_recipes(db: Session, user: User, recipes: list[BsRecipe]) -> ImportReport:

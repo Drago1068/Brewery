@@ -1,5 +1,6 @@
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from sqlalchemy import text
@@ -8,6 +9,15 @@ from sqlalchemy.exc import DBAPIError
 from brewing_api.platform.database import engine
 
 pytestmark = pytest.mark.integration
+
+
+def _migration_head() -> str:
+    """Current Alembic head, so adding a migration needs no test edits."""
+    from alembic.config import Config as _Config
+    from alembic.script import ScriptDirectory
+
+    ini = Path(__file__).resolve().parents[1] / "alembic.ini"
+    return ScriptDirectory.from_config(_Config(str(ini))).get_current_head()
 
 
 def test_postgres_immutability_triggers_are_installed():
@@ -42,10 +52,9 @@ def test_migration_head_and_immutability_are_enforced_by_postgres():
     measurement_id = uuid.uuid4()
     user_id = uuid.uuid4()
     with engine.connect() as connection, connection.begin():
-        # Canonical BICOS lineage migration head after `alembic upgrade head`.
-        assert (
-            connection.scalar(text("SELECT version_num FROM alembic_version"))
-            == "0015_phase4_journal_media_export"
+        # Database is at the current Alembic head after `alembic upgrade head`.
+        assert connection.scalar(text("SELECT version_num FROM alembic_version")) == (
+            _migration_head()
         )
         connection.execute(
             text(

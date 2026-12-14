@@ -11,7 +11,7 @@ from brewing_api.application.errors import ConflictError, DomainError, NotFoundE
 from brewing_api.application.events import audit, journal
 from brewing_api.application.phase3.identities_compat import first_mash_stage, is_legacy_plan
 from brewing_api.application.phase3.operations import replay_or_conflict, store_success
-from brewing_api.application.phase3.plan import build_plan, persist_plan
+from brewing_api.application.phase3.plan import build_plan, persist_plan, require_mash_targets
 from brewing_api.application.recipes import get_owned_version
 from brewing_api.domain.audit.models import BrewJournalEvent
 from brewing_api.domain.brew_day.identities import legacy_stage_instance_id
@@ -167,6 +167,7 @@ def start_session(
     preview_hash: str | None = None,
 ) -> BrewSession:
     version = get_owned_version(db, user, version_id)
+    require_mash_targets(version)
     session = BrewSession(
         user_id=user.id,
         recipe_version_id=version.id,

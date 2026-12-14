@@ -6,6 +6,7 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from brewing_api.application.errors import DomainError
 from brewing_api.domain.brew_day.identities import runtime_requirement_id
 from brewing_api.domain.brew_day.materialization import (
     AdditionRepeatDeclaration,
@@ -258,10 +259,27 @@ def declarations_from_payload(items: list[dict] | None) -> tuple[AdditionRepeatD
     )
 
 
+def require_mash_targets(version: RecipeVersion) -> None:
+    missing = [
+        label
+        for label, value in (
+            ("mash temperature", version.target_mash_temperature),
+            ("mash pH", version.target_mash_ph),
+            ("mash gravity", version.target_mash_gravity),
+        )
+        if value is None
+    ]
+    if missing:
+        raise DomainError(
+            "Set the " + ", ".join(missing) + " target on this recipe version before brewing it"
+        )
+
+
 def build_plan(
     db: Session,
     version: RecipeVersion,
     declarations: tuple[AdditionRepeatDeclaration, ...] = (),
     preview_hash: str | None = None,
 ) -> LogicalPlan:
+    require_mash_targets(version)
     return materialize_phase3_plan(recipe_plan_source(db, version), declarations, preview_hash)

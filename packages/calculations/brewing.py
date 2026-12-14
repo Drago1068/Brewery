@@ -89,9 +89,31 @@ def tinseth_ibu(
     )
 
 
-def morey_srm(
-    fermentables: list[tuple[Decimal, Decimal]], batch_volume_liters: Decimal
+def hop_utilization_temperature_factor(temperature_c: Decimal) -> Decimal:
+    """Relative isomerization rate versus a 100 C boil (Malowicki's Arrhenius fit)."""
+    kelvin = temperature_c + Decimal("273.15")
+    if kelvin <= ZERO:
+        raise ValueError("Temperature is outside the supported domain")
+    factor = Decimal("2.39e11") * (Decimal("-9773") / kelvin).exp()
+    return min(factor, ONE)
+
+
+def whirlpool_ibu(
+    hop_grams: Decimal,
+    alpha_acid_percent: Decimal,
+    whirlpool_minutes: Decimal,
+    whirlpool_temperature_c: Decimal,
+    wort_gravity: Decimal,
+    final_volume_liters: Decimal,
 ) -> Decimal:
+    """Tinseth IBU for a hot-side hop stand, scaled by how slowly alpha acids
+    isomerize below boiling."""
+    return tinseth_ibu(
+        hop_grams, alpha_acid_percent, whirlpool_minutes, wort_gravity, final_volume_liters
+    ) * hop_utilization_temperature_factor(whirlpool_temperature_c)
+
+
+def morey_srm(fermentables: list[tuple[Decimal, Decimal]], batch_volume_liters: Decimal) -> Decimal:
     """Return Morey SRM from `(amount_grams, color_lovibond)` tuples."""
     _positive("batch_volume_liters", batch_volume_liters)
     if not fermentables:
@@ -154,9 +176,7 @@ def strike_temperature_c(
 ) -> Decimal:
     _positive("mash_ratio_l_per_kg", mash_ratio_l_per_kg)
     quarts_per_pound = mash_ratio_l_per_kg * Decimal("0.479305709")
-    return target_mash_c + Decimal("0.2") / quarts_per_pound * (
-        target_mash_c - grain_temperature_c
-    )
+    return target_mash_c + Decimal("0.2") / quarts_per_pound * (target_mash_c - grain_temperature_c)
 
 
 def specific_gravity_to_plato(sg: Decimal) -> Decimal:
