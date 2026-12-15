@@ -26,6 +26,7 @@ from brewing_api.presentation.routes import (
     auth,
     brew_sessions,
     brewing_core,
+    education,
     fermentation_sessions,
     health,
     lab,
@@ -155,3 +156,4 @@ app.include_router(brew_sessions.preview_router, prefix="/api/v1")
 app.include_router(brewing_core.router, prefix="/api/v1")
 app.include_router(fermentation_sessions.router, prefix="/api/v1")
 app.include_router(lab.router, prefix="/api/v1")
+app.include_router(education.router, prefix="/api/v1")
