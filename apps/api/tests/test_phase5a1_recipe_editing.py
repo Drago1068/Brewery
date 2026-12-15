@@ -1,7 +1,7 @@
 from decimal import Decimal
 from uuid import UUID
 
-from calculations import tinseth_ibu
+from calculations import hop_addition_ibu
 from sqlalchemy import select
 from test_phase2_core import create_foundation, receive_lot
 
@@ -192,9 +192,10 @@ def test_valid_canonical_unit_and_boil_timing_feed_calculations(authenticated_cl
     created = authenticated_client.post("/api/v1/recipe-designs", json=payload)
     assert created.status_code == 201, created.text
     body = created.json()
-    expected_ibu = tinseth_ibu(
+    expected_ibu = hop_addition_ibu(
         Decimal("40"),
         Decimal("6.2"),
+        "BOIL",
         Decimal("15"),
         Decimal(body["calculations"]["og"]),
         Decimal("20"),

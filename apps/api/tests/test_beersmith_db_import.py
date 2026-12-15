@@ -323,3 +323,23 @@ def test_real_backup_og_matches_beersmith_desired_og(db_user):
             differences.append(abs(ours - Decimal(desired)) * 1000)
     assert len(differences) >= 10
     assert statistics.median(differences) <= Decimal("1.5")
+
+
+@pytest.mark.skipif(
+    not os.environ.get("BEERSMITH_BACKUP_DIR"),
+    reason="set BEERSMITH_BACKUP_DIR to an unzipped BeerSmith backup to run",
+)
+def test_real_backup_ibu_matches_beersmith(db_user):
+    """BeerSmith saves its IBU for each hop addition; our recipe totals should land
+    within a few percent of their sum."""
+    db, user = db_user
+    backup = Path(os.environ["BEERSMITH_BACKUP_DIR"])
+    import_beersmith_recipes(db, user, load_recipes(backup / "Recipe.bsmx"))
+    errors = []
+    for version in db.scalars(select(RecipeVersion)):
+        theirs = Decimal(version.source_record["beersmith_targets"]["ibu"] or "0")
+        if version.calculation_outputs and theirs > 3:
+            ours = Decimal(version.calculation_outputs["ibu_estimate"])
+            errors.append(abs(ours / theirs - 1))
+    assert len(errors) >= 10
+    assert statistics.median(errors) <= Decimal("0.04")

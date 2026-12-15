@@ -8,13 +8,12 @@ from calculations import (
     expected_fg,
     expected_og,
     fermentable_gravity_points,
+    hop_addition_ibu,
     morey_srm,
     priming_sugar_grams,
     recipe_scaling_factors,
     scale_quantity,
     strike_temperature_c,
-    tinseth_ibu,
-    whirlpool_ibu,
     yeast_pitch_cells,
 )
 from sqlalchemy import func, select
@@ -397,6 +396,7 @@ def _equipment_snapshot(equipment: EquipmentProfile) -> dict:
         "packaging_loss_liters",
         "grain_absorption_liters_per_kg",
         "hop_absorption_liters_per_kg",
+        "whirlpool_minutes",
     )
     return {field: str(getattr(equipment, field)) for field in fields}
 
@@ -441,19 +441,20 @@ def _calculate(
                 alpha = Decimal(str(line_alpha))
             else:
                 alpha = Decimal(str(ingredient.attributes["alpha_acid_percent"]))
-            minutes = Decimal(line.timing_minutes or 0)
-            if line.use_stage == "WHIRLPOOL":
-                temperature = getattr(line, "whirlpool_temperature_c", None)
-                ibu += whirlpool_ibu(
-                    line.amount,
-                    alpha,
-                    minutes,
-                    DEFAULT_WHIRLPOOL_C if temperature is None else Decimal(str(temperature)),
-                    og,
-                    batch_liters,
-                )
-            else:
-                ibu += tinseth_ibu(line.amount, alpha, minutes, og, batch_liters)
+            temperature = getattr(line, "whirlpool_temperature_c", None)
+            ibu += hop_addition_ibu(
+                line.amount,
+                alpha,
+                line.use_stage,
+                Decimal(line.timing_minutes or 0),
+                og,
+                batch_liters,
+                pellet=(ingredient.attributes or {}).get("form", "pellet") != "leaf",
+                whirlpool_minutes=Decimal(getattr(equipment, "whirlpool_minutes", 0) or 0),
+                whirlpool_temperature_c=(
+                    DEFAULT_WHIRLPOOL_C if temperature is None else Decimal(str(temperature))
+                ),
+            )
         if ingredient.category == "FERMENTABLE":
             colors.append(
                 (line.amount, Decimal(str(ingredient.attributes.get("color_lovibond", 0))))
@@ -604,7 +605,7 @@ def create_recipe_design(db: Session, user: User, command) -> dict:
         calculation_inputs=inputs,
         calculation_outputs=outputs,
         model_versions={
-            "bitterness": "tinseth-v1",
+            "bitterness": "tinseth-beersmith-calibrated-v1",
             "color": "morey-v1",
             "abv": "simple-131.25-v1",
             "units": "canonical-si-v1",

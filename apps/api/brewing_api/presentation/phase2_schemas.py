@@ -33,6 +33,7 @@ class EquipmentCreate(BaseModel):
     packaging_loss_liters: Decimal = Field(default=0, ge=0)
     grain_absorption_liters_per_kg: Decimal = Field(default=Decimal("0.8"), ge=0)
     hop_absorption_liters_per_kg: Decimal = Field(default=Decimal("8.0"), ge=0)
+    whirlpool_minutes: int = Field(default=0, ge=0, le=240)
 
 
 class EquipmentResponse(EquipmentCreate):

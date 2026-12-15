@@ -2,7 +2,16 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint, Uuid
+from sqlalchemy import (
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from brewing_api.domain.common import UuidTimestampMixin
@@ -43,6 +52,9 @@ class EquipmentProfile(UuidTimestampMixin, Base):
     hop_absorption_liters_per_kg: Mapped[Decimal] = mapped_column(
         Numeric(10, 4), default=Decimal("8.0"), nullable=False
     )
+    # Minutes the wort stands hot after the boil (whirlpool / hop stand); boil hops
+    # keep adding bitterness during it.
+    whirlpool_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )
