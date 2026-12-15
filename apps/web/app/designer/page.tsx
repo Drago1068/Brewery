@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api";
+import { formatGravity, loadGravityUnit, saveGravityUnit, type GravityUnit } from "@/lib/gravity";
 import {
   DraftLine,
   Ingredient,
@@ -44,6 +45,11 @@ export default function RecipeDesigner() {
   const [design, setDesign] = useState<Design>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Only read after a design is saved (client-side), so the server render never shows it.
+  const [gravityUnit, setGravityUnit] = useState<GravityUnit>(() =>
+    loadGravityUnit(typeof window === "undefined" ? undefined : window.localStorage),
+  );
+  function chooseGravityUnit(unit: GravityUnit) { setGravityUnit(unit); saveGravityUnit(window.localStorage, unit); }
   const selected = useMemo(
     () => ingredients.find((item) => item.id === ingredientId),
     [ingredientId, ingredients],
@@ -270,7 +276,8 @@ export default function RecipeDesigner() {
     </section>
     {design && <section className="card calculation-summary" aria-live="polite">
       <div className="section-heading"><div><div className="eyebrow">Persisted calculation snapshot</div><h2>{design.name} · v{design.version_number}</h2></div><span className="status active">Saved</span></div>
-      <div className="metric-grid"><div><span>OG</span><strong>{displayEstimate(design.calculations.og, 3)}</strong></div><div><span>FG estimate</span><strong>{displayEstimate(design.calculations.fg_estimate, 3)}</strong></div><div><span>ABV estimate</span><strong>{displayEstimate(design.calculations.abv_percent_estimate, 1)}%</strong></div><div><span>IBU estimate</span><strong>{displayEstimate(design.calculations.ibu_estimate, 1)}</strong></div><div><span>Color</span><strong>{displayEstimate(design.calculations.color_srm_estimate, 1)} SRM</strong></div><div><span>Total liquor</span><strong>{displayEstimate(design.calculations.total_liquor_liters, 1)} L</strong></div></div>
+      <label className="unit-toggle">Gravity in<select aria-label="Gravity unit" value={gravityUnit} onChange={(event) => chooseGravityUnit(event.target.value as GravityUnit)}><option value="sg">Specific gravity</option><option value="plato">°Plato</option></select></label>
+      <div className="metric-grid"><div><span>OG</span><strong>{formatGravity(design.calculations.og, gravityUnit)}</strong></div><div><span>FG estimate</span><strong>{formatGravity(design.calculations.fg_estimate, gravityUnit)}</strong></div><div><span>ABV estimate</span><strong>{displayEstimate(design.calculations.abv_percent_estimate, 1)}%</strong></div><div><span>IBU estimate</span><strong>{displayEstimate(design.calculations.ibu_estimate, 1)}</strong></div><div><span>Color</span><strong>{displayEstimate(design.calculations.color_srm_estimate, 1)} SRM</strong></div><div><span>Total liquor</span><strong>{displayEstimate(design.calculations.total_liquor_liters, 1)} L</strong></div></div>
       <h3>Inventory availability</h3><div className="availability-table">{design.availability.map((line) => <div key={line.ingredient_name}><strong>{line.ingredient_name}</strong><span>{line.required} {line.unit} required</span><span>{line.available} available</span><span className={`availability ${line.status.toLowerCase()}`}>{line.status}</span></div>)}</div>
       <form className="scale-form" onSubmit={clone}><label>Scale target liters<input name="target_batch_liters" type="number" defaultValue="10" min="0.1" step="0.1" required /></label><button className="primary" disabled={busy}>Clone as scaled new version</button></form>
     </section>}
