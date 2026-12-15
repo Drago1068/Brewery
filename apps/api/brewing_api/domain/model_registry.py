@@ -58,6 +58,7 @@ from brewing_api.domain.recipes.models import (
     RecipeVersion,
     WaterProfileTarget,
 )
+from brewing_api.domain.styles.models import StyleGuideline
 
 __all__ = [
     "AuditEvent",
@@ -114,6 +115,7 @@ __all__ = [
     "RecipeProcessStep",
     "RecipeVersion",
     "SafetyStockPolicy",
+    "StyleGuideline",
     "SensoryTarget",
     "Supplier",
     "SupplierItem",

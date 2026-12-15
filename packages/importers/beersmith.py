@@ -405,3 +405,58 @@ def load_equipment(path: str | Path) -> list[EquipmentProfile]:
         if profile is not None:
             profiles.append(profile)
     return profiles
+
+
+@dataclass(frozen=True)
+class Style:
+    """A style's vital-statistics ranges as BeerSmith stores them (colors in SRM)."""
+
+    name: str
+    category: str | None
+    guide: str | None
+    number: str | None
+    letter: str | None
+    og: tuple[Decimal | None, Decimal | None]
+    fg: tuple[Decimal | None, Decimal | None]
+    ibu: tuple[Decimal | None, Decimal | None]
+    srm: tuple[Decimal | None, Decimal | None]
+    abv: tuple[Decimal | None, Decimal | None]
+    carbonation: tuple[Decimal | None, Decimal | None]
+
+    @property
+    def code(self) -> str | None:
+        """BJCP-style code such as 21B (BeerSmith stores the letter as 1 = A)."""
+        if not self.number:
+            return None
+        if self.letter and self.letter.isdigit() and 1 <= int(self.letter) <= 26:
+            return f"{self.number}{chr(64 + int(self.letter))}"
+        return self.number
+
+
+def _range(el: ET.Element, name: str) -> tuple[Decimal | None, Decimal | None]:
+    return _dec(el, f"F_S_MIN_{name}"), _dec(el, f"F_S_MAX_{name}")
+
+
+def load_styles(path: str | Path) -> list[Style]:
+    """Load every style in a BeerSmith ``Style.bsmx`` file."""
+    styles = []
+    for el in read_bsmx(path).iter("Style"):
+        name = _text(el, "F_S_NAME")
+        if not name:
+            continue
+        styles.append(
+            Style(
+                name=name,
+                category=_text(el, "F_S_CATEGORY"),
+                guide=_text(el, "F_S_GUIDE"),
+                number=_text(el, "F_S_NUMBER"),
+                letter=_text(el, "F_S_LETTER"),
+                og=_range(el, "OG"),
+                fg=_range(el, "FG"),
+                ibu=_range(el, "IBU"),
+                srm=_range(el, "COLOR"),
+                abv=_range(el, "ABV"),
+                carbonation=_range(el, "CARB"),
+            )
+        )
+    return styles
