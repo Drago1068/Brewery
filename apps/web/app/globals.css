@@ -111,3 +111,8 @@ input:focus,select:focus { border-color:var(--green); box-shadow:0 0 0 3px rgba(
 .ferment-shell .status.closed { background:var(--green); color:white; }
 .ferment-shell .status.aborted { background:#f7ded8; color:var(--red); }
 @media (prefers-reduced-motion:reduce) { * { scroll-behavior:auto!important;transition:none!important; } }
+
+.quiz fieldset { border:0; padding:0; margin:0 0 28px; }.quiz legend { font-weight:850; font-size:1.15rem; margin-bottom:10px; }
+.quiz-question { padding:14px 0; border-top:1px solid var(--line); }.quiz-question p { font-weight:700; margin-bottom:8px; }
+.quiz-question label { display:flex; gap:10px; align-items:center; padding:5px 0; font-weight:500; }
+.study-plan { display:grid; gap:14px; padding-left:20px; }.study-plan ul { margin-top:8px; display:grid; gap:10px; color:var(--muted); font-size:.92rem; }

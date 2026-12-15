@@ -16,6 +16,7 @@ from brewing_api.domain.brew_day.models import (
     BrewWaiver,
 )
 from brewing_api.domain.brew_sessions.models import BrewSession, BrewStage, BrewTimer
+from brewing_api.domain.education.models import PlacementResult
 from brewing_api.domain.equipment.models import EquipmentProfile
 from brewing_api.domain.fermentation.models import (
     FermentationAction,
@@ -107,6 +108,7 @@ __all__ = [
     "LabBatch",
     "Measurement",
     "Notification",
+    "PlacementResult",
     "Recipe",
     "RecipeIngredient",
     "RecipeProcessStep",
