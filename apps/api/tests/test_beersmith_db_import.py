@@ -1,3 +1,5 @@
+import os
+import statistics
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
@@ -276,3 +278,48 @@ def test_beersmith_default_og_is_not_a_target(db_user):
     version = _version(db, "Default OG")
     assert version.target_og is None
     assert version.source_record["beersmith_targets"]["og"] == "1.05"
+
+
+def test_og_matches_beersmith_formula(db_user):
+    """BeerSmith: points = sum(lb x yield% x 46.214 x efficiency) / batch gallons."""
+    db, user = db_user
+    hazy = _hazy(load_recipes(SAMPLE))
+    equipment = replace(
+        hazy.equipment,
+        name="Golden 11 gal",
+        batch_volume_gal=Decimal("11"),
+        efficiency_pct=Decimal("72"),
+    )
+    grain = replace(
+        hazy.fermentables[0],
+        name="Golden 2-row",
+        amount_lb=Decimal("20"),
+        yield_pct=Decimal("80"),
+    )
+    golden = replace(
+        hazy, source_id="96", name="Golden OG", equipment=equipment, fermentables=[grain]
+    )
+    import_beersmith_recipes(db, user, [golden])
+    version = _version(db, "Golden OG")
+    expected = 1 + Decimal("20") * Decimal("0.80") * Decimal("46.214") * Decimal("0.72") / 11 / 1000
+    assert abs(Decimal(version.calculation_outputs["og"]) - expected) < Decimal("0.0005")
+
+
+@pytest.mark.skipif(
+    not os.environ.get("BEERSMITH_BACKUP_DIR"),
+    reason="set BEERSMITH_BACKUP_DIR to an unzipped BeerSmith backup to run",
+)
+def test_real_backup_og_matches_beersmith_desired_og(db_user):
+    """Recipes whose desired OG was set in BeerSmith (not its 1.050 default) should
+    land within a point or so of our calculated OG."""
+    db, user = db_user
+    backup = Path(os.environ["BEERSMITH_BACKUP_DIR"])
+    import_beersmith_recipes(db, user, load_recipes(backup / "Recipe.bsmx"))
+    differences = []
+    for version in db.scalars(select(RecipeVersion)):
+        desired = version.source_record["beersmith_targets"]["og"]
+        if version.calculation_outputs and version.target_og:
+            ours = Decimal(version.calculation_outputs["og"])
+            differences.append(abs(ours - Decimal(desired)) * 1000)
+    assert len(differences) >= 10
+    assert statistics.median(differences) <= Decimal("1.5")
