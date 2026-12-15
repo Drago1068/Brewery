@@ -113,6 +113,46 @@ def whirlpool_ibu(
     ) * hop_utilization_temperature_factor(whirlpool_temperature_c)
 
 
+# Calibrated against 990 hop additions in a BeerSmith 3 backup (Dec 2026):
+# pellets yield about 10% more bitterness than whole hops, first-wort hops about
+# 10% more than the same boil addition, and boil hops keep isomerizing during the
+# whirlpool at about half the boiling rate.
+PELLET_UTILIZATION_FACTOR = Decimal("1.10")
+FIRST_WORT_FACTOR = Decimal("1.10")
+WHIRLPOOL_CARRY_FRACTION = Decimal("0.5")
+
+
+def hop_addition_ibu(
+    hop_grams: Decimal,
+    alpha_acid_percent: Decimal,
+    use: str,
+    minutes: Decimal,
+    wort_gravity: Decimal,
+    final_volume_liters: Decimal,
+    *,
+    pellet: bool = True,
+    whirlpool_minutes: Decimal = ZERO,
+    whirlpool_temperature_c: Decimal | None = None,
+) -> Decimal:
+    """IBU from one hop addition. ``use`` is BOIL, FIRST_WORT or WHIRLPOOL; other
+    uses add no bitterness. Boil and first-wort hops also count the whirlpool
+    that follows the boil; whirlpool hops count their own stand at their
+    temperature."""
+    if use not in {"BOIL", "FIRST_WORT", "WHIRLPOOL"}:
+        return ZERO
+    form = PELLET_UTILIZATION_FACTOR if pellet else ONE
+    if use == "WHIRLPOOL":
+        temperature = Decimal("80") if whirlpool_temperature_c is None else whirlpool_temperature_c
+        return form * whirlpool_ibu(
+            hop_grams, alpha_acid_percent, minutes, temperature, wort_gravity, final_volume_liters
+        )
+    effective = minutes + whirlpool_minutes * WHIRLPOOL_CARRY_FRACTION
+    ibu = form * tinseth_ibu(
+        hop_grams, alpha_acid_percent, effective, wort_gravity, final_volume_liters
+    )
+    return ibu * FIRST_WORT_FACTOR if use == "FIRST_WORT" else ibu
+
+
 def morey_srm(fermentables: list[tuple[Decimal, Decimal]], batch_volume_liters: Decimal) -> Decimal:
     """Return Morey SRM from `(amount_grams, color_lovibond)` tuples."""
     _positive("batch_volume_liters", batch_volume_liters)

@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from calculations import tinseth_ibu
+from calculations import hop_addition_ibu
 
 from brewing_api.application.auth import password_hash
 from brewing_api.domain.identity.models import User
@@ -156,9 +156,10 @@ def test_recipe_calculate_availability_scale_and_clone_preserves_original(authen
     assert created.status_code == 201, created.text
     original = created.json()
     assert Decimal(original["calculations"]["og"]) > Decimal("1.040")
-    expected_lot_ibu = tinseth_ibu(
+    expected_lot_ibu = hop_addition_ibu(
         Decimal("40"),
         Decimal("6.2"),
+        "BOIL",
         Decimal("60"),
         Decimal(original["calculations"]["og"]),
         Decimal("20"),

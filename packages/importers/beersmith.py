@@ -138,6 +138,8 @@ class Hop:
     dry_hop_days: Decimal | None
     form: str
     whirlpool_temp_f: Decimal | None
+    # BeerSmith's own IBU for this addition, as last calculated in BeerSmith.
+    ibu_contribution: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -208,6 +210,8 @@ class EquipmentProfile:
     mash_tun_deadspace_gal: Decimal | None
     efficiency_pct: Decimal | None
     hop_utilization_pct: Decimal | None
+    whirlpool_time_min: Decimal | None = None
+    cooling_pct_per_hr: Decimal | None = None
 
 
 @dataclass(frozen=True)
@@ -251,6 +255,8 @@ def _equipment(el: ET.Element) -> EquipmentProfile | None:
         mash_tun_deadspace_gal=_gal(_dec(el, "F_E_TUN_DEADSPACE")),
         efficiency_pct=_dec(el, "F_E_EFFICIENCY"),
         hop_utilization_pct=_dec(el, "F_E_HOP_UTIL"),
+        whirlpool_time_min=_dec(el, "F_E_WHIRLPOOL_TIME"),
+        cooling_pct_per_hr=_dec(el, "F_E_COOL_PCT"),
     )
 
 
@@ -317,6 +323,7 @@ def _recipe(rec: ET.Element, folder: str | None) -> Recipe:
                 whirlpool_temp_f=(
                     _dec(h, "F_H_WHIRLPOOL_TEMP") if _text(h, "F_H_USE") == "4" else None
                 ),
+                ibu_contribution=_dec(h, "F_H_IBU_CONTRIB"),
             )
             for h in rec.iter("Hops")
         ],

@@ -52,7 +52,7 @@ DEFAULT_GRAIN_C = Decimal("20")
 DEFAULT_MASH_C = Decimal("66.67")
 DEFAULT_CARBONATION = Decimal("2.4")
 CALCULATION_MODELS = {
-    "bitterness": "tinseth-v1+whirlpool-malowicki-v1",
+    "bitterness": "tinseth-beersmith-calibrated-v1",
     "color": "morey-v1",
     "abv": "simple-131.25-v1",
     "units": "canonical-si-v1",
@@ -172,6 +172,10 @@ def content_fingerprint(bs: BsRecipe) -> str:
     return hashlib.sha256(repr(replace(bs, folder=None)).encode()).hexdigest()[:24]
 
 
+def _malt_spec(attributes: dict) -> tuple:
+    return attributes.get("color_lovibond"), attributes.get("yield_percent")
+
+
 class _Importer:
     def __init__(self, db: Session, user: User, report: ImportReport) -> None:
         self.db = db
@@ -230,6 +234,7 @@ class _Importer:
             packaging_loss_liters=Decimal("0"),
             grain_absorption_liters_per_kg=Decimal("0.8"),
             hop_absorption_liters_per_kg=Decimal("8.0"),
+            whirlpool_minutes=int(bs.whirlpool_time_min or 0),
         )
         self.db.add(profile)
         self.db.flush()
@@ -242,6 +247,17 @@ class _Importer:
     ) -> Ingredient:
         name = name.strip()[:180] or "Unnamed"
         existing = self.ingredients.get(name)
+        if (
+            existing is not None
+            and category in {"FERMENTABLE", "ADJUNCT"}
+            and _malt_spec(existing.attributes) != _malt_spec(attributes)
+        ):
+            # Same name, different malt (e.g. chocolate malt at 350 and 533 L).
+            color, yield_percent = (
+                _s(_q(Decimal(v or "0"), "0.1")) for v in _malt_spec(attributes)
+            )
+            name = f"{name[:150]} ({color} L, {yield_percent}%)"
+            existing = self.ingredients.get(name)
         if existing is not None and existing.canonical_unit == unit:
             return existing
         if existing is not None:
@@ -454,6 +470,7 @@ class _Importer:
                 "og": _s(bs.target_og),
                 "mash_ph": _s(bs.target_mash_ph),
                 "efficiency_percent": _s(bs.equipment.efficiency_pct) if bs.equipment else None,
+                "ibu": _s(sum((h.ibu_contribution or Decimal("0") for h in bs.hops), Decimal("0"))),
             },
             "equipment": (
                 {k: _s(v) if isinstance(v, Decimal) else v for k, v in vars(bs.equipment).items()}
