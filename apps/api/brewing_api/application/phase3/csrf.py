@@ -67,6 +67,9 @@ class Phase3SecurityMiddleware(BaseHTTPMiddleware):
 
         if request.method in SAFE_METHODS or request.url.path.startswith("/health"):
             return await call_next(request)
+        # Hydrometer logging links carry their own secret and no cookie or origin.
+        if request.url.path.startswith("/api/v1/lab/ingest/"):
+            return await call_next(request)
         if request.method not in MUTATING:
             return await call_next(request)
         settings = get_settings()

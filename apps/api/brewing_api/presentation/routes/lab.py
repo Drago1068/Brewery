@@ -1,14 +1,18 @@
+import json
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from brewing_api.application import lab as service
+from brewing_api.application import lab_readings
+from brewing_api.application.errors import DomainError
 from brewing_api.domain.lab.models import OFF_FLAVORS, SCORE_SECTIONS, TASTING_SOURCES
 from brewing_api.presentation.dependencies import CurrentUser, Db
 from brewing_api.presentation.lab_schemas import (
     BatchCreate,
     BatchDetail,
     BatchResponse,
+    ReadingResponse,
     SensoryTargetInput,
     SensoryTargetResponse,
     TastingCreate,
@@ -55,3 +59,31 @@ def batch_detail(batch_id: uuid.UUID, db: Db, user: CurrentUser):
 @router.post("/batches/{batch_id}/tastings", response_model=TastingResponse, status_code=201)
 def add_tasting(batch_id: uuid.UUID, command: TastingCreate, db: Db, user: CurrentUser):
     return service.add_tasting(db, user, batch_id, command)
+
+
+@router.post("/batches/{batch_id}/tilt-link")
+def tilt_link(batch_id: uuid.UUID, db: Db, user: CurrentUser, renew: bool = False) -> dict:
+    """The secret URL path a Tilt app posts this batch's readings to."""
+    return lab_readings.tilt_link(db, user, batch_id, renew)
+
+
+@router.get("/batches/{batch_id}/readings", response_model=list[ReadingResponse])
+def readings(batch_id: uuid.UUID, db: Db, user: CurrentUser):
+    return lab_readings.list_readings(db, user, batch_id)
+
+
+@router.post("/ingest/tilt/{token}", status_code=201)
+async def ingest_tilt(token: str, request: Request, db: Db, unit: str | None = None) -> dict:
+    """Tilt app / TiltBridge custom cloud URL. Form or JSON body; no login."""
+    content_type = request.headers.get("content-type", "")
+    if "json" in content_type:
+        try:
+            payload = json.loads(await request.body() or b"{}")
+        except ValueError as exc:
+            raise DomainError("Body is not JSON", 422) from exc
+    else:
+        payload = dict(await request.form())
+    if not isinstance(payload, dict):
+        raise DomainError("Expected an object", 422)
+    reading = lab_readings.ingest_tilt(db, token, payload, unit)
+    return {"ok": True, "taken_at": reading.taken_at.isoformat()}

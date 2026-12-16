@@ -162,3 +162,50 @@ export function parseDescriptors(text: string): Descriptor[] {
 export function formatDescriptors(descriptors: Descriptor[]): string {
   return descriptors.map((d) => `${d.name} ${d.intensity}`).join(", ");
 }
+
+export type Reading = {
+  id: string;
+  taken_at: string;
+  gravity: string | null;
+  temperature_c: string | null;
+  device: string | null;
+};
+
+export const cToF = (c: number) => c * 1.8 + 32;
+
+/** Latest reading, the gravity drop over the last 24 h, and whether gravity has held
+ * within 0.001 for the last 48 h (the usual "fermentation looks done" sign). */
+export function readingTrend(readings: Reading[]) {
+  const withGravity = readings.filter((r) => r.gravity !== null);
+  const latest = readings[readings.length - 1];
+  if (!withGravity.length) return { latest, drop24h: null as number | null, stable: false };
+  const last = withGravity[withGravity.length - 1];
+  const lastTime = Date.parse(last.taken_at);
+  const since = (hours: number) => withGravity.filter((r) => Date.parse(r.taken_at) >= lastTime - hours * 3600_000);
+  const day = since(24);
+  const drop24h = day.length > 1 ? Number(day[0].gravity) - Number(last.gravity) : null;
+  const twoDays = since(48);
+  const spansTwoDays = Date.parse(withGravity[0].taken_at) <= lastTime - 47 * 3600_000;
+  const values = twoDays.map((r) => Number(r.gravity));
+  const stable = spansTwoDays && values.length > 1 && Math.max(...values) - Math.min(...values) <= 0.001;
+  return { latest, drop24h, stable };
+}
+
+/** SVG polyline points for a series scaled into a width x height box. */
+export function chartPoints(
+  readings: Reading[],
+  pick: (r: Reading) => number | null,
+  width: number,
+  height: number,
+): string {
+  const points = readings
+    .map((r) => ({ t: Date.parse(r.taken_at), v: pick(r) }))
+    .filter((p): p is { t: number; v: number } => p.v !== null && Number.isFinite(p.v));
+  if (points.length < 2) return "";
+  const [t0, t1] = [points[0].t, points[points.length - 1].t];
+  const values = points.map((p) => p.v);
+  const [lo, hi] = [Math.min(...values), Math.max(...values)];
+  const x = (t: number) => (t1 === t0 ? 0 : ((t - t0) / (t1 - t0)) * width);
+  const y = (v: number) => (hi === lo ? height / 2 : height - ((v - lo) / (hi - lo)) * height);
+  return points.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
+}

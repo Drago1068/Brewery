@@ -20,6 +20,8 @@ import {
   type TastingSource,
 } from "@/lib/lab";
 
+import { TiltCard } from "./tilt";
+
 const SOURCE_LABELS: Record<TastingSource, string> = { self: "My tasting", panel: "Panel", competition: "Competition" };
 const TASTER_KEY = "brewing.lastTaster";
 
@@ -108,6 +110,8 @@ export default function BatchPage() {
           {detail.sensory_target?.summary && <p><strong>Target:</strong> {detail.sensory_target.summary}</p>}
         </div>
       </section>
+
+      <TiltCard batchId={batch.id} og={batch.og} gravityUnit={gravityUnit} />
 
       <section className="card" aria-labelledby="tastings-heading">
         <div className="section-heading"><div><div className="eyebrow">Lab</div><h2 id="tastings-heading">Tastings</h2></div></div>

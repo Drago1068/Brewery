@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -102,3 +102,14 @@ class BatchDetail(BaseModel):
     version_number: int
     sensory_target: SensoryTargetResponse | None
     tastings: list[TastingResponse]
+
+
+class ReadingResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    taken_at: datetime
+    gravity: Decimal | None
+    temperature_c: Decimal | None
+    source: str
+    device: str | None
+    comment: str | None
