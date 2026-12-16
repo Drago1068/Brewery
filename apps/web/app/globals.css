@@ -122,3 +122,17 @@ input:focus,select:focus { border-color:var(--green); box-shadow:0 0 0 3px rgba(
 .check-status { border-radius:99px; padding:5px 10px; font-weight:800; font-size:.7rem; letter-spacing:.08em; text-transform:uppercase; text-align:center; background:#edf2e9; color:var(--green); }
 .check-row.high .check-status,.check-row.low .check-status { background:#f6e0d6; color:#8a3b1c; }.check-row.missing .check-status { background:#f4ecd0; color:#6e5612; }.check-row.info .check-status { background:#e6ecf4; color:#2d4a6e; }
 .ingredient-table>div { grid-template-columns:2fr 1fr 2fr; }
+.batch-table { margin-bottom:18px; }.batch-table>div { grid-template-columns:1.4fr 1fr 2fr 1.6fr; }
+.batch-form { display:grid; grid-template-columns:repeat(5,1fr) auto; gap:12px; align-items:end; }.batch-form .full { grid-column:1/-1; }
+@media (max-width:860px) { .batch-form { grid-template-columns:1fr 1fr; }.batch-form button { grid-column:1/-1; }.batch-table>div { grid-template-columns:1fr 1fr; } }
+.muted { color:var(--muted); }
+.tasting-form { display:grid; gap:14px; max-width:720px; }.tasting-form textarea,.tasting-form select { width:100%; }
+.segmented { display:grid; grid-template-columns:repeat(3,1fr); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+.segmented button { border:0; border-radius:0; background:white; color:var(--ink); padding:12px; font-weight:700; }.segmented button.selected { background:var(--green); color:white; }
+.inline-check { display:flex; align-items:center; gap:10px; }.inline-check input { width:auto; }
+.score-section { border:1px solid var(--line); border-radius:12px; padding:12px 14px; display:grid; grid-template-columns:90px 1fr; gap:12px; align-items:start; }
+.score-section legend { font-weight:800; padding:0 6px; }.score-section legend small { color:var(--muted); font-weight:600; }.score-section input { font-size:1.4rem; text-align:center; }
+.off-flavors { border:1px solid var(--line); border-radius:12px; padding:12px 14px; display:flex; flex-wrap:wrap; gap:8px; }.off-flavors legend { font-weight:800; padding:0 6px; }
+.chip { border:1px solid var(--line); border-radius:99px; background:white; color:var(--ink); padding:8px 13px; font-size:.85rem; font-weight:600; }.chip.selected { background:#f6e0d6; border-color:#e2b6a2; color:#8a3b1c; }
+.tasting-row { display:grid; grid-template-columns:90px 1fr; gap:12px; align-items:start; background:white; padding:12px 15px; font-size:.9rem; }.off-flavor-line { color:#8a3b1c; }
+@media (max-width:600px) { .score-section { grid-template-columns:70px 1fr; }.tasting-form .giant { width:100%; } }
