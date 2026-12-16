@@ -1,0 +1,88 @@
+import type { Ingredient } from "@/lib/designer";
+
+export type CheckStatus = "ok" | "low" | "high" | "missing" | "info";
+export type Finding = { check: string; status: CheckStatus; message: string; value?: string; expected?: string };
+export type Checks = {
+  recipe_version_id: string;
+  style: { name: string; guide: string; code: string } | null;
+  findings: Finding[];
+  summary: Record<CheckStatus, number>;
+};
+export type DesignLine = {
+  ingredient_id: string;
+  amount: string;
+  unit: "g" | "L" | "each";
+  use_stage: string;
+  timing_minutes: number | null;
+  hop_alpha_acid_percent: string | null;
+  whirlpool_temperature_c: string | null;
+};
+export type RecipeDesign = {
+  recipe_id: string;
+  version_id: string;
+  version_number: number;
+  name: string;
+  batch_size_liters: string;
+  calculations: Record<string, string>;
+  ingredients: DesignLine[];
+};
+export type IngredientRow = { key: string; name: string; category: string; amount: string; use: string };
+
+const STATUS_ORDER: CheckStatus[] = ["high", "low", "missing", "info", "ok"];
+const CATEGORY_ORDER = ["FERMENTABLE", "HOP", "YEAST"];
+const GRAMS_PER_LB = 453.59237;
+const GRAMS_PER_OZ = 28.349523125;
+const LITERS_PER_GAL = 3.785411784;
+
+/** Problems first, then notes, then passes; stable within a status. */
+export function sortFindings(findings: Finding[]): Finding[] {
+  return [...findings].sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status));
+}
+
+export function statusLabel(status: CheckStatus): string {
+  return { ok: "In range", low: "Low", high: "High", missing: "Missing", info: "Note" }[status];
+}
+
+/** US brewing units: grains in lb, hops and small additions in oz, liquids in gal. */
+export function formatAmount(amount: string | number, unit: DesignLine["unit"]): string {
+  const value = Number(amount);
+  if (!Number.isFinite(value)) return String(amount);
+  if (unit === "g") return value >= GRAMS_PER_LB ? `${(value / GRAMS_PER_LB).toFixed(2)} lb` : `${(value / GRAMS_PER_OZ).toFixed(2)} oz`;
+  if (unit === "L") return `${(value / LITERS_PER_GAL).toFixed(2)} gal`;
+  return `${value} each`;
+}
+
+export function litersToGallons(liters: string | number): string {
+  const value = Number(liters);
+  return Number.isFinite(value) ? (value / LITERS_PER_GAL).toFixed(1) : "-";
+}
+
+function useLabel(line: DesignLine): string {
+  const stage = line.use_stage.replace("_", " ").toLowerCase();
+  const parts = [stage.charAt(0).toUpperCase() + stage.slice(1)];
+  if (line.timing_minutes !== null && line.use_stage !== "DRY_HOP") parts.push(`${line.timing_minutes} min`);
+  if (line.whirlpool_temperature_c !== null) parts.push(`${Math.round(Number(line.whirlpool_temperature_c) * 1.8 + 32)}°F`);
+  if (line.hop_alpha_acid_percent !== null) parts.push(`${Number(line.hop_alpha_acid_percent)}% AA`);
+  return parts.join(" · ");
+}
+
+/** Name each line from the catalog and order it grains, hops, yeast, then the rest. */
+export function ingredientRows(lines: DesignLine[], catalog: Ingredient[]): IngredientRow[] {
+  const byId = new Map(catalog.map((item) => [item.id, item]));
+  const rank = (category: string) => {
+    const index = CATEGORY_ORDER.indexOf(category);
+    return index === -1 ? CATEGORY_ORDER.length : index;
+  };
+  return lines
+    .map((line, index) => {
+      const item = byId.get(line.ingredient_id);
+      return {
+        key: `${line.ingredient_id}-${index}`,
+        name: item?.name ?? "Unknown ingredient",
+        category: item?.category ?? "OTHER",
+        amount: formatAmount(line.amount, line.unit),
+        use: useLabel(line),
+      };
+    })
+    .sort((a, b) => rank(a.category) - rank(b.category));
+}
