@@ -136,3 +136,29 @@ export function tastingPayload(draft: TastingDraft): Record<string, unknown> {
   }
   return payload;
 }
+
+export type Descriptor = { name: string; intensity: number };
+export type SensoryTargetFull = SensoryTarget & {
+  appearance: string | null;
+  mouthfeel: string | null;
+  descriptors: Descriptor[];
+};
+
+/** "citrus 4, stone fruit 3, pine" -> descriptors; a missing intensity means 3 (moderate). */
+export function parseDescriptors(text: string): Descriptor[] {
+  return text
+    .split(/[,\n]/)
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => {
+      const match = part.match(/^(.*?)\s+([0-5])$/);
+      const name = (match ? match[1] : part).trim();
+      if (name.length > 80) throw new Error(`"${name.slice(0, 20)}…" is too long for a descriptor`);
+      return { name, intensity: match ? Number(match[2]) : 3 };
+    })
+    .slice(0, 40);
+}
+
+export function formatDescriptors(descriptors: Descriptor[]): string {
+  return descriptors.map((d) => `${d.name} ${d.intensity}`).join(", ");
+}

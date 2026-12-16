@@ -17,6 +17,8 @@ import {
   type RecipeDesign,
 } from "@/lib/recipe";
 
+import { TasteTarget } from "./taste-target";
+
 function estimate(value: string | undefined, places: number) {
   const number = Number(value);
   return value === undefined || !Number.isFinite(number) ? "Not calculated" : number.toFixed(places);
@@ -130,6 +132,8 @@ export default function RecipePage() {
           ))}
         </ul>
       </section>
+
+      <TasteTarget versionId={id} />
 
       <section className="card" aria-labelledby="batches-heading">
         <div className="section-heading"><div><div className="eyebrow">Lab</div><h2 id="batches-heading">Batches</h2></div></div>
