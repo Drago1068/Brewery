@@ -11,6 +11,7 @@ import {
   parseDescriptors,
   parseGravity,
   platoToSg,
+  pvaDisplay,
   readingTrend,
   tastingPayload,
 } from "./lab";
@@ -83,5 +84,17 @@ describe("Tilt readings", () => {
   it("scales a series into the chart box", () => {
     expect(chartPoints([at(0, "1.060"), at(10, "1.040")], (r) => Number(r.gravity), 100, 50)).toBe("0.0,0.0 100.0,50.0");
     expect(chartPoints([at(0, "1.060")], (r) => Number(r.gravity), 100, 50)).toBe("");
+  });
+});
+
+describe("planned vs actual display", () => {
+  it("shows gravity in points or Plato, volume in gallons", () => {
+    const og = { metric: "og", planned: "1.060", actual: "1.054", difference: "-0.006", status: "warn" as const };
+    expect(pvaDisplay(og, "sg")).toEqual({ label: "OG", planned: "1.060", actual: "1.054", difference: "-6.0 pts" });
+    expect(pvaDisplay(og, "plato").difference).toBe("-1.4 °P");
+    const vol = { metric: "volume_liters", planned: "40", actual: "37.6", difference: "-0.06", status: "warn" as const };
+    expect(pvaDisplay(vol, "sg")).toEqual({ label: "Into fermenter", planned: "10.6 gal", actual: "9.9 gal", difference: "-6%" });
+    const fg = { metric: "fg", planned: "1.012", actual: null, difference: null, status: "missing" as const };
+    expect(pvaDisplay(fg, "sg").actual).toBe("-");
   });
 });

@@ -20,6 +20,7 @@ import {
   type TastingSource,
 } from "@/lib/lab";
 
+import { PlannedVsActualCard } from "./planned-vs-actual";
 import { TiltCard } from "./tilt";
 
 const SOURCE_LABELS: Record<TastingSource, string> = { self: "My tasting", panel: "Panel", competition: "Competition" };
@@ -110,6 +111,8 @@ export default function BatchPage() {
           {detail.sensory_target?.summary && <p><strong>Target:</strong> {detail.sensory_target.summary}</p>}
         </div>
       </section>
+
+      {detail.planned_vs_actual && <PlannedVsActualCard data={detail.planned_vs_actual} gravityUnit={gravityUnit} />}
 
       <TiltCard batchId={batch.id} og={batch.og} gravityUnit={gravityUnit} />
 

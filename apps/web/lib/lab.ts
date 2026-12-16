@@ -1,4 +1,4 @@
-import type { GravityUnit } from "@/lib/gravity";
+import { formatGravity, sgToPlato, type GravityUnit } from "./gravity";
 
 export type Batch = {
   id: string;
@@ -34,6 +34,13 @@ export type BatchDetail = {
   version_number: number;
   sensory_target: SensoryTarget | null;
   tastings: Tasting[];
+  planned_vs_actual?: PlannedVsActual;
+};
+
+export type PvaRow = { metric: string; planned: string | null; actual: string | null; difference: string | null; status: "ok" | "warn" | "off" | "missing" };
+export type PlannedVsActual = {
+  rows: PvaRow[];
+  efficiency: { setting_percent: string; implied_percent: string; volume_assumed: boolean; plausible: boolean } | null;
 };
 
 /** BJCP scoresheet sections and their maximum points (total 50). */
@@ -208,4 +215,39 @@ export function chartPoints(
   const x = (t: number) => (t1 === t0 ? 0 : ((t - t0) / (t1 - t0)) * width);
   const y = (v: number) => (hi === lo ? height / 2 : height - ((v - lo) / (hi - lo)) * height);
   return points.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(" ");
+}
+
+
+const LITERS_PER_GALLON = 3.785411784;
+
+/** One planned-vs-actual row as display strings, in the chosen gravity unit and US volume. */
+export function pvaDisplay(row: PvaRow, unit: GravityUnit): { label: string; planned: string; actual: string; difference: string } {
+  const num = (v: string | null) => (v === null ? null : Number(v));
+  const [p, a, d] = [num(row.planned), num(row.actual), num(row.difference)];
+  const dash = "-";
+  switch (row.metric) {
+    case "og":
+    case "fg": {
+      const label = row.metric.toUpperCase();
+      const g = (v: number | null) => (v === null ? dash : formatGravity(v, unit));
+      const diff = d === null ? dash : unit === "plato" && p !== null && a !== null
+        ? `${(sgToPlato(a) - sgToPlato(p)) >= 0 ? "+" : ""}${(sgToPlato(a) - sgToPlato(p)).toFixed(1)} °P`
+        : `${d >= 0 ? "+" : ""}${(d * 1000).toFixed(1)} pts`;
+      return { label, planned: g(p), actual: g(a), difference: diff };
+    }
+    case "attenuation_percent":
+    case "abv_percent": {
+      const pct = (v: number | null) => (v === null ? dash : `${v.toFixed(1)}%`);
+      return {
+        label: row.metric === "abv_percent" ? "ABV" : "Attenuation",
+        planned: pct(p), actual: pct(a), difference: d === null ? dash : `${d >= 0 ? "+" : ""}${d.toFixed(1)}`,
+      };
+    }
+    case "volume_liters": {
+      const gal = (v: number | null) => (v === null ? dash : `${(v / LITERS_PER_GALLON).toFixed(1)} gal`);
+      return { label: "Into fermenter", planned: gal(p), actual: gal(a), difference: d === null ? dash : `${d >= 0 ? "+" : ""}${(d * 100).toFixed(0)}%` };
+    }
+    default:
+      return { label: row.metric, planned: row.planned ?? dash, actual: row.actual ?? dash, difference: row.difference ?? dash };
+  }
 }

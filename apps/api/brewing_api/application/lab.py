@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from brewing_api.application.errors import NotFoundError
 from brewing_api.application.events import audit
+from brewing_api.application.planned_vs_actual import planned_vs_actual
 from brewing_api.domain.identity.models import User
 from brewing_api.domain.lab.models import (
     SCORE_SECTIONS,
@@ -122,4 +123,5 @@ def batch_detail(db: Session, user: User, batch_id: uuid.UUID) -> dict:
         "version_number": version.version_number,
         "sensory_target": target,
         "tastings": tastings,
+        "planned_vs_actual": planned_vs_actual(version, batch),
     }
