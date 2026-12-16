@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+
+import { sgToPlato } from "./gravity";
+import { draftTotal, emptyTasting, measuredResults, offFlavorLabel, parseGravity, platoToSg, tastingPayload } from "./lab";
+
+describe("lab helpers", () => {
+  it("round-trips Plato and SG closely", () => {
+    for (const sg of [1.04, 1.065, 1.09]) expect(platoToSg(sgToPlato(sg))).toBeCloseTo(sg, 3);
+  });
+
+  it("parses gravity in either unit", () => {
+    expect(parseGravity("1.062", "sg", "OG")).toBe("1.0620");
+    expect(Number(parseGravity("17.5", "plato", "OG"))).toBeCloseTo(1.0718, 3);
+    expect(parseGravity(" ", "sg", "OG")).toBeNull();
+    expect(() => parseGravity("62", "sg", "OG")).toThrow("OG should look like 1.050");
+  });
+
+  it("works out attenuation and ABV", () => {
+    const result = measuredResults("1.060", "1.012")!;
+    expect(result.attenuation).toBeCloseTo(80, 1);
+    expect(result.abv).toBeCloseTo(6.3, 1);
+    expect(measuredResults("1.060", null)).toBeNull();
+  });
+
+  it("builds a tasting and checks score ranges", () => {
+    const draft = { ...emptyTasting("2026-12-16", "Ivan"), scores: { aroma: "9", flavor: "15" }, off_flavors: ["diacetyl"], comments: { aroma: " citrus ", flavor: "" } };
+    expect(draftTotal(draft)).toBe(24);
+    expect(tastingPayload(draft)).toEqual({
+      source: "self", tasted_on: "2026-12-16", taster: "Ivan", blind: false, off_flavors: ["diacetyl"],
+      comments: { aroma: "citrus" }, aroma_score: 9, flavor_score: 15,
+    });
+    expect(() => tastingPayload({ ...draft, scores: { aroma: "13" } })).toThrow("Aroma is scored 0-12");
+    expect(() => tastingPayload({ ...draft, source: "competition" })).toThrow("Name the competition");
+  });
+
+  it("labels off-flavors", () => {
+    expect(offFlavorLabel("dms")).toBe("DMS");
+    expect(offFlavorLabel("sour_acidic")).toBe("Sour / acidic");
+    expect(offFlavorLabel("light_struck")).toBe("Light-struck");
+  });
+});

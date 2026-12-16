@@ -1,0 +1,138 @@
+import type { GravityUnit } from "@/lib/gravity";
+
+export type Batch = {
+  id: string;
+  recipe_version_id: string;
+  label: string;
+  brew_date: string | null;
+  og: string | null;
+  fg: string | null;
+  fermenter_volume_liters: string | null;
+  packaged_on: string | null;
+  notes: string | null;
+};
+export type TastingSource = "self" | "panel" | "competition";
+export type Section = "aroma" | "appearance" | "flavor" | "mouthfeel" | "overall";
+export type Tasting = {
+  id: string;
+  source: TastingSource;
+  tasted_on: string;
+  taster: string;
+  blind: boolean;
+  total_score: number | null;
+  off_flavors: string[];
+  comments: Partial<Record<Section, string>>;
+  target_match: number | null;
+  competition: string | null;
+  place: string | null;
+  notes: string | null;
+} & Partial<Record<`${Section}_score`, number | null>>;
+export type SensoryTarget = { summary: string | null; aroma: string | null; flavor: string | null };
+export type BatchDetail = {
+  batch: Batch;
+  recipe_name: string;
+  version_number: number;
+  sensory_target: SensoryTarget | null;
+  tastings: Tasting[];
+};
+
+/** BJCP scoresheet sections and their maximum points (total 50). */
+export const SECTIONS: { key: Section; label: string; max: number }[] = [
+  { key: "aroma", label: "Aroma", max: 12 },
+  { key: "appearance", label: "Appearance", max: 3 },
+  { key: "flavor", label: "Flavor", max: 20 },
+  { key: "mouthfeel", label: "Mouthfeel", max: 5 },
+  { key: "overall", label: "Overall", max: 10 },
+];
+
+export function offFlavorLabel(key: string): string {
+  if (key === "dms") return "DMS";
+  const words = key.replace("_", " / ").replace("light / struck", "light-struck");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Specific gravity from °Plato (inverse of the API's polynomial, close to 0.001 SG). */
+export function platoToSg(plato: number): number {
+  return 1 + plato / (258.6 - (plato / 258.2) * 227.1);
+}
+
+/** Read a typed gravity in the chosen unit; blank is null, nonsense throws a readable message. */
+export function parseGravity(text: string, unit: GravityUnit, label: string): string | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  const value = Number(trimmed);
+  if (!Number.isFinite(value)) throw new Error(`${label} must be a number`);
+  const sg = unit === "plato" ? platoToSg(value) : value;
+  if (sg < 0.98 || sg > 1.2) {
+    throw new Error(unit === "plato" ? `${label} should be between 0 and 45 °P` : `${label} should look like 1.050`);
+  }
+  return sg.toFixed(4);
+}
+
+/** Apparent attenuation and ABV from measured OG and FG. */
+export function measuredResults(og: string | null, fg: string | null): { attenuation: number; abv: number } | null {
+  if (!og || !fg) return null;
+  const o = Number(og);
+  const f = Number(fg);
+  if (!(o > 1 && f > 0.98 && f < o)) return null;
+  return { attenuation: ((o - f) / (o - 1)) * 100, abv: (o - f) * 131.25 };
+}
+
+export type TastingDraft = {
+  source: TastingSource;
+  tasted_on: string;
+  taster: string;
+  blind: boolean;
+  scores: Partial<Record<Section, string>>;
+  off_flavors: string[];
+  comments: Partial<Record<Section, string>>;
+  target_match: string;
+  competition: string;
+  judge_rank: string;
+  place: string;
+  notes: string;
+};
+
+export function emptyTasting(today: string, taster = ""): TastingDraft {
+  return {
+    source: "self", tasted_on: today, taster, blind: false, scores: {}, off_flavors: [], comments: {},
+    target_match: "", competition: "", judge_rank: "", place: "", notes: "",
+  };
+}
+
+/** Sum of the entered section scores, or null when none are entered. */
+export function draftTotal(draft: TastingDraft): number | null {
+  const entered = SECTIONS.map((s) => draft.scores[s.key]).filter((v) => v !== undefined && v !== "");
+  return entered.length ? entered.reduce((sum, v) => sum + Number(v), 0) : null;
+}
+
+/** Validate a draft and shape it for POST /lab/batches/{id}/tastings. */
+export function tastingPayload(draft: TastingDraft): Record<string, unknown> {
+  if (!draft.taster.trim()) throw new Error("Who tasted it?");
+  if (!draft.tasted_on) throw new Error("Pick the tasting date");
+  if (draft.source === "competition" && !draft.competition.trim()) throw new Error("Name the competition");
+  const payload: Record<string, unknown> = {
+    source: draft.source,
+    tasted_on: draft.tasted_on,
+    taster: draft.taster.trim(),
+    blind: draft.blind,
+    off_flavors: draft.off_flavors,
+    comments: Object.fromEntries(
+      Object.entries(draft.comments).filter(([, text]) => text && text.trim()).map(([key, text]) => [key, text!.trim()]),
+    ),
+  };
+  for (const section of SECTIONS) {
+    const raw = draft.scores[section.key];
+    if (raw === undefined || raw === "") continue;
+    const score = Number(raw);
+    if (!Number.isInteger(score) || score < 0 || score > section.max) {
+      throw new Error(`${section.label} is scored 0-${section.max}`);
+    }
+    payload[`${section.key}_score`] = score;
+  }
+  if (draft.target_match) payload.target_match = Number(draft.target_match);
+  for (const key of ["competition", "judge_rank", "place", "notes"] as const) {
+    if (draft[key].trim()) payload[key] = draft[key].trim();
+  }
+  return payload;
+}
