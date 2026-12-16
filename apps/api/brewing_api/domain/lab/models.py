@@ -98,6 +98,8 @@ class LabBatch(UuidTimestampMixin, Base):
     fermenter_volume_liters: Mapped[Decimal | None] = mapped_column(Numeric(10, 3))
     packaged_on: Mapped[date | None] = mapped_column(Date)
     notes: Mapped[str | None] = mapped_column(Text)
+    # Secret in the logging URL a hydrometer posts to (no login on the device).
+    ingest_token: Mapped[str | None] = mapped_column(String(64), unique=True)
 
 
 class Tasting(UuidTimestampMixin, Base):
@@ -129,3 +131,23 @@ class Tasting(UuidTimestampMixin, Base):
     judge_rank: Mapped[str | None] = mapped_column(String(60))
     place: Mapped[str | None] = mapped_column(String(60))
     notes: Mapped[str | None] = mapped_column(Text)
+
+
+class LabReading(UuidTimestampMixin, Base):
+    """One gravity/temperature reading of a batch, from a device such as a Tilt."""
+
+    __tablename__ = "lab_readings"
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    batch_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("lab_batches.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    taken_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    gravity: Mapped[Decimal | None] = mapped_column(Numeric(6, 4))
+    temperature_c: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    source: Mapped[str] = mapped_column(String(24), nullable=False)
+    device: Mapped[str | None] = mapped_column(String(60))
+    comment: Mapped[str | None] = mapped_column(Text)
+    raw: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
