@@ -17,6 +17,7 @@ import {
   type RecipeDesign,
 } from "@/lib/recipe";
 
+import { AiReview } from "./ai-review";
 import { TasteTarget } from "./taste-target";
 
 function estimate(value: string | undefined, places: number) {
@@ -132,6 +133,8 @@ export default function RecipePage() {
           ))}
         </ul>
       </section>
+
+      <AiReview versionId={id} />
 
       <TasteTarget versionId={id} />
 

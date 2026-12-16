@@ -138,3 +138,6 @@ input:focus,select:focus { border-color:var(--green); box-shadow:0 0 0 3px rgba(
 @media (max-width:600px) { .score-section { grid-template-columns:70px 1fr; }.tasting-form .giant { width:100%; } }
 .button-row { display:flex; gap:10px; flex-wrap:wrap; }.target-list { display:grid; gap:10px; margin:0; }.target-list>div { display:grid; grid-template-columns:160px 1fr; gap:12px; }.target-list dt { color:var(--muted); font-size:.85rem; }.target-list dd { margin:0; }
 @media (max-width:600px) { .target-list>div { grid-template-columns:1fr; gap:2px; } }
+.ai-review h3 { margin:18px 0 8px; font-size:1rem; }.ai-review ol,.ai-review ul { margin:0; padding-left:20px; display:grid; gap:10px; }
+.confidence { display:inline-block; margin-left:6px; border-radius:99px; padding:2px 8px; font-size:.7rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; background:#edf2e9; color:var(--green); }.confidence.low { background:#f4ecd0; color:#6e5612; }
+.small { font-size:.8rem; }

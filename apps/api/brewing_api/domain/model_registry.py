@@ -1,5 +1,6 @@
 """Imports all model modules for SQLAlchemy/Alembic metadata discovery."""
 
+from brewing_api.domain.ai.models import AiReview
 from brewing_api.domain.audit.models import AuditEvent, BrewJournalEvent
 from brewing_api.domain.brew_day.models import (
     BrewAdditionCorrection,
@@ -61,6 +62,7 @@ from brewing_api.domain.recipes.models import (
 from brewing_api.domain.styles.models import StyleGuideline
 
 __all__ = [
+    "AiReview",
     "AuditEvent",
     "AuthSession",
     "BrewAdditionCorrection",
