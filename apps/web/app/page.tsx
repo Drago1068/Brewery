@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api";
@@ -128,7 +129,7 @@ export default function Dashboard() {
             {recipes.map((recipe) => (
               <article className="card recipe-card" key={recipe.id}>
                 <div className="version-pill">v{recipe.version_number}</div>
-                <h3>{recipe.name}</h3>
+                <h3><Link href={`/recipes/${recipe.version_id}`}>{recipe.name}</Link></h3>
                 <dl>
                   <div><dt>Mash</dt><dd>{recipe.target_mash_temperature ? `${recipe.target_mash_temperature}°F` : "Not set"}</dd></div>
                   <div><dt>pH</dt><dd>{recipe.target_mash_ph ?? "Not set"}</dd></div>

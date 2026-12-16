@@ -116,3 +116,9 @@ input:focus,select:focus { border-color:var(--green); box-shadow:0 0 0 3px rgba(
 .quiz-question { padding:14px 0; border-top:1px solid var(--line); }.quiz-question p { font-weight:700; margin-bottom:8px; }
 .quiz-question label { display:flex; gap:10px; align-items:center; padding:5px 0; font-weight:500; }
 .study-plan { display:grid; gap:14px; padding-left:20px; }.study-plan ul { margin-top:8px; display:grid; gap:10px; color:var(--muted); font-size:.92rem; }
+.recipe-page { display:grid; gap:22px; }.recipe-page .eyebrow a { color:inherit; }
+.check-list { list-style:none; margin:0; padding:0; display:grid; gap:1px; background:var(--line); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+.check-row { display:grid; grid-template-columns:110px 1fr; gap:12px; align-items:center; background:white; padding:12px 15px; font-size:.9rem; }
+.check-status { border-radius:99px; padding:5px 10px; font-weight:800; font-size:.7rem; letter-spacing:.08em; text-transform:uppercase; text-align:center; background:#edf2e9; color:var(--green); }
+.check-row.high .check-status,.check-row.low .check-status { background:#f6e0d6; color:#8a3b1c; }.check-row.missing .check-status { background:#f4ecd0; color:#6e5612; }.check-row.info .check-status { background:#e6ecf4; color:#2d4a6e; }
+.ingredient-table>div { grid-template-columns:2fr 1fr 2fr; }
