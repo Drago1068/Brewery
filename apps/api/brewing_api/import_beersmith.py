@@ -12,10 +12,13 @@ import argparse
 import sys
 from pathlib import Path
 
-from importers.beersmith import load_recipes
+from importers.beersmith import load_recipes, load_styles
 from sqlalchemy import select
 
-from brewing_api.application.beersmith_import import import_beersmith_recipes
+from brewing_api.application.beersmith_import import (
+    import_beersmith_recipes,
+    import_beersmith_styles,
+)
 from brewing_api.domain import model_registry  # noqa: F401
 from brewing_api.domain.identity.models import User
 from brewing_api.platform.database import SessionLocal
@@ -42,6 +45,12 @@ def main(argv: list[str] | None = None) -> int:
         if args.dry_run:
             db.commit = db.flush  # type: ignore[method-assign]
         report = import_beersmith_recipes(db, user, recipes)
+        style_file = Path(args.folder) / "Style.bsmx"
+        styles = (
+            import_beersmith_styles(db, user, load_styles(style_file))
+            if style_file.is_file()
+            else 0
+        )
         if args.dry_run:
             db.rollback()
 
@@ -52,6 +61,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Recipes with brew-day readings: {report.recipes_with_measurements}")
     print(f"New equipment profiles: {report.equipment_created}")
     print(f"New ingredients: {report.ingredients_created}")
+    print(f"New style guidelines: {styles}")
     for skipped in report.recipes_skipped:
         print(f"Skipped: {skipped}")
     for warning in report.warnings:

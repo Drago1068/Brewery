@@ -30,6 +30,7 @@ from brewing_api.presentation.routes import (
     fermentation_sessions,
     health,
     lab,
+    recipe_checks,
     recipes,
 )
 
@@ -157,3 +158,4 @@ app.include_router(brewing_core.router, prefix="/api/v1")
 app.include_router(fermentation_sessions.router, prefix="/api/v1")
 app.include_router(lab.router, prefix="/api/v1")
 app.include_router(education.router, prefix="/api/v1")
+app.include_router(recipe_checks.router, prefix="/api/v1")

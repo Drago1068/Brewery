@@ -20,6 +20,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from importers.beersmith import EquipmentProfile as BsEquipment
 from importers.beersmith import Recipe as BsRecipe
+from importers.beersmith import Style as BsStyle
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -35,6 +36,7 @@ from brewing_api.domain.recipes.models import (
     RecipeProcessStep,
     RecipeVersion,
 )
+from brewing_api.domain.styles.models import RANGES, StyleGuideline
 
 SOURCE = "beersmith3"
 IMPORT_MODEL = "beersmith3-import-v2"
@@ -600,3 +602,36 @@ def import_beersmith_recipes(db: Session, user: User, recipes: list[BsRecipe]) -
     )
     db.commit()
     return report
+
+
+def import_beersmith_styles(db: Session, user: User, styles: list[BsStyle]) -> int:
+    """Save style ranges the brewer has in BeerSmith; styles already saved are kept."""
+    existing = {
+        (s.guide, s.name)
+        for s in db.scalars(select(StyleGuideline).where(StyleGuideline.owner_id == user.id))
+    }
+    created = 0
+    for style in styles:
+        guide = (style.guide or "Unspecified")[:60]
+        key = (guide, style.name[:160])
+        if key in existing:
+            continue
+        values = {}
+        for name in RANGES:
+            low, high = getattr(style, name)
+            values[f"{name}_min"] = low
+            values[f"{name}_max"] = high
+        db.add(
+            StyleGuideline(
+                owner_id=user.id,
+                name=key[1],
+                guide=guide,
+                category=(style.category or None) and style.category[:120],
+                code=style.code,
+                **values,
+            )
+        )
+        existing.add(key)
+        created += 1
+    db.commit()
+    return created
