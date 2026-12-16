@@ -74,8 +74,8 @@ See [Local Development](docs/operations/LOCAL_DEVELOPMENT.md), [Database](docs/o
 
 The authoritative long-range product scope and phase boundaries are defined in the [Brewing Intelligence & Competition OS Master Plan](docs/product/BREWING_INTELLIGENCE_AND_COMPETITION_OS_MASTER_PLAN.md) and [Development Roadmap](docs/DEVELOPMENT_ROADMAP.md).
 
-The latest accepted implementation baseline is Phase 4. Phase 5 implementation and production deployment remain unauthorized. This README does not grant Phase 5, further implementation, or deployment authorization.
+To run it on a home NAS for your phone and Tilt, follow [Install on a home NAS](docs/operations/NAS_INSTALL.md).
 
 ## Scope gate
 
-The latest accepted implementation baseline on `main` is Phase 4 (`v0.4.0-phase4`). Phase 3 (`v0.3.0-phase3`) and Phase 2 (`v0.2.0-phase2`) remain accepted immutable predecessors. Phase 5, later-horizon operational domains, and NAS production deployment are not authorized.
+Home use on your own network (computer, NAS, phone) is supported. Exposing the app to the internet is not: it runs over plain HTTP with no TLS.

@@ -1,0 +1,200 @@
+# Install on a UGREEN NAS (UGOS Pro)
+
+When this is done, the app runs on your NAS and you open it at
+`http://<NAS address>:18101` from your computer or your phone. The Tilt app can
+send readings to it too.
+
+It is for your home network only. Do not forward port 18101 on your router: the
+app runs over plain HTTP.
+
+Time needed: about 30 minutes, most of it waiting for the first build.
+
+## Step 1. Install Docker (in the NAS web page)
+
+1. Open the NAS web page in your browser and log in with your NAS account.
+2. Open **App Center**, search for **Docker** and click **Install**.
+3. When it says it is installed, click **Done**. This also creates a shared
+   folder named **docker**.
+
+## Step 2. Find the NAS address
+
+Look at the browser's address bar while you are on the NAS web page. The
+numbers before the colon are the NAS address. For example, in
+`http://192.168.1.50:9999` the address is `192.168.1.50`.
+
+So that this address never changes, reserve it for the NAS in your router's
+settings (often called "DHCP reservation" or "static lease"). If it changes,
+your bookmarks and Tilt link stop working.
+
+The rest of this guide uses `192.168.1.50`. Use your own address instead.
+
+## Step 3. Turn on SSH (in the NAS web page)
+
+1. Open **Control Panel** and click **Terminal**.
+2. Tick **Enable** for SSH, keep port **22**, and click **Apply**. Leave the
+   automatic shut-off off until you finish, because the first build takes a
+   while.
+
+## Step 4. Connect from your computer
+
+On Windows, open the Start menu, type **PowerShell** and open it. Then type,
+using your NAS user name and address:
+
+```powershell
+ssh yourNASusername@192.168.1.50
+```
+
+Type `yes` if it asks whether to continue, then your NAS password. Nothing shows
+on screen while you type the password; that is normal. Then become the
+administrator:
+
+```sh
+sudo -i
+```
+
+Type your NAS password again. Every command below is pasted into this same
+window. In PowerShell, right-click pastes.
+
+## Step 5. Download the app
+
+```sh
+cd /volume1/docker
+docker run --rm -v /volume1/docker:/git alpine/git clone https://github.com/Drago1068/Brewery.git /git/brewery
+cd /volume1/docker/brewery
+```
+
+If the first line says "No such file or directory", run `ls /` and look for a
+folder named `volume2` or similar. Use the one that has a `docker` folder in it,
+in this command and in every command below.
+
+## Step 6. Set up and start
+
+```sh
+sh infrastructure/docker/nas-setup.sh
+```
+
+It asks three things:
+
+1. **NAS address.** It shows the address it found. Press Enter if it matches
+   step 2, or type the right one.
+2. **The password you will log in with.** At least 12 characters. Nothing shows
+   while you type.
+3. **Anthropic API key.** This turns on the AI recipe review. Press Enter to
+   skip it for now (see "Add the AI key later" below).
+
+It then writes all the settings to a file named `.env` (with random passwords
+for the database) and builds the app. The first build takes 5 to 15 minutes.
+When it prints `Done`, open `http://192.168.1.50:18101` and log in with user
+name `brewer` and the password you chose.
+
+You can now turn SSH off again: **Control Panel > Terminal**, untick
+**Enable**, click **Apply**. Turn it back on whenever a step below needs it.
+
+## Step 7. Import your BeerSmith recipes
+
+1. In BeerSmith, make a backup with **File > Backup**, and unzip it on your
+   computer.
+2. In the NAS web page, open **File Manager**, then **docker > brewery >
+   import**, and upload the unzipped files (at least `Recipe.bsmx`; include
+   `Style.bsmx` too).
+3. Connect with SSH (steps 3 and 4), then run:
+
+```sh
+cd /volume1/docker/brewery
+docker compose exec api python -m brewing_api.import_beersmith /import --user brewer --dry-run
+docker compose exec api python -m brewing_api.import_beersmith /import --user brewer
+```
+
+The first import command only reports what it would import. The second one
+saves it. The `import` folder is never uploaded to GitHub.
+
+Importing again later is safe. Recipes that did not change are skipped, and a
+recipe you changed in BeerSmith gets a new version.
+
+## Step 8. Connect the Tilt
+
+1. On your phone, open `http://192.168.1.50:18101`, open the batch and tap
+   **Connect a Tilt**, then **Copy link**.
+2. In the Tilt app, open **Logging**, turn on **Cloud URL**, and paste the link.
+
+Your phone must be on your home Wi-Fi with the Tilt app running for readings to
+arrive. Readings sent while it is away from home are lost.
+
+## Add the AI key later
+
+Get a key at console.anthropic.com (**API Keys > Create Key**). Then connect
+with SSH and run, replacing `sk-ant-...` with your key:
+
+```sh
+cd /volume1/docker/brewery
+sed -i 's/^ANTHROPIC_API_KEY=.*/ANTHROPIC_API_KEY=sk-ant-.../' .env
+docker compose up -d
+```
+
+## Update to a new version
+
+```sh
+cd /volume1/docker/brewery
+sh infrastructure/docker/backup.sh
+docker run --rm -v /volume1/docker/brewery:/git -w /git alpine/git pull
+docker compose up -d --build
+```
+
+Database changes run by themselves when the app starts.
+
+## Backups
+
+```sh
+cd /volume1/docker/brewery
+sh infrastructure/docker/backup.sh
+```
+
+This saves two files named with today's date and time in
+**docker > brewery-backups**: the database (`.dump`) and uploaded photos
+(`-media.tar`).
+
+To back up every night at 3 AM, run this once:
+
+```sh
+(crontab -l 2>/dev/null; echo "0 3 * * * cd /volume1/docker/brewery && sh infrastructure/docker/backup.sh") | crontab -
+```
+
+Copy the `brewery-backups` folder off the NAS from time to time, for example
+to a USB drive.
+
+To restore a backup (this replaces everything currently in the app), use the
+two file names from the backup:
+
+```sh
+cd /volume1/docker/brewery
+sh infrastructure/docker/restore.sh ../brewery-backups/brewing-20261216-030000.dump ../brewery-backups/brewing-20261216-030000-media.tar
+```
+
+It asks you to type `RESTORE` before it changes anything.
+
+## Stop or start the app
+
+```sh
+cd /volume1/docker/brewery
+docker compose down          # stops it; your data is kept
+docker compose up -d         # starts it again
+```
+
+The app starts by itself after the NAS restarts. Never run
+`docker compose down -v`: it deletes the database.
+
+## If something goes wrong
+
+- **"Cross-site request" error when saving:** you opened the app at a different
+  address from the one setup used. Use `http://<NAS address>:18101` exactly. If
+  the NAS address changed (say to `192.168.1.60`), connect with SSH and run:
+
+  ```sh
+  cd /volume1/docker/brewery
+  sed -i 's|^PUBLIC_ORIGIN=.*|PUBLIC_ORIGIN=http://192.168.1.60:18101|; s|^CORS_ORIGINS=.*|CORS_ORIGINS=http://192.168.1.60:18101|' .env
+  docker compose up -d
+  ```
+
+- **Page does not load:** run `docker compose ps` in the brewery folder. All
+  three lines (db, api, web) should say `healthy`. If not, send me the output
+  of `docker compose logs --tail 50 api web`.

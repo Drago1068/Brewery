@@ -2,6 +2,7 @@ name: brewing-platform
 
 services:
   db:
+    restart: unless-stopped
     image: postgres:17.6-alpine
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-brewing}
@@ -17,6 +18,7 @@ services:
     networks: [internal]
 
   api:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: infrastructure/docker/api.Dockerfile
@@ -33,6 +35,8 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:
       - brewing_media:/var/lib/brewing/media
+      # BeerSmith export folder, read-only, for `python -m brewing_api.import_beersmith /import`.
+      - ${BEERSMITH_DIR:-./import}:/import:ro
     ports:
       - "127.0.0.1:${API_PORT:-18100}:8000"
     depends_on:
@@ -46,6 +50,7 @@ services:
     networks: [internal, edge]
 
   web:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: infrastructure/docker/web.Dockerfile
@@ -54,7 +59,9 @@ services:
       NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-Brewing Platform}
       HOSTNAME: 0.0.0.0
     ports:
-      - "127.0.0.1:${WEB_PORT:-18101}:3000"
+      # 127.0.0.1 = this computer only. On the NAS set BIND_ADDRESS=0.0.0.0 so
+      # phones and the Tilt app on the home network can reach it.
+      - "${BIND_ADDRESS:-127.0.0.1}:${WEB_PORT:-18101}:3000"
     depends_on:
       api:
         condition: service_healthy
