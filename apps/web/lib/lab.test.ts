@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
 
 import { sgToPlato } from "./gravity";
-import { draftTotal, emptyTasting, measuredResults, offFlavorLabel, parseGravity, platoToSg, tastingPayload } from "./lab";
+import {
+  draftTotal,
+  emptyTasting,
+  formatDescriptors,
+  measuredResults,
+  offFlavorLabel,
+  parseDescriptors,
+  parseGravity,
+  platoToSg,
+  tastingPayload,
+} from "./lab";
 
 describe("lab helpers", () => {
   it("round-trips Plato and SG closely", () => {
@@ -37,5 +47,18 @@ describe("lab helpers", () => {
     expect(offFlavorLabel("dms")).toBe("DMS");
     expect(offFlavorLabel("sour_acidic")).toBe("Sour / acidic");
     expect(offFlavorLabel("light_struck")).toBe("Light-struck");
+  });
+});
+
+describe("taste target descriptors", () => {
+  it("reads names with optional 0-5 intensity", () => {
+    const parsed = parseDescriptors("citrus 4, stone fruit 3,\npine, , bready 0");
+    expect(parsed).toEqual([
+      { name: "citrus", intensity: 4 },
+      { name: "stone fruit", intensity: 3 },
+      { name: "pine", intensity: 3 },
+      { name: "bready", intensity: 0 },
+    ]);
+    expect(formatDescriptors(parsed)).toBe("citrus 4, stone fruit 3, pine 3, bready 0");
   });
 });
