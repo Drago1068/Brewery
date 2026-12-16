@@ -57,7 +57,7 @@ export function TiltCard({ batchId, og, gravityUnit }: { batchId: string; og: st
       {error && <p className="field-error" role="alert">{error}</p>}
       {link && (
         <div className="tilt-link">
-          <p>In the Tilt app's logging settings, turn on <strong>Use Custom Cloud URL</strong>, paste this link, and log every 15 minutes or more. The phone running the Tilt app must be able to reach this app (same home network).</p>
+          <p>In the Tilt app&apos;s logging settings, turn on <strong>Use Custom Cloud URL</strong>, paste this link, and log every 15 minutes or more. The phone running the Tilt app must be able to reach this app (same home network).</p>
           <code>{link}</code>
           <div className="button-row">
             <button className="primary" onClick={copy}>{copied ? "Copied" : "Copy link"}</button>
