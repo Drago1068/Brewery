@@ -3,8 +3,8 @@ import uuid
 
 from fastapi import APIRouter, Request
 
+from brewing_api.application import brew_day_checklist, lab_readings
 from brewing_api.application import lab as service
-from brewing_api.application import lab_readings
 from brewing_api.application.errors import DomainError
 from brewing_api.domain.lab.models import OFF_FLAVORS, SCORE_SECTIONS, TASTING_SOURCES
 from brewing_api.presentation.dependencies import CurrentUser, Db
@@ -12,6 +12,7 @@ from brewing_api.presentation.lab_schemas import (
     BatchCreate,
     BatchDetail,
     BatchResponse,
+    BrewDayUpdate,
     ReadingResponse,
     SensoryTargetInput,
     SensoryTargetResponse,
@@ -59,6 +60,17 @@ def batch_detail(batch_id: uuid.UUID, db: Db, user: CurrentUser):
 @router.post("/batches/{batch_id}/tastings", response_model=TastingResponse, status_code=201)
 def add_tasting(batch_id: uuid.UUID, command: TastingCreate, db: Db, user: CurrentUser):
     return service.add_tasting(db, user, batch_id, command)
+
+
+@router.get("/batches/{batch_id}/brew-day")
+def brew_day(batch_id: uuid.UUID, db: Db, user: CurrentUser) -> dict:
+    """The brew-day checklist for this batch, with what has been done so far."""
+    return brew_day_checklist.checklist(db, user, batch_id)
+
+
+@router.patch("/batches/{batch_id}/brew-day")
+def update_brew_day(batch_id: uuid.UUID, command: BrewDayUpdate, db: Db, user: CurrentUser) -> dict:
+    return brew_day_checklist.update(db, user, batch_id, command)
 
 
 @router.post("/batches/{batch_id}/tilt-link")

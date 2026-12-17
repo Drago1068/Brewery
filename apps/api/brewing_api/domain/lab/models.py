@@ -100,6 +100,8 @@ class LabBatch(UuidTimestampMixin, Base):
     notes: Mapped[str | None] = mapped_column(Text)
     # Secret in the logging URL a hydrometer posts to (no login on the device).
     ingest_token: Mapped[str | None] = mapped_column(String(64), unique=True)
+    # Brew-day progress: steps done, timer starts and readings (see brew_day_checklist).
+    brew_day: Mapped[dict | None] = mapped_column(JSON)
 
 
 class Tasting(UuidTimestampMixin, Base):

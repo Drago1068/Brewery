@@ -1,0 +1,243 @@
+"""Brew-day checklist for a Lab batch, built from its recipe version.
+
+The steps are derived from the recipe each time (never stored), so they always
+match the version being brewed. What the brewer does on the day is kept on the
+batch as one small JSON record: which steps are done, when each timer started,
+and the readings taken. OG and fermenter volume are also written to the batch
+columns so planned vs actual picks them up.
+"""
+
+from __future__ import annotations
+
+import copy
+import uuid
+from decimal import Decimal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from brewing_api.application.errors import DomainError
+from brewing_api.application.events import audit
+from brewing_api.application.lab import _owned_batch
+from brewing_api.application.planned_vs_actual import planned_vs_actual
+from brewing_api.domain.identity.models import User
+from brewing_api.domain.ingredients.models import Ingredient
+from brewing_api.domain.recipes.models import (
+    Recipe,
+    RecipeIngredient,
+    RecipeProcessStep,
+    RecipeVersion,
+)
+from brewing_api.platform.time import utc_now
+
+# Readings the brewer can type in, with the range that makes sense for each.
+# Gravities are specific gravity and volumes liters; the phone converts.
+ENTRIES = {
+    "mash_temperature_c": (Decimal("40"), Decimal("80")),
+    "mash_ph": (Decimal("4.0"), Decimal("7.0")),
+    "preboil_volume_liters": (Decimal("0.5"), Decimal("4000")),
+    "preboil_gravity": (Decimal("0.990"), Decimal("1.200")),
+    "og": (Decimal("0.990"), Decimal("1.200")),
+    "fermenter_volume_liters": (Decimal("0.5"), Decimal("4000")),
+    "pitch_temperature_c": (Decimal("0"), Decimal("40")),
+}
+# Entries that are also batch columns (read by planned vs actual and the batch page).
+BATCH_COLUMNS = {"og": "og", "fermenter_volume_liters": "fermenter_volume_liters"}
+
+
+def _s(value) -> str | None:
+    return None if value is None else str(value)
+
+
+def _item(line: RecipeIngredient, ingredient: Ingredient | None) -> dict:
+    return {
+        "name": ingredient.name if ingredient else "Ingredient",
+        "category": ingredient.category if ingredient else None,
+        "amount": str(line.amount),
+        "unit": line.unit,
+        "use_stage": line.use_stage,
+        "minutes": line.timing_minutes,
+        "whirlpool_temperature_c": _s(line.whirlpool_temperature_c),
+    }
+
+
+def build_steps(
+    version: RecipeVersion,
+    process_steps: list[RecipeProcessStep],
+    lines: list[tuple[RecipeIngredient, Ingredient | None]],
+) -> list[dict]:
+    """Ordered checklist: prep, mash, lauter, boil (additions by time), whirlpool,
+    chill and pitch, then what comes later (dry hops)."""
+    outputs = version.calculation_outputs or {}
+    boil = version.boil_duration_minutes or 60
+    by_stage: dict[str, list[dict]] = {}
+    for line, ingredient in lines:
+        by_stage.setdefault(line.use_stage, []).append(_item(line, ingredient))
+
+    steps: list[dict] = []
+
+    def add(key: str, phase: str, title: str, **extra) -> None:
+        steps.append({"key": key, "phase": phase, "title": title, **extra})
+
+    mash_items = by_stage.get("MASH", [])
+    salts = [i for i in mash_items if i["category"] == "WATER_ADDITION"]
+    add(
+        "strike-water",
+        "prep",
+        "Heat strike water",
+        volume_liters=outputs.get("strike_liters"),
+        temperature_c=outputs.get("strike_temperature_c"),
+        items=salts,
+    )
+    grains = [i for i in mash_items if i["category"] != "WATER_ADDITION"]
+    add("mash-in", "mash", "Mash in", items=grains)
+
+    mash_steps = [s for s in process_steps if s.step_type == "MASH"]
+    if not mash_steps:
+        target = version.target_mash_temperature
+        if target is not None and version.mash_temperature_unit == "degF":
+            target = (target - 32) * 5 / 9
+        add(
+            "mash-rest-0",
+            "mash",
+            "Mash rest",
+            timer_minutes=version.planned_mash_duration_minutes,
+            temperature_c=_s(target),
+            measure=["mash_temperature_c", "mash_ph"],
+        )
+    for index, step in enumerate(mash_steps):
+        add(
+            f"mash-rest-{index}",
+            "mash",
+            step.name,
+            timer_minutes=step.duration_minutes,
+            temperature_c=_s(step.temperature_c),
+            measure=["mash_temperature_c", "mash_ph"] if index == 0 else [],
+        )
+
+    add(
+        "lauter",
+        "mash",
+        "Sparge and collect wort",
+        volume_liters=outputs.get("sparge_liters"),
+        planned_volume_liters=outputs.get("pre_boil_liters"),
+        items=by_stage.get("FIRST_WORT", []),
+        measure=["preboil_volume_liters", "preboil_gravity"],
+    )
+
+    add("boil-start", "boil", "Start the boil", timer_minutes=boil, is_boil=True)
+    # Longest first; additions with no time in the recipe (BeerSmith keeps none
+    # for misc items such as finings) go last, for the brewer to place.
+    boil_items = sorted(
+        by_stage.get("BOIL", []),
+        key=lambda i: (i["minutes"] is None, -min(i["minutes"] or 0, boil)),
+    )
+    for index, item in enumerate(boil_items):
+        add(
+            f"boil-add-{index}",
+            "boil",
+            f"Add {item['name']}",
+            items=[item],
+            boil_minute=None if item["minutes"] is None else min(item["minutes"], boil),
+        )
+
+    whirlpool = by_stage.get("WHIRLPOOL", [])
+    add("flameout", "chill", "Flameout" + (" and whirlpool" if whirlpool else ""), items=whirlpool)
+    add(
+        "chill",
+        "chill",
+        "Chill and transfer to the fermenter",
+        planned_volume_liters=outputs.get("batch_liters") or _s(version.batch_size_liters),
+        measure=["og", "fermenter_volume_liters"],
+    )
+    add(
+        "pitch",
+        "chill",
+        "Oxygenate and pitch yeast",
+        items=by_stage.get("FERMENTATION", []),
+        measure=["pitch_temperature_c"],
+    )
+    later = by_stage.get("DRY_HOP", []) + by_stage.get("PACKAGING", [])
+    if later:
+        add("later", "later", "Later in fermentation", items=later)
+    return steps
+
+
+def _planned(version: RecipeVersion) -> dict:
+    outputs = version.calculation_outputs or {}
+    return {
+        "preboil_volume_liters": outputs.get("pre_boil_liters"),
+        "fermenter_volume_liters": outputs.get("batch_liters") or _s(version.batch_size_liters),
+        "mash_ph": _s(version.target_mash_ph),
+        "boil_minutes": version.boil_duration_minutes or 60,
+    }
+
+
+def _progress(batch) -> dict:
+    record = copy.deepcopy(batch.brew_day or {})
+    for key in ("done", "timers", "entries"):
+        record.setdefault(key, {})
+    return record
+
+
+def checklist(db: Session, user: User, batch_id: uuid.UUID) -> dict:
+    batch = _owned_batch(db, user, batch_id)
+    version = db.get(RecipeVersion, batch.recipe_version_id)
+    recipe = db.get(Recipe, version.recipe_id)
+    process_steps = list(
+        db.scalars(
+            select(RecipeProcessStep)
+            .where(RecipeProcessStep.recipe_version_id == version.id)
+            .order_by(RecipeProcessStep.sequence)
+        )
+    )
+    lines = list(
+        db.execute(
+            select(RecipeIngredient, Ingredient)
+            .outerjoin(Ingredient, Ingredient.id == RecipeIngredient.ingredient_id)
+            .where(RecipeIngredient.recipe_version_id == version.id)
+            .order_by(RecipeIngredient.amount.desc())
+        ).tuples()
+    )
+    return {
+        "batch_id": batch.id,
+        "label": batch.label,
+        "recipe_name": recipe.name,
+        "version_number": version.version_number,
+        "steps": build_steps(version, process_steps, lines),
+        "planned": _planned(version),
+        "progress": _progress(batch),
+        "planned_vs_actual": planned_vs_actual(version, batch),
+    }
+
+
+def update(db: Session, user: User, batch_id: uuid.UUID, command) -> dict:
+    """Merge a change into the brew-day record. A null value clears that key, so
+    unticking a step or stopping a timer is the same call."""
+    batch = _owned_batch(db, user, batch_id)
+    record = _progress(batch)
+    for section in ("done", "timers", "entries"):
+        for key, value in (getattr(command, section) or {}).items():
+            if section == "entries":
+                if key not in ENTRIES:
+                    raise DomainError(f"Unknown reading: {key}", 422)
+                if value is not None:
+                    low, high = ENTRIES[key]
+                    if not low <= value <= high:
+                        raise DomainError(f"{key} should be between {low} and {high}", 422)
+                    value = str(value)
+                if key in BATCH_COLUMNS:
+                    setattr(batch, BATCH_COLUMNS[key], None if value is None else Decimal(value))
+            elif value is not None:
+                value = value.isoformat()
+            if value is None:
+                record[section].pop(key, None)
+            else:
+                record[section][key] = value
+    if batch.brew_date is None and record["done"]:
+        # The phone sends its local date: brewing runs past midnight UTC in the US.
+        batch.brew_date = command.today or utc_now().date()
+    batch.brew_day = record
+    audit(db, user.id, "BREW_DAY_UPDATED", "LabBatch", batch.id)
+    db.commit()
+    return checklist(db, user, batch_id)
