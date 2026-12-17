@@ -102,6 +102,7 @@ class BatchDetail(BaseModel):
     version_number: int
     sensory_target: SensoryTargetResponse | None
     tastings: list[TastingResponse]
+    planned_vs_actual: dict
 
 
 class ReadingResponse(BaseModel):
