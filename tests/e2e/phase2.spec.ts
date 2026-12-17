@@ -15,7 +15,7 @@ test("complete Phase 2 brewing-core vertical slice", async ({ page }) => {
   await page.getByLabel("Username").fill(process.env.E2E_USERNAME ?? "brewer");
   await page.getByLabel("Password").fill(process.env.E2E_PASSWORD ?? "");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Plan once. Brew with confidence." })).toBeVisible();
+  await expect(page.getByRole("table", { name: "Recipes" })).toBeVisible();
   await page.goto("/designer");
   await expect(page.getByRole("heading", { name: "Recipe Designer" })).toBeVisible();
   await page.waitForLoadState("networkidle");

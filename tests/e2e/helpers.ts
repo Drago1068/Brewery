@@ -65,7 +65,7 @@ export async function signIn(page: Page) {
   await page.getByLabel("Username").fill(process.env.E2E_USERNAME ?? "brewer");
   await page.getByLabel("Password").fill(process.env.E2E_PASSWORD ?? "");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("heading", { name: "Plan once. Brew with confidence." })).toBeVisible({
+  await expect(page.getByRole("table", { name: "Recipes" })).toBeVisible({
     timeout: 20_000,
   });
 }
@@ -95,7 +95,7 @@ export async function clearActiveBrew(page: Page) {
     throw new Error(`Abort failed: ${aborted.status()} ${await aborted.text()}`);
   }
   await page.goto("/");
-  await expect(page.getByRole("button", { name: "Start brew session" }).first()).toBeVisible({
+  await expect(page.getByRole("table", { name: "Recipes" })).toBeVisible({
     timeout: 15_000,
   });
 }
@@ -121,9 +121,12 @@ export async function createLegacyRecipe(page: Page, name: string) {
 
 export async function startBrewFromRecipeCard(page: Page, recipeName: string) {
   await page.goto("/");
-  const recipeCard = page.getByRole("heading", { name: recipeName }).locator("..");
-  await expect(recipeCard).toBeVisible({ timeout: 20_000 });
-  await recipeCard.getByRole("button", { name: "Start brew session" }).click();
+  await page.getByLabel("Search recipes").fill(recipeName);
+  const recipeLink = page.getByRole("row").filter({ hasText: recipeName }).first();
+  await expect(recipeLink).toBeVisible({ timeout: 20_000 });
+  await recipeLink.click();
+  await page.getByRole("tab", { name: /^Batches/ }).click();
+  await page.getByRole("button", { name: "Start brew session" }).click();
   await expect(page.getByRole("heading", { name: "Stage progress" })).toBeVisible({
     timeout: 20_000,
   });

@@ -19,6 +19,7 @@ import {
 
 import { AiReview } from "./ai-review";
 import { RecipeActions } from "./recipe-actions";
+import { StartBrew } from "./start-brew";
 import { TasteTarget } from "./taste-target";
 
 type Tab = "recipe" | "checks" | "batches" | "target" | "ai";
@@ -205,6 +206,7 @@ export default function RecipePage() {
                 {batchError && <p className="field-error full" role="alert">{batchError}</p>}
                 <button className="primary" disabled={busy}>Log batch</button>
               </form>
+              <StartBrew versionId={id} />
             </section>
           )}
         </div>

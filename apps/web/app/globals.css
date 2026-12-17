@@ -254,3 +254,4 @@ a.recipe-row:hover { background:#f3f6ef; }
   .tool-button { flex:1; }
   .ingredient-list>div { grid-template-columns:4.8rem 1fr; }.ingredient-list .use { grid-column:2; text-align:left; }
 }
+.start-brew { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:12px; padding-top:10px; border-top:1px solid var(--line); }
