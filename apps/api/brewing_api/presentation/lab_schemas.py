@@ -1,9 +1,16 @@
 import uuid
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 
 from brewing_api.domain.lab.models import OFF_FLAVORS
 
@@ -114,3 +121,15 @@ class ReadingResponse(BaseModel):
     source: str
     device: str | None
     comment: str | None
+
+
+BrewDayKey = Annotated[str, StringConstraints(min_length=1, max_length=40)]
+
+
+class BrewDayUpdate(BaseModel):
+    """Part of the brew-day record to change; a null value clears that key."""
+
+    done: dict[BrewDayKey, datetime | None] = Field(default_factory=dict, max_length=100)
+    timers: dict[BrewDayKey, datetime | None] = Field(default_factory=dict, max_length=100)
+    entries: dict[BrewDayKey, Decimal | None] = Field(default_factory=dict, max_length=20)
+    today: date | None = Field(default=None, description="The phone's local date")

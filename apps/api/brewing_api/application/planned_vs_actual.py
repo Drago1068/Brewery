@@ -58,7 +58,32 @@ def planned_vs_actual(version: RecipeVersion, batch: LabBatch) -> dict:
         att = (og - fg) / (og - 1) * 100
         abv = (og - fg) * Decimal("131.25")
 
+    # Pre-boil readings come from the brew-day checklist, when one was used.
+    entries = (getattr(batch, "brew_day", None) or {}).get("entries", {})
+    planned_pre_volume = _dec(outputs.get("pre_boil_liters"))
+    planned_pre_gravity = None
+    if planned_og and planned_pre_volume and _dec(outputs.get("post_boil_liters")):
+        # Boiling drives off water, not sugar: same points in the pre-boil volume.
+        kettle_loss = _dec((version.equipment_snapshot or {}).get("kettle_loss_liters")) or 0
+        end_volume = _dec(outputs["post_boil_liters"]) + kettle_loss
+        planned_pre_gravity = (1 + (planned_og - 1) * end_volume / planned_pre_volume).quantize(
+            Decimal("0.0001")
+        )
+
     rows = [
+        _row(
+            "preboil_gravity",
+            planned_pre_gravity,
+            _dec(entries.get("preboil_gravity")),
+            GRAVITY_BANDS,
+        ),
+        _row(
+            "preboil_volume_liters",
+            planned_pre_volume,
+            _dec(entries.get("preboil_volume_liters")),
+            VOLUME_BANDS,
+            relative=True,
+        ),
         _row("og", planned_og, og, GRAVITY_BANDS),
         _row("fg", planned_fg, fg, GRAVITY_BANDS),
         _row("attenuation_percent", planned_att, att, ATTENUATION_BANDS),
