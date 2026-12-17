@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api";
-import { litersToGallons } from "@/lib/recipe";
+import { formatVolume } from "@/lib/recipe";
+import { clientStorage, loadUnits } from "@/lib/settings";
 import type { FermentationSessionSummary } from "@/lib/fermentation";
 
 type Recipe = {
@@ -43,6 +44,7 @@ export default function Dashboard() {
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [folder, setFolder] = useState("");
+  const [units] = useState(() => loadUnits(clientStorage()));
   const [sort, setSort] = useState<"recent" | "name">("recent");
 
   useEffect(() => {
@@ -133,14 +135,14 @@ export default function Dashboard() {
 
       <div className="recipe-table" role="table" aria-label="Recipes">
         <div className="recipe-row recipe-row-head" role="row">
-          <span>Name</span><span>Style</span><span>Gal</span><span>OG</span><span>IBU</span><span>SRM</span><span>ABV</span>
+          <span>Name</span><span>Style</span><span>Size</span><span>OG</span><span>IBU</span><span>SRM</span><span>ABV</span>
         </div>
         {shown.length === 0 && <div className="empty-row">{recipes.length ? "No recipe matches." : "No recipes yet. Use New recipe, or import from BeerSmith."}</div>}
         {shown.map((recipe) => (
           <Link className="recipe-row" role="row" key={recipe.id} href={`/recipes/${recipe.version_id}`}>
             <strong className="name">{recipe.name} <small>v{recipe.version_number}</small></strong>
             <span className="style">{recipe.style_name ?? ""}</span>
-            <span className="num">{recipe.batch_size_liters ? litersToGallons(recipe.batch_size_liters) : "–"}<em> gal</em></span>
+            <span className="num">{formatVolume(recipe.batch_size_liters, units)}</span>
             <span className="num">{recipe.og ? Number(recipe.og).toFixed(3) : "–"}</span>
             <span className="num">{fixed(recipe.ibu, 0)}<em> IBU</em></span>
             <span className="num">{fixed(recipe.color_srm, 1)}<em> SRM</em></span>

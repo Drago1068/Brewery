@@ -1,0 +1,52 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+type Item = { href: string; label: string; short: string; match: (path: string) => boolean; icon: React.ReactNode };
+
+const svg = (path: React.ReactNode) => (
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{path}</svg>
+);
+
+/** Main menu: top bar on desktop/tablet, bottom tab bar on phones (Brewfather's mobile pattern). */
+export const NAV_ITEMS: Item[] = [
+  {
+    href: "/", label: "Recipe Design", short: "Recipes",
+    match: (p) => p === "/" || p.startsWith("/recipes") || p.startsWith("/designer"),
+    icon: svg(<><path d="M5 4h11l3 3v13H5z" /><path d="M9 10h7M9 14h7M9 18h4" /></>),
+  },
+  {
+    href: "/brews", label: "Active Brews", short: "Brews",
+    match: (p) => p.startsWith("/brews") || p.startsWith("/batches") || p.startsWith("/brew/") || p.startsWith("/ferment"),
+    icon: svg(<><path d="M7 3h8v3l3 4v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9l3-4z" /><path d="M4 13h14" /></>),
+  },
+  {
+    href: "/learn", label: "Academy", short: "Academy",
+    match: (p) => p.startsWith("/learn"),
+    icon: svg(<><path d="M2 9l10-5 10 5-10 5z" /><path d="M6 11v5c3 2 9 2 12 0v-5" /></>),
+  },
+  {
+    href: "/settings", label: "Settings", short: "Settings",
+    match: (p) => p.startsWith("/settings"),
+    icon: svg(<><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></>),
+  },
+];
+
+/** placement "top" sits in the header; "bottom" is rendered outside it, because the header's
+ * backdrop blur would otherwise pin a fixed bar to the header instead of the screen. */
+export function AppNav({ placement }: { placement: "top" | "bottom" }) {
+  const path = usePathname() ?? "/";
+  if (path.startsWith("/login")) return null;
+  // The brew-day checklist has its own fixed timer bar at the bottom; keep the screen for it.
+  if (placement === "bottom" && /^\/batches\/[^/]+\/brew-day/.test(path)) return null;
+  return (
+    <nav className={placement === "top" ? "top-nav" : "bottom-nav"} aria-label={placement === "top" ? "Main menu" : "Main menu (phone)"}>
+      {NAV_ITEMS.map((item) => (
+        <Link key={item.href} href={item.href} className={item.match(path) ? "active" : ""} aria-current={item.match(path) ? "page" : undefined}>
+          {item.icon}<span>{placement === "top" ? item.label : item.short}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+}

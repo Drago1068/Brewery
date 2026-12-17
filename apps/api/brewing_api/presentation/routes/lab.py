@@ -2,11 +2,13 @@ import json
 import uuid
 
 from fastapi import APIRouter, Request, Response
+from sqlalchemy import select
 
 from brewing_api.application import brew_day_checklist, lab_readings
 from brewing_api.application import lab as service
 from brewing_api.application.errors import DomainError
 from brewing_api.domain.lab.models import OFF_FLAVORS, SCORE_SECTIONS, TASTING_SOURCES
+from brewing_api.domain.recipes.models import Recipe, RecipeVersion
 from brewing_api.presentation.dependencies import CurrentUser, Db
 from brewing_api.presentation.lab_schemas import (
     BatchCreate,
@@ -49,7 +51,25 @@ def create_batch(command: BatchCreate, db: Db, user: CurrentUser):
 
 @router.get("/batches", response_model=list[BatchResponse])
 def list_batches(db: Db, user: CurrentUser, recipe_version_id: uuid.UUID | None = None):
-    return service.list_batches(db, user, recipe_version_id)
+    batches = service.list_batches(db, user, recipe_version_id)
+    names = (
+        {
+            version_id: (name, number)
+            for version_id, name, number in db.execute(
+                select(RecipeVersion.id, Recipe.name, RecipeVersion.version_number)
+                .join(Recipe, Recipe.id == RecipeVersion.recipe_id)
+                .where(RecipeVersion.id.in_({batch.recipe_version_id for batch in batches}))
+            )
+        }
+        if batches
+        else {}
+    )
+    out = []
+    for batch in batches:
+        item = BatchResponse.model_validate(batch)
+        item.recipe_name, item.version_number = names.get(batch.recipe_version_id, (None, None))
+        out.append(item)
+    return out
 
 
 @router.get("/batches/{batch_id}", response_model=BatchDetail)

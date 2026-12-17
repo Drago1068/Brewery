@@ -17,6 +17,8 @@ describe("recipe page helpers", () => {
     expect(formatAmount("28.349523125", "g")).toBe("1.00 oz");
     expect(formatAmount("3.785411784", "L")).toBe("1.00 gal");
     expect(formatAmount("0.0049289", "L")).toBe("1.0 tsp");
+    expect(formatAmount("4500", "g", "metric")).toBe("4.50 kg");
+    expect(formatAmount("28", "g", "metric")).toBe("28 g");
     expect(formatAmount("0.0591471", "L")).toBe("2.0 fl oz");
   });
 
