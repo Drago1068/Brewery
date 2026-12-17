@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Ingredient } from "./designer";
-import { fromDisplay, toDisplay, toEditLines, toPayloadLines, versionLabel } from "./recipeEdit";
+import { fromDisplay, toDisplay, toEditLines, toPayloadLines, versionLabel, volumeToLiters } from "./recipeEdit";
 
 const catalog: Ingredient[] = [
   { id: "malt", name: "2-Row", category: "FERMENTABLE", canonical_unit: "g" },
@@ -21,6 +21,18 @@ describe("recipe edit helpers", () => {
     expect(lines[1].alpha).toBe("12.5");
     expect(fromDisplay("10", "lb")).toBe("4535.9237");
     expect(toDisplay("3.785411784", "gal")).toBe("1");
+  });
+
+  it("edits in kg, g and L when units are metric", () => {
+    const [malt] = toEditLines(
+      [{ ingredient_id: "malt", amount: "4500", unit: "g", use_stage: "MASH", timing_minutes: null, hop_alpha_acid_percent: null, whirlpool_temperature_c: null }],
+      catalog,
+      "metric",
+    );
+    expect(`${malt.amount} ${malt.display_unit}`).toBe("4.5 kg");
+    expect(fromDisplay("4.5", "kg")).toBe("4500.0000");
+    expect(volumeToLiters("10", "us")).toBe("37.854");
+    expect(volumeToLiters("40", "metric")).toBe("40.000");
   });
 
   it("names the row with a bad amount or missing boil time", () => {

@@ -150,3 +150,10 @@ def test_vocabulary_lists_bjcp_terms(authenticated_client):
     assert "diacetyl" in body["off_flavors"]
     assert sum(body["score_sections"].values()) == 50
     assert body["tasting_sources"] == ["self", "panel", "competition"]
+
+
+def test_batch_list_names_the_recipe(authenticated_client, batch_id):
+    listed = authenticated_client.get(f"{LAB}/batches").json()
+    assert listed[0]["id"] == batch_id
+    assert listed[0]["recipe_name"] == "Architecture Ale"
+    assert listed[0]["version_number"] == 1

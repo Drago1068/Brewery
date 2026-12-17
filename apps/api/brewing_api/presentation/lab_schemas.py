@@ -52,6 +52,9 @@ class BatchCreate(BaseModel):
 class BatchResponse(BatchCreate):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
+    # Filled on the batch list so the Active Brews screen can name each recipe.
+    recipe_name: str | None = None
+    version_number: int | None = None
 
 
 class TastingCreate(BaseModel):

@@ -6,8 +6,9 @@ import { useParams, useRouter } from "next/navigation";
 
 import { apiFetch } from "@/lib/api";
 import { USE_STAGES, type Ingredient } from "@/lib/designer";
-import { litersToGallons, type RecipeDesign } from "@/lib/recipe";
-import { gallonsToLiters, newEditLine, toEditLines, toPayloadLines, type EditLine } from "@/lib/recipeEdit";
+import { type RecipeDesign } from "@/lib/recipe";
+import { clientStorage, loadUnits } from "@/lib/settings";
+import { newEditLine, toDisplay, toEditLines, toPayloadLines, volumeToLiters, type EditLine } from "@/lib/recipeEdit";
 
 type Design = RecipeDesign & { style_name: string | null; boil_duration_minutes: number | null; notes: string | null };
 
@@ -27,6 +28,8 @@ export default function EditRecipe() {
   const [adding, setAdding] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [units] = useState(() => loadUnits(clientStorage()));
+  const volumeUnit = units === "metric" ? "L" : "gal";
 
   useEffect(() => {
     Promise.all([apiFetch<Design>(`/recipe-designs/${id}`), apiFetch<Ingredient[]>("/ingredients")])
@@ -37,10 +40,10 @@ export default function EditRecipe() {
         };
         setDesign(loaded);
         setCatalog(items);
-        setLines(toEditLines([...loaded.ingredients].sort((a, b) => rank(a.ingredient_id) - rank(b.ingredient_id)), items));
+        setLines(toEditLines([...loaded.ingredients].sort((a, b) => rank(a.ingredient_id) - rank(b.ingredient_id)), items, units));
       })
       .catch((cause: Error) => setError(cause.message));
-  }, [id]);
+  }, [id, units]);
 
   function patch(key: string, change: Partial<EditLine>) {
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...change } : line)));
@@ -49,7 +52,7 @@ export default function EditRecipe() {
   function addLine() {
     const item = catalog.find((entry) => entry.id === adding);
     if (!item) return;
-    setLines((current) => [...current, newEditLine(item, `new-${Date.now()}`)]);
+    setLines((current) => [...current, newEditLine(item, `new-${Date.now()}`, units)]);
     setAdding("");
   }
 
@@ -67,8 +70,8 @@ export default function EditRecipe() {
       ingredients: payload.lines,
     };
     if (text("batch_gal")) {
-      const liters = gallonsToLiters(text("batch_gal"));
-      if (!liters) { setError("Batch size must be a number of gallons above 0."); return; }
+      const liters = volumeToLiters(text("batch_gal"), units);
+      if (!liters) { setError(`Batch size must be a number of ${volumeUnit} above 0.`); return; }
       body.batch_size_liters = liters;
     }
     if (text("boil")) body.boil_duration_minutes = Number(text("boil"));
@@ -94,7 +97,7 @@ export default function EditRecipe() {
           <div className="edit-fields">
             <label className="wide">Name<input name="name" defaultValue={design.name} maxLength={160} required /></label>
             <label className="wide">Style<input name="style_name" defaultValue={design.style_name ?? ""} maxLength={160} /></label>
-            <label>Batch (gal)<input name="batch_gal" inputMode="decimal" defaultValue={design.batch_size_liters ? litersToGallons(design.batch_size_liters) : ""} /></label>
+            <label>Batch ({volumeUnit})<input name="batch_gal" inputMode="decimal" defaultValue={design.batch_size_liters ? toDisplay(design.batch_size_liters, units === "metric" ? "L" : "gal") : ""} /></label>
             <label>Boil (min)<input name="boil" inputMode="numeric" defaultValue={design.boil_duration_minutes ?? ""} /></label>
           </div>
         </div>

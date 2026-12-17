@@ -253,3 +253,8 @@ export function pvaDisplay(row: PvaRow, unit: GravityUnit): { label: string; pla
       return { label: row.metric, planned: row.planned ?? dash, actual: row.actual ?? dash, difference: row.difference ?? dash };
   }
 }
+
+/** A batch is "active" until it is packaged (Brewfather: Planning, Brewing, Fermenting, then Completed). */
+export function isActive(batch: Pick<Batch, "packaged_on">): boolean {
+  return !batch.packaged_on;
+}

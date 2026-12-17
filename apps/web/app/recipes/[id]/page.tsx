@@ -9,13 +9,15 @@ import type { Ingredient } from "@/lib/designer";
 import { measuredResults, parseGravity, type Batch } from "@/lib/lab";
 import { formatGravity, loadGravityUnit, saveGravityUnit, type GravityUnit } from "@/lib/gravity";
 import {
+  formatVolume,
   ingredientRows,
-  litersToGallons,
   sortFindings,
   statusLabel,
   type Checks,
   type RecipeDesign,
 } from "@/lib/recipe";
+
+import { clientStorage, loadUnits } from "@/lib/settings";
 
 import { AiReview } from "./ai-review";
 import { RecipeActions } from "./recipe-actions";
@@ -51,6 +53,7 @@ export default function RecipePage() {
   const [error, setError] = useState("");
   const [batchError, setBatchError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [units] = useState(() => loadUnits(clientStorage()));
   const [tab, setTab] = useState<Tab>("recipe");
   const wide = useWide();
   // Only shown after the data loads on the client, so the server render never reads storage.
@@ -93,7 +96,7 @@ export default function RecipePage() {
         brew_date: text("brew_date") || null,
         og: parseGravity(text("og"), gravityUnit, "OG"),
         fg: parseGravity(text("fg"), gravityUnit, "FG"),
-        fermenter_volume_liters: gallons ? (Number(gallons) * 3.785411784).toFixed(3) : null,
+        fermenter_volume_liters: gallons ? (Number(gallons) * (units === "metric" ? 1 : 3.785411784)).toFixed(3) : null,
         notes: text("notes") || null,
       };
       setBusy(true);
@@ -124,7 +127,7 @@ export default function RecipePage() {
     <section className="card compact-card" aria-labelledby="ingredients-heading">
       <h2 id="ingredients-heading" className="compact-title">Ingredients</h2>
       <div className="ingredient-list">
-        {ingredientRows(design.ingredients, catalog).map((row) => (
+        {ingredientRows(design.ingredients, catalog, units).map((row) => (
           <div key={row.key}><span className="amt">{row.amount}</span><strong>{row.name}</strong><span className="use">{row.use}</span></div>
         ))}
       </div>
@@ -137,7 +140,7 @@ export default function RecipePage() {
           <div className="eyebrow"><Link href="/">Recipes</Link></div>
           <h1>{design.name}</h1>
           <p className="muted">
-            {checks.style ? `${checks.style.code} ${checks.style.name}` : "No style matched"} · {design.batch_size_liters ? `${litersToGallons(design.batch_size_liters)} gal` : "no batch size"}
+            {checks.style ? `${checks.style.code} ${checks.style.name}` : "No style matched"} · {design.batch_size_liters ? formatVolume(design.batch_size_liters, units) : "no batch size"}
           </p>
         </div>
         <RecipeActions recipeId={design.recipe_id} versionId={id} name={design.name} />
@@ -149,7 +152,7 @@ export default function RecipePage() {
         <div><span>ABV</span><strong>{estimate(calc.abv_percent_estimate, 1)}%</strong></div>
         <div><span>IBU</span><strong>{estimate(calc.ibu_estimate, 0)}</strong></div>
         <div><span>SRM</span><strong>{estimate(calc.color_srm_estimate, 1)}</strong></div>
-        <div><span>Water</span><strong>{calc.total_liquor_liters ? `${litersToGallons(calc.total_liquor_liters)} gal` : "–"}</strong></div>
+        <div><span>Water</span><strong>{formatVolume(calc.total_liquor_liters, units)}</strong></div>
         <label className="unit-toggle"><span>Gravity</span><select aria-label="Gravity unit" value={gravityUnit} onChange={(event) => chooseGravityUnit(event.target.value as GravityUnit)}><option value="sg">SG</option><option value="plato">°P</option></select></label>
       </div>
 
@@ -201,7 +204,7 @@ export default function RecipePage() {
                 <label>Brew date<input name="brew_date" type="date" /></label>
                 <label>OG ({gravityUnit === "plato" ? "°P" : "SG"})<input name="og" inputMode="decimal" placeholder={gravityUnit === "plato" ? "15.5" : "1.062"} /></label>
                 <label>FG ({gravityUnit === "plato" ? "°P" : "SG"})<input name="fg" inputMode="decimal" placeholder={gravityUnit === "plato" ? "3.0" : "1.012"} /></label>
-                <label>Into fermenter (gal)<input name="volume_gal" type="number" min="0.1" step="0.1" /></label>
+                <label>Into fermenter ({units === "metric" ? "L" : "gal"})<input name="volume_gal" type="number" min="0.1" step="0.1" /></label>
                 <label className="full">Notes<input name="notes" maxLength={4000} /></label>
                 {batchError && <p className="field-error full" role="alert">{batchError}</p>}
                 <button className="primary" disabled={busy}>Log batch</button>

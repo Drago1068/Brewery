@@ -1,5 +1,6 @@
 import type { Ingredient } from "@/lib/designer";
 import type { DesignLine } from "@/lib/recipe";
+import type { UnitSystem } from "@/lib/settings";
 
 const GRAMS_PER_LB = 453.59237;
 const GRAMS_PER_OZ = 28.349523125;
@@ -10,7 +11,7 @@ export type EditLine = {
   key: string;
   ingredient_id: string;
   unit: DesignLine["unit"];
-  display_unit: "lb" | "oz" | "gal" | "each";
+  display_unit: "lb" | "oz" | "gal" | "kg" | "g" | "L" | "each";
   amount: string;
   use_stage: string;
   timing_minutes: string;
@@ -26,11 +27,14 @@ export type VersionSummary = {
   brewed: boolean;
 };
 
-export function displayUnit(unit: DesignLine["unit"], category: string): EditLine["display_unit"] {
-  if (unit === "L") return "gal";
+export function displayUnit(unit: DesignLine["unit"], category: string, system: UnitSystem = "us"): EditLine["display_unit"] {
   if (unit === "each") return "each";
+  if (system === "metric") return unit === "L" ? "L" : category === "FERMENTABLE" ? "kg" : "g";
+  if (unit === "L") return "gal";
   return category === "FERMENTABLE" ? "lb" : "oz";
 }
+
+const FACTOR: Record<EditLine["display_unit"], number> = { lb: GRAMS_PER_LB, oz: GRAMS_PER_OZ, gal: LITERS_PER_GAL, kg: 1000, g: 1, L: 1, each: 1 };
 
 function trim(value: number, places: number): string {
   return String(Number(value.toFixed(places)));
@@ -39,24 +43,20 @@ function trim(value: number, places: number): string {
 export function toDisplay(amount: string | number, unit: EditLine["display_unit"]): string {
   const value = Number(amount);
   if (!Number.isFinite(value)) return String(amount);
-  if (unit === "lb") return trim(value / GRAMS_PER_LB, 3);
-  if (unit === "oz") return trim(value / GRAMS_PER_OZ, 3);
-  if (unit === "gal") return trim(value / LITERS_PER_GAL, 3);
-  return trim(value, 4);
+  return trim(value / FACTOR[unit], unit === "each" || unit === "g" ? 4 : 3);
 }
 
 /** Back to the stored unit (g, L or each), 4 decimals as the API allows. */
 export function fromDisplay(amount: string, unit: EditLine["display_unit"]): string | undefined {
   const value = Number(amount.trim());
   if (!amount.trim() || !Number.isFinite(value) || value <= 0) return undefined;
-  const factor = unit === "lb" ? GRAMS_PER_LB : unit === "oz" ? GRAMS_PER_OZ : unit === "gal" ? LITERS_PER_GAL : 1;
-  return (value * factor).toFixed(4);
+  return (value * FACTOR[unit]).toFixed(4);
 }
 
-export function toEditLines(lines: DesignLine[], catalog: Ingredient[]): EditLine[] {
+export function toEditLines(lines: DesignLine[], catalog: Ingredient[], system: UnitSystem = "us"): EditLine[] {
   const byId = new Map(catalog.map((item) => [item.id, item]));
   return lines.map((line, index) => {
-    const unit = displayUnit(line.unit, byId.get(line.ingredient_id)?.category ?? "");
+    const unit = displayUnit(line.unit, byId.get(line.ingredient_id)?.category ?? "", system);
     return {
       key: `${line.ingredient_id}-${index}`,
       ingredient_id: line.ingredient_id,
@@ -71,14 +71,14 @@ export function toEditLines(lines: DesignLine[], catalog: Ingredient[]): EditLin
   });
 }
 
-export function newEditLine(item: Ingredient, key: string): EditLine {
+export function newEditLine(item: Ingredient, key: string, system: UnitSystem = "us"): EditLine {
   const stage =
     item.category === "FERMENTABLE" ? "MASH" : item.category === "HOP" ? "BOIL" : item.category === "YEAST" ? "FERMENTATION" : "MISCELLANEOUS";
   return {
     key,
     ingredient_id: item.id,
     unit: item.canonical_unit,
-    display_unit: displayUnit(item.canonical_unit, item.category),
+    display_unit: displayUnit(item.canonical_unit, item.category, system),
     amount: "",
     use_stage: stage,
     timing_minutes: stage === "BOIL" ? "60" : "",
@@ -123,9 +123,11 @@ export function toPayloadLines(lines: EditLine[], catalog: Ingredient[]): { line
   return { lines: out };
 }
 
-export function gallonsToLiters(gallons: string): string | undefined {
-  const value = Number(gallons);
-  return gallons.trim() && Number.isFinite(value) && value > 0 ? (value * LITERS_PER_GAL).toFixed(3) : undefined;
+/** A batch size typed in gal (US) or L (metric), as liters for the API. */
+export function volumeToLiters(text: string, system: UnitSystem = "us"): string | undefined {
+  const value = Number(text);
+  if (!text.trim() || !Number.isFinite(value) || value <= 0) return undefined;
+  return (system === "metric" ? value : value * LITERS_PER_GAL).toFixed(3);
 }
 
 export function versionLabel(version: VersionSummary): string {
