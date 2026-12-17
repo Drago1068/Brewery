@@ -549,6 +549,12 @@ def _response(db: Session, user: User, recipe: Recipe, version: RecipeVersion) -
         "calculations": version.calculation_outputs or {},
         "ingredients": lines,
         "availability": _availability(db, user, lines),
+        "style_name": version.style_name,
+        "boil_duration_minutes": version.boil_duration_minutes,
+        "target_og": version.target_og,
+        "notes": version.notes,
+        "change_note": version.change_note,
+        "created_at": version.created_at,
     }
 
 

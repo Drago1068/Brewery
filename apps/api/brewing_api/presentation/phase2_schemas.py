@@ -1,5 +1,5 @@
 import uuid
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -241,6 +241,31 @@ class RecipeDesignCreate(BaseModel):
     notes: str | None = Field(default=None, max_length=4000)
 
 
+class RecipeCopyRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+
+
+class RecipeNewVersionRequest(BaseModel):
+    """Edit: the full ingredient list plus any changed fields; saved as a new version."""
+
+    change_note: str = Field(min_length=1, max_length=500)
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+    style_name: str | None = Field(default=None, max_length=160)
+    batch_size_liters: Decimal | None = Field(default=None, gt=0)
+    boil_duration_minutes: int | None = Field(default=None, ge=0, le=360)
+    target_og: Decimal | None = Field(default=None, ge=1, le=Decimal("1.2"))
+    notes: str | None = Field(default=None, max_length=20000)
+    ingredients: list[RecipeIngredientInput] = Field(min_length=1)
+
+
+class RecipeVersionSummary(BaseModel):
+    version_id: uuid.UUID
+    version_number: int
+    created_at: datetime
+    change_note: str | None
+    brewed: bool
+
+
 class RecipeScaleRequest(BaseModel):
     target_batch_liters: Decimal = Field(gt=0)
     target_equipment_profile_id: uuid.UUID | None = None
@@ -263,11 +288,17 @@ class RecipeDesignResponse(BaseModel):
     version_id: uuid.UUID
     version_number: int
     name: str
-    batch_size_liters: Decimal
-    equipment_profile_id: uuid.UUID
+    batch_size_liters: Decimal | None
+    equipment_profile_id: uuid.UUID | None
     calculations: dict
     ingredients: list[RecipeIngredientInput]
     availability: list[AvailabilityLine]
+    style_name: str | None = None
+    boil_duration_minutes: int | None = None
+    target_og: Decimal | None = None
+    notes: str | None = None
+    change_note: str | None = None
+    created_at: datetime | None = None
 
 
 class SubstitutionCreate(BaseModel):

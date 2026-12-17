@@ -16,6 +16,8 @@ describe("recipe page helpers", () => {
     expect(formatAmount("4535.9237", "g")).toBe("10.00 lb");
     expect(formatAmount("28.349523125", "g")).toBe("1.00 oz");
     expect(formatAmount("3.785411784", "L")).toBe("1.00 gal");
+    expect(formatAmount("0.0049289", "L")).toBe("1.0 tsp");
+    expect(formatAmount("0.0591471", "L")).toBe("2.0 fl oz");
   });
 
   it("names lines and orders grains, hops, yeast", () => {

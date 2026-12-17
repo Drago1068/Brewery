@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api";
-import { newOperationId } from "@/lib/brew";
+import { litersToGallons } from "@/lib/recipe";
 import type { FermentationSessionSummary } from "@/lib/fermentation";
 
 type Recipe = {
@@ -17,7 +17,21 @@ type Recipe = {
   target_mash_ph: string | null;
   target_mash_gravity: string | null;
   planned_mash_duration_minutes: number;
+  style_name: string | null;
+  batch_size_liters: string | null;
+  og: string | null;
+  abv_percent: string | null;
+  ibu: string | null;
+  color_srm: string | null;
+  version_count: number;
+  updated_at: string | null;
+  folder: string | null;
 };
+
+function fixed(value: string | null, places: number) {
+  const number = Number(value);
+  return value === null || !Number.isFinite(number) ? "–" : number.toFixed(places);
+}
 
 export default function Dashboard() {
   const router = useRouter();
@@ -27,6 +41,9 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
+  const [folder, setFolder] = useState("");
+  const [sort, setSort] = useState<"recent" | "name">("recent");
 
   useEffect(() => {
     Promise.all([
@@ -69,42 +86,17 @@ export default function Dashboard() {
     }
   }
 
-  async function startBrew(recipe: Recipe) {
-    setBusy(true);
-    setError("");
-    try {
-      const created = await apiFetch<{ id: string }>("/brew-sessions", {
-        method: "POST",
-        body: JSON.stringify({ recipe_version_id: recipe.version_id, operation_id: newOperationId() }),
-      });
-      const details = await apiFetch<{ revision: number }>(`/brew-sessions/${created.id}`);
-      await apiFetch(`/brew-sessions/${created.id}/start`, {
-        method: "POST",
-        body: JSON.stringify({
-          operation_id: newOperationId(),
-          expected_revision: details.revision,
-        }),
-      });
-      router.push(`/brew/${created.id}`);
-    } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : "Brew session could not start.");
-      setBusy(false);
-    }
-  }
-
   if (loading) return <div className="loading" aria-live="polite">Loading your brewery…</div>;
 
-  return (
-    <div className="page-shell">
-      <section className="hero">
-        <div>
-          <div className="eyebrow">Measured process · Better beer</div>
-          <h1>Plan once. Brew with confidence.</h1>
-          <p className="lede">Run the full Brew-Day OS from pre-brew through yeast-pitch with auditable observations.</p>
-        </div>
-        <div className="hero-stat"><strong>{recipes.length}</strong><span>recipe{recipes.length === 1 ? "" : "s"}</span></div>
-      </section>
+  const folders = [...new Set(recipes.map((recipe) => recipe.folder).filter(Boolean))].sort() as string[];
+  const needle = query.trim().toLowerCase();
+  const shown = recipes
+    .filter((recipe) => !folder || recipe.folder === folder)
+    .filter((recipe) => !needle || `${recipe.name} ${recipe.style_name ?? ""}`.toLowerCase().includes(needle))
+    .sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : (b.updated_at ?? "").localeCompare(a.updated_at ?? "")));
 
+  return (
+    <div className="page-shell compact-page">
       {error && <div className="alert error" role="alert">{error}</div>}
       {activeId && (
         <section id="active-brew" className="active-banner">
@@ -113,7 +105,7 @@ export default function Dashboard() {
         </section>
       )}
       {activeFermentationId && (
-        <section id="active-fermentation" className="active-banner" style={{ marginTop: activeId ? 12 : 0 }}>
+        <section id="active-fermentation" className="active-banner">
           <div><span className="pulse" /> Fermentation worksheet ready to resume</div>
           <button className="secondary" onClick={() => router.push(`/ferment/${activeFermentationId}`)}>
             Resume fermentation
@@ -121,51 +113,61 @@ export default function Dashboard() {
         </section>
       )}
 
-      <div className="dashboard-grid">
-        <section>
-          <div className="section-heading"><div><div className="eyebrow">Recipe lineage</div><h2>Your recipes</h2></div></div>
-          <div className="recipe-grid">
-            {recipes.length === 0 && <div className="empty card">Create the first recipe version to begin.</div>}
-            {recipes.map((recipe) => (
-              <article className="card recipe-card" key={recipe.id}>
-                <div className="version-pill">v{recipe.version_number}</div>
-                <h3><Link href={`/recipes/${recipe.version_id}`}>{recipe.name}</Link></h3>
-                <dl>
-                  <div><dt>Mash</dt><dd>{recipe.target_mash_temperature ? `${recipe.target_mash_temperature}°F` : "Not set"}</dd></div>
-                  <div><dt>pH</dt><dd>{recipe.target_mash_ph ?? "Not set"}</dd></div>
-                  <div><dt>Gravity</dt><dd>{recipe.target_mash_gravity ?? "Not set"}</dd></div>
-                  <div><dt>Time</dt><dd>{recipe.planned_mash_duration_minutes} min</dd></div>
-                </dl>
-                <button className="primary" disabled={busy || Boolean(activeId)} onClick={() => startBrew(recipe)}>
-                  {activeId ? "Finish active brew first" : "Start brew session"}
-                </button>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <aside className="card create-card">
-          <div className="eyebrow">New versioned plan</div>
-          <h2>Create recipe</h2>
-          <form className="form-stack compact" onSubmit={createRecipe}>
-            <label>Recipe name<input name="name" required maxLength={160} placeholder="House Pale Ale" /></label>
-            <div className="field-pair">
-              <label>Mash target (°F)<input name="target_mash_temperature" type="number" defaultValue="152" min="100" max="180" step="0.01" required /></label>
-              <label>Duration (min)<input name="planned_mash_duration_minutes" type="number" defaultValue="60" min="1" max="240" required /></label>
-            </div>
-            <div className="field-pair">
-              <label>Target pH<input name="target_mash_ph" type="number" defaultValue="5.30" min="0" max="14" step="0.01" required /></label>
-              <label>pH tolerance<input name="mash_ph_tolerance" type="number" defaultValue="0.05" min="0" max="2" step="0.01" required /></label>
-            </div>
-            <div className="field-pair">
-              <label>Target gravity<input name="target_mash_gravity" type="number" defaultValue="1.050" min="1" max="1.2" step="0.001" required /></label>
-              <label>SG tolerance<input name="mash_gravity_tolerance" type="number" defaultValue="0.003" min="0" max="0.1" step="0.001" required /></label>
-            </div>
-            <button className="primary" disabled={busy}>{busy ? "Saving…" : "Create recipe v1"}</button>
-          </form>
-        </aside>
+      <div className="list-head">
+        <h1>Recipes <span className="muted">{shown.length === recipes.length ? recipes.length : `${shown.length} of ${recipes.length}`}</span></h1>
+        <Link className="tool-button primary-tool" href="/designer">New recipe</Link>
       </div>
+      <div className="list-filters">
+        <input type="search" aria-label="Search recipes" placeholder="Search name or style" value={query} onChange={(event) => setQuery(event.target.value)} />
+        {folders.length > 0 && (
+          <select aria-label="Folder" value={folder} onChange={(event) => setFolder(event.target.value)}>
+            <option value="">All folders</option>
+            {folders.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        )}
+        <select aria-label="Sort" value={sort} onChange={(event) => setSort(event.target.value as "recent" | "name")}>
+          <option value="recent">Newest first</option>
+          <option value="name">Name A–Z</option>
+        </select>
+      </div>
+
+      <div className="recipe-table" role="table" aria-label="Recipes">
+        <div className="recipe-row recipe-row-head" role="row">
+          <span>Name</span><span>Style</span><span>Gal</span><span>OG</span><span>IBU</span><span>SRM</span><span>ABV</span>
+        </div>
+        {shown.length === 0 && <div className="empty-row">{recipes.length ? "No recipe matches." : "No recipes yet. Use New recipe, or import from BeerSmith."}</div>}
+        {shown.map((recipe) => (
+          <Link className="recipe-row" role="row" key={recipe.id} href={`/recipes/${recipe.version_id}`}>
+            <strong className="name">{recipe.name} <small>v{recipe.version_number}</small></strong>
+            <span className="style">{recipe.style_name ?? ""}</span>
+            <span className="num">{recipe.batch_size_liters ? litersToGallons(recipe.batch_size_liters) : "–"}<em> gal</em></span>
+            <span className="num">{recipe.og ? Number(recipe.og).toFixed(3) : "–"}</span>
+            <span className="num">{fixed(recipe.ibu, 0)}<em> IBU</em></span>
+            <span className="num">{fixed(recipe.color_srm, 1)}<em> SRM</em></span>
+            <span className="num">{recipe.abv_percent ? `${Number(recipe.abv_percent).toFixed(1)}%` : "–"}</span>
+          </Link>
+        ))}
+      </div>
+
+      <details className="card quick-create">
+        <summary>Quick recipe (mash targets only)</summary>
+        <form className="form-stack compact" onSubmit={createRecipe}>
+          <label>Recipe name<input name="name" required maxLength={160} placeholder="House Pale Ale" /></label>
+          <div className="field-pair">
+            <label>Mash target (°F)<input name="target_mash_temperature" type="number" defaultValue="152" min="100" max="180" step="0.01" required /></label>
+            <label>Duration (min)<input name="planned_mash_duration_minutes" type="number" defaultValue="60" min="1" max="240" required /></label>
+          </div>
+          <div className="field-pair">
+            <label>Target pH<input name="target_mash_ph" type="number" defaultValue="5.30" min="0" max="14" step="0.01" required /></label>
+            <label>pH tolerance<input name="mash_ph_tolerance" type="number" defaultValue="0.05" min="0" max="2" step="0.01" required /></label>
+          </div>
+          <div className="field-pair">
+            <label>Target gravity<input name="target_mash_gravity" type="number" defaultValue="1.050" min="1" max="1.2" step="0.001" required /></label>
+            <label>SG tolerance<input name="mash_gravity_tolerance" type="number" defaultValue="0.003" min="0" max="0.1" step="0.001" required /></label>
+          </div>
+          <button className="primary" disabled={busy}>{busy ? "Saving…" : "Create recipe v1"}</button>
+        </form>
+      </details>
     </div>
   );
 }
-

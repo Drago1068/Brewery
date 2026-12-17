@@ -39,6 +39,17 @@ class RecipeResponse(BaseModel):
     target_mash_gravity: Decimal | None
     mash_gravity_tolerance: Decimal
     planned_mash_duration_minutes: int
+    # Recipe list columns (BeerSmith "My Recipes" style); empty when not known.
+    style_name: str | None = None
+    batch_size_liters: Decimal | None = None
+    og: str | None = None
+    fg: str | None = None
+    abv_percent: str | None = None
+    ibu: str | None = None
+    color_srm: str | None = None
+    version_count: int = 1
+    updated_at: datetime | None = None
+    folder: str | None = None
 
 
 class BrewSessionCreate(BaseModel):
