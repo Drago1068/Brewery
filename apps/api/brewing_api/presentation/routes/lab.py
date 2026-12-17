@@ -4,7 +4,7 @@ import uuid
 from fastapi import APIRouter, Request
 
 from brewing_api.application import lab as service
-from brewing_api.application import lab_readings
+from brewing_api.application import lab_brew_day, lab_readings
 from brewing_api.application.errors import DomainError
 from brewing_api.domain.lab.models import OFF_FLAVORS, SCORE_SECTIONS, TASTING_SOURCES
 from brewing_api.presentation.dependencies import CurrentUser, Db
@@ -12,6 +12,7 @@ from brewing_api.presentation.lab_schemas import (
     BatchCreate,
     BatchDetail,
     BatchResponse,
+    BrewDayStepInput,
     ReadingResponse,
     SensoryTargetInput,
     SensoryTargetResponse,
@@ -59,6 +60,18 @@ def batch_detail(batch_id: uuid.UUID, db: Db, user: CurrentUser):
 @router.post("/batches/{batch_id}/tastings", response_model=TastingResponse, status_code=201)
 def add_tasting(batch_id: uuid.UUID, command: TastingCreate, db: Db, user: CurrentUser):
     return service.add_tasting(db, user, batch_id, command)
+
+
+@router.get("/batches/{batch_id}/brew-day")
+def brew_day(batch_id: uuid.UUID, db: Db, user: CurrentUser) -> dict:
+    return lab_brew_day.checklist(db, user, batch_id)
+
+
+@router.put("/batches/{batch_id}/brew-day/{step_key}")
+def brew_day_step(
+    batch_id: uuid.UUID, step_key: str, command: BrewDayStepInput, db: Db, user: CurrentUser
+) -> dict:
+    return lab_brew_day.update_step(db, user, batch_id, step_key, command.action, command.value)
 
 
 @router.post("/batches/{batch_id}/tilt-link")

@@ -109,6 +109,7 @@ export default function BatchPage() {
             {result ? ` · ${result.attenuation.toFixed(0)}% attenuation · ${result.abv.toFixed(1)}% ABV` : ""}
           </p>
           {detail.sensory_target?.summary && <p><strong>Target:</strong> {detail.sensory_target.summary}</p>}
+          <div className="button-row"><Link className="button primary" href={`/batches/${batch.id}/brew-day`}>Open brew-day checklist</Link></div>
         </div>
       </section>
 

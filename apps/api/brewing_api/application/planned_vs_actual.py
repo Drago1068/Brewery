@@ -14,6 +14,7 @@ GRAVITY_BANDS = (Decimal("0.003"), Decimal("0.006"))
 ATTENUATION_BANDS = (Decimal("3"), Decimal("6"))  # percentage points
 ABV_BANDS = (Decimal("0.3"), Decimal("0.6"))
 VOLUME_BANDS = (Decimal("0.05"), Decimal("0.10"))  # fraction of planned
+PH_BANDS = (Decimal("0.05"), Decimal("0.15"))
 
 
 def _dec(value) -> Decimal | None:
@@ -65,6 +66,21 @@ def planned_vs_actual(version: RecipeVersion, batch: LabBatch) -> dict:
         _row("abv_percent", planned_abv, abv, ABV_BANDS),
         _row("volume_liters", planned_volume, volume, VOLUME_BANDS, relative=True),
     ]
+    # Brew-day readings, shown only once one was taken.
+    brew = (getattr(batch, "brew_day", None) or {}).get("readings") or {}
+    pre_boil = _dec(outputs.get("pre_boil_liters"))
+    post_boil = _dec(outputs.get("post_boil_liters"))
+    planned_pre_gravity = None
+    if planned_og and pre_boil and post_boil and planned_og > 1:
+        planned_pre_gravity = 1 + (planned_og - 1) * post_boil / pre_boil
+    for metric, planned, bands, relative in (
+        ("mash_ph", getattr(version, "target_mash_ph", None), PH_BANDS, False),
+        ("pre_boil_gravity", planned_pre_gravity, GRAVITY_BANDS, False),
+        ("pre_boil_volume_liters", pre_boil, VOLUME_BANDS, True),
+    ):
+        actual = _dec(brew.get(metric))
+        if actual is not None:
+            rows.append(_row(metric, planned, actual, bands, relative=relative))
 
     # Extract scales with efficiency: same grain, more points x volume = more efficient.
     setting = _dec((version.equipment_snapshot or {}).get("brewhouse_efficiency"))

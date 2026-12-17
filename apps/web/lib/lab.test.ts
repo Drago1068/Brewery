@@ -92,6 +92,10 @@ describe("planned vs actual display", () => {
     const og = { metric: "og", planned: "1.060", actual: "1.054", difference: "-0.006", status: "warn" as const };
     expect(pvaDisplay(og, "sg")).toEqual({ label: "OG", planned: "1.060", actual: "1.054", difference: "-6.0 pts" });
     expect(pvaDisplay(og, "plato").difference).toBe("-1.4 °P");
+    expect(pvaDisplay({ metric: "mash_ph", planned: "5.30", actual: "5.42", difference: "0.12", status: "warn" }, "sg"))
+      .toEqual({ label: "Mash pH", planned: "5.30", actual: "5.42", difference: "+0.12" });
+    expect(pvaDisplay({ metric: "pre_boil_gravity", planned: "1.054", actual: "1.050", difference: "-0.004", status: "warn" }, "sg").label)
+      .toBe("Pre-boil gravity");
     const vol = { metric: "volume_liters", planned: "40", actual: "37.6", difference: "-0.06", status: "warn" as const };
     expect(pvaDisplay(vol, "sg")).toEqual({ label: "Into fermenter", planned: "10.6 gal", actual: "9.9 gal", difference: "-6%" });
     const fg = { metric: "fg", planned: "1.012", actual: null, difference: null, status: "missing" as const };

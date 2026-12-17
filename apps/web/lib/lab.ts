@@ -243,9 +243,24 @@ export function pvaDisplay(row: PvaRow, unit: GravityUnit): { label: string; pla
         planned: pct(p), actual: pct(a), difference: d === null ? dash : `${d >= 0 ? "+" : ""}${d.toFixed(1)}`,
       };
     }
+    case "pre_boil_gravity": {
+      const g = (v: number | null) => (v === null ? dash : formatGravity(v, unit));
+      const diff = d === null ? dash : unit === "plato" && p !== null && a !== null
+        ? `${(sgToPlato(a) - sgToPlato(p)) >= 0 ? "+" : ""}${(sgToPlato(a) - sgToPlato(p)).toFixed(1)} °P`
+        : `${d >= 0 ? "+" : ""}${(d * 1000).toFixed(1)} pts`;
+      return { label: "Pre-boil gravity", planned: g(p), actual: g(a), difference: diff };
+    }
+    case "mash_ph":
+      return {
+        label: "Mash pH",
+        planned: p === null ? dash : p.toFixed(2),
+        actual: a === null ? dash : a.toFixed(2),
+        difference: d === null ? dash : `${d >= 0 ? "+" : ""}${d.toFixed(2)}`,
+      };
+    case "pre_boil_volume_liters":
     case "volume_liters": {
       const gal = (v: number | null) => (v === null ? dash : `${(v / LITERS_PER_GALLON).toFixed(1)} gal`);
-      return { label: "Into fermenter", planned: gal(p), actual: gal(a), difference: d === null ? dash : `${d >= 0 ? "+" : ""}${(d * 100).toFixed(0)}%` };
+      return { label: row.metric === "volume_liters" ? "Into fermenter" : "Pre-boil volume", planned: gal(p), actual: gal(a), difference: d === null ? dash : `${d >= 0 ? "+" : ""}${(d * 100).toFixed(0)}%` };
     }
     default:
       return { label: row.metric, planned: row.planned ?? dash, actual: row.actual ?? dash, difference: row.difference ?? dash };

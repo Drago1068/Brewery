@@ -96,6 +96,13 @@ class TastingResponse(TastingCreate):
     total_score: int | None
 
 
+class BrewDayStepInput(BaseModel):
+    """start / done / undo a step, or record a reading (SG, liters, degrees C, pH)."""
+
+    action: Literal["start", "done", "undo", "record"]
+    value: str | None = Field(default=None, max_length=32)
+
+
 class BatchDetail(BaseModel):
     batch: BatchResponse
     recipe_name: str
