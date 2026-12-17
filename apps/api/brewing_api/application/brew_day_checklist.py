@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import copy
 import uuid
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -241,3 +242,80 @@ def update(db: Session, user: User, batch_id: uuid.UUID, command) -> dict:
     audit(db, user.id, "BREW_DAY_UPDATED", "LabBatch", batch.id)
     db.commit()
     return checklist(db, user, batch_id)
+
+
+GRAMS_PER_OZ = Decimal("28.349523125")
+GRAMS_PER_LB = Decimal("453.59237")
+
+
+def _amount(item: dict) -> str:
+    value = Decimal(item["amount"])
+    if item["unit"] == "g":
+        if value >= GRAMS_PER_LB:
+            return f"{value / GRAMS_PER_LB:.2f} lb"
+        return f"{value / GRAMS_PER_OZ:.2f} oz"
+    if item["unit"] == "L":
+        return f"{value / Decimal('3.785411784'):.2f} gal"
+    return f"{value.normalize()}"
+
+
+def _ics_text(text: str) -> str:
+    return text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+
+
+def alarm_events(
+    steps: list[dict], progress: dict, now: datetime
+) -> list[tuple[str, datetime, str]]:
+    """(uid key, when, title) for every alarm still ahead: running timers ending,
+    and boil additions coming due once the boil timer has started."""
+    timers = progress.get("timers", {})
+    done = progress.get("done", {})
+    events = []
+    boil = next((s for s in steps if s.get("is_boil")), None)
+    for step in steps:
+        start = timers.get(step["key"])
+        if step.get("timer_minutes") and start and step["key"] not in done:
+            when = datetime.fromisoformat(start) + timedelta(minutes=step["timer_minutes"])
+            title = "Boil done: flameout" if step.get("is_boil") else f"{step['title']} done"
+            events.append((step["key"], when, title))
+    boil_start = timers.get(boil["key"]) if boil else None
+    if boil_start and boil.get("timer_minutes"):
+        for step in steps:
+            minute = step.get("boil_minute")
+            if step["phase"] != "boil" or minute is None or step["key"] in done:
+                continue
+            when = datetime.fromisoformat(boil_start) + timedelta(
+                minutes=boil["timer_minutes"] - minute
+            )
+            item = (step.get("items") or [{}])[0]
+            what = f"{_amount(item)} {item['name']}" if item.get("amount") else step["title"]
+            events.append((step["key"], when, f"Add {what}"))
+    return sorted((e for e in events if e[1] > now), key=lambda e: e[1])
+
+
+def alarms_ics(db: Session, user: User, batch_id: uuid.UUID) -> str:
+    """Calendar file with an alert at each coming addition and timer end. A phone
+    calendar sounds these when locked, which a web page cannot do on its own."""
+    data = checklist(db, user, batch_id)
+    stamp = utc_now().strftime("%Y%m%dT%H%M%SZ")
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Brewing Platform//Brew day//EN"]
+    for key, when, title in alarm_events(data["steps"], data["progress"], utc_now()):
+        at = when.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+        end = (when + timedelta(minutes=1)).astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+        summary = _ics_text(f"{title} ({data['label']})")
+        lines += [
+            "BEGIN:VEVENT",
+            f"UID:{batch_id}-{key}-{at}@brewing",
+            f"DTSTAMP:{stamp}",
+            f"DTSTART:{at}",
+            f"DTEND:{end}",
+            f"SUMMARY:{summary}",
+            "BEGIN:VALARM",
+            "ACTION:DISPLAY",
+            f"DESCRIPTION:{summary}",
+            "TRIGGER:PT0S",
+            "END:VALARM",
+            "END:VEVENT",
+        ]
+    lines.append("END:VCALENDAR")
+    return "\r\n".join(lines) + "\r\n"

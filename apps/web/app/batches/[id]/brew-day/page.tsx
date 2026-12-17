@@ -234,6 +234,12 @@ export default function BrewDayPage() {
           {upcoming && <div><span>Next: {stepByKey[upcoming[0]].title.replace(/^Add /, "")}</span><strong>{formatClock(upcoming[1])}</strong></div>}
         </div>
       )}
+      {running.length > 0 && (
+        <p className="bd-alarm-link">
+          <a className="button-link" href={`/api/v1/lab/batches/${id}/brew-day/alarms.ics`}>Put alarms on my phone</a>
+          <small className="muted">Adds a calendar alert for each addition and timer, so the phone sounds them when it&apos;s locked. Tap again if you restart a timer.</small>
+        </p>
+      )}
       {error && <div className="alert error" role="alert">{error}</div>}
       {unsaved && <p className="muted small">Not saved yet. Changes are kept on this phone and sent when the connection is back.</p>}
 

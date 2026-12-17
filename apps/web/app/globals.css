@@ -165,3 +165,4 @@ input:focus,select:focus { border-color:var(--green); box-shadow:0 0 0 3px rgba(
 .bd-items { margin:0; padding-left:18px; font-size:.95rem; }
 .bd-timer { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }.bd-timer>strong { font-size:1.6rem; font-variant-numeric:tabular-nums; color:var(--green); }.bd-timer>strong.over { color:var(--amber); }.bd-timer .primary { width:auto; }
 .bd-entries { display:grid; grid-template-columns:1fr 1fr; gap:10px; }.bd-entries label { color:var(--muted); font-weight:700; font-size:.8rem; display:grid; gap:6px; }.bd-entries input { font-size:1.2rem; }
+.bd-alarm-link { display:grid; gap:6px; margin:0 0 16px; }.bd-alarm-link .button-link { justify-content:center; }

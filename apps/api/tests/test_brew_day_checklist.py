@@ -232,3 +232,62 @@ def test_designed_recipe_end_to_end(authenticated_client):
     assert rows["preboil_gravity"]["planned"] is not None
     assert rows["preboil_gravity"]["actual"] == "1.040"
     assert rows["preboil_volume_liters"]["actual"] == "48"
+
+
+def test_alarm_events_for_running_boil():
+    from datetime import UTC, datetime, timedelta
+
+    from brewing_api.application.brew_day_checklist import alarm_events
+
+    start = datetime(2026, 12, 19, 16, 0, tzinfo=UTC)
+    hop = {"name": "Citra", "amount": "56.699", "unit": "g"}
+    steps = [
+        {"key": "mash-rest-0", "phase": "mash", "title": "Mash rest", "timer_minutes": 60},
+        {
+            "key": "boil-start",
+            "phase": "boil",
+            "title": "Boil",
+            "timer_minutes": 60,
+            "is_boil": True,
+        },
+        {
+            "key": "boil-add-0",
+            "phase": "boil",
+            "title": "Add Magnum",
+            "boil_minute": 60,
+            "items": [hop],
+        },
+        {
+            "key": "boil-add-1",
+            "phase": "boil",
+            "title": "Add Citra",
+            "boil_minute": 10,
+            "items": [hop],
+        },
+        {"key": "boil-add-2", "phase": "boil", "title": "Add Whirlfloc", "boil_minute": None},
+    ]
+    progress = {
+        "timers": {"boil-start": start.isoformat(), "mash-rest-0": start.isoformat()},
+        "done": {"mash-rest-0": start.isoformat()},
+    }
+    events = alarm_events(steps, progress, start + timedelta(minutes=1))
+    assert [(key, title) for key, _, title in events] == [
+        ("boil-add-1", "Add 2.00 oz Citra"),
+        ("boil-start", "Boil done: flameout"),
+    ]
+    assert events[0][1] == start + timedelta(minutes=50)
+
+
+def test_alarms_calendar_file(authenticated_client, recipe_payload):
+    batch = _batch(authenticated_client, recipe_payload)
+    url = f"{LAB}/batches/{batch['id']}/brew-day"
+    from datetime import UTC, datetime
+
+    authenticated_client.patch(url, json={"timers": {"boil-start": datetime.now(UTC).isoformat()}})
+    response = authenticated_client.get(f"{url}/alarms.ics")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/calendar")
+    body = response.text
+    assert body.startswith("BEGIN:VCALENDAR")
+    assert "SUMMARY:Boil done: flameout (Brew day)" in body
+    assert "TRIGGER:PT0S" in body

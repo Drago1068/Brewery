@@ -1,7 +1,7 @@
 import json
 import uuid
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 
 from brewing_api.application import brew_day_checklist, lab_readings
 from brewing_api.application import lab as service
@@ -66,6 +66,16 @@ def add_tasting(batch_id: uuid.UUID, command: TastingCreate, db: Db, user: Curre
 def brew_day(batch_id: uuid.UUID, db: Db, user: CurrentUser) -> dict:
     """The brew-day checklist for this batch, with what has been done so far."""
     return brew_day_checklist.checklist(db, user, batch_id)
+
+
+@router.get("/batches/{batch_id}/brew-day/alarms.ics")
+def brew_day_alarms(batch_id: uuid.UUID, db: Db, user: CurrentUser) -> Response:
+    """Calendar alerts for the coming additions, so the phone sounds them when locked."""
+    return Response(
+        brew_day_checklist.alarms_ics(db, user, batch_id),
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": 'inline; filename="brew-day-alarms.ics"'},
+    )
 
 
 @router.patch("/batches/{batch_id}/brew-day")
