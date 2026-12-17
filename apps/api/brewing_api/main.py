@@ -153,6 +153,7 @@ def phase3_reconstruct(correlation_id: str, _user: CurrentUser) -> dict:
 app.include_router(health.router)
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(recipes.router, prefix="/api/v1")
+app.include_router(recipes.versions_router, prefix="/api/v1")
 app.include_router(brew_sessions.router, prefix="/api/v1")
 app.include_router(brew_sessions.preview_router, prefix="/api/v1")
 app.include_router(brewing_core.router, prefix="/api/v1")

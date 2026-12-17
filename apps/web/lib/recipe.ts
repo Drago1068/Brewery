@@ -48,7 +48,12 @@ export function formatAmount(amount: string | number, unit: DesignLine["unit"]):
   const value = Number(amount);
   if (!Number.isFinite(value)) return String(amount);
   if (unit === "g") return value >= GRAMS_PER_LB ? `${(value / GRAMS_PER_LB).toFixed(2)} lb` : `${(value / GRAMS_PER_OZ).toFixed(2)} oz`;
-  if (unit === "L") return `${(value / LITERS_PER_GAL).toFixed(2)} gal`;
+  if (unit === "L") {
+    // Small liquid additions (BeerSmith tsp/fl oz) would round to 0.00 gal.
+    if (value * 202.884 < 6) return `${(value * 202.884).toFixed(1)} tsp`;
+    if (value < LITERS_PER_GAL / 10) return `${(value * 33.814).toFixed(1)} fl oz`;
+    return `${(value / LITERS_PER_GAL).toFixed(2)} gal`;
+  }
   return `${value} each`;
 }
 

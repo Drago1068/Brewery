@@ -1,0 +1,146 @@
+"use client";
+
+import Link from "next/link";
+import { FormEvent, useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+
+import { apiFetch } from "@/lib/api";
+import { USE_STAGES, type Ingredient } from "@/lib/designer";
+import { litersToGallons, type RecipeDesign } from "@/lib/recipe";
+import { gallonsToLiters, newEditLine, toEditLines, toPayloadLines, type EditLine } from "@/lib/recipeEdit";
+
+type Design = RecipeDesign & { style_name: string | null; boil_duration_minutes: number | null; notes: string | null };
+
+const STAGE_LABEL: Record<string, string> = {
+  MASH: "Mash", FIRST_WORT: "First wort", BOIL: "Boil", WHIRLPOOL: "Whirlpool", DRY_HOP: "Dry hop",
+  FERMENTATION: "Ferment", PACKAGING: "Package", MISCELLANEOUS: "Other",
+};
+const CATEGORY_ORDER = ["FERMENTABLE", "HOP", "YEAST"];
+
+/** Edit = save as a new version (Brewfather style). The version being edited is never changed. */
+export default function EditRecipe() {
+  const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const [design, setDesign] = useState<Design>();
+  const [catalog, setCatalog] = useState<Ingredient[]>([]);
+  const [lines, setLines] = useState<EditLine[]>([]);
+  const [adding, setAdding] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    Promise.all([apiFetch<Design>(`/recipe-designs/${id}`), apiFetch<Ingredient[]>("/ingredients")])
+      .then(([loaded, items]) => {
+        const rank = (ingredientId: string) => {
+          const index = CATEGORY_ORDER.indexOf(items.find((item) => item.id === ingredientId)?.category ?? "");
+          return index === -1 ? CATEGORY_ORDER.length : index;
+        };
+        setDesign(loaded);
+        setCatalog(items);
+        setLines(toEditLines([...loaded.ingredients].sort((a, b) => rank(a.ingredient_id) - rank(b.ingredient_id)), items));
+      })
+      .catch((cause: Error) => setError(cause.message));
+  }, [id]);
+
+  function patch(key: string, change: Partial<EditLine>) {
+    setLines((current) => current.map((line) => (line.key === key ? { ...line, ...change } : line)));
+  }
+
+  function addLine() {
+    const item = catalog.find((entry) => entry.id === adding);
+    if (!item) return;
+    setLines((current) => [...current, newEditLine(item, `new-${Date.now()}`)]);
+    setAdding("");
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!design) return;
+    const form = new FormData(event.currentTarget);
+    const text = (name: string) => String(form.get(name) ?? "").trim();
+    const payload = toPayloadLines(lines, catalog);
+    if (payload.error) { setError(payload.error); return; }
+    const body: Record<string, unknown> = {
+      change_note: text("change_note"),
+      name: text("name") || undefined,
+      style_name: text("style_name") || null,
+      ingredients: payload.lines,
+    };
+    if (text("batch_gal")) {
+      const liters = gallonsToLiters(text("batch_gal"));
+      if (!liters) { setError("Batch size must be a number of gallons above 0."); return; }
+      body.batch_size_liters = liters;
+    }
+    if (text("boil")) body.boil_duration_minutes = Number(text("boil"));
+    setBusy(true);
+    setError("");
+    try {
+      const created = await apiFetch<{ version_id: string }>(`/recipe-versions/${id}/new-version`, { method: "POST", body: JSON.stringify(body) });
+      router.push(`/recipes/${created.version_id}`);
+    } catch (cause) {
+      setError((cause as Error).message);
+      setBusy(false);
+    }
+  }
+
+  if (!design) return <div className="page-shell recipe-page">{error ? <div className="alert error" role="alert">{error}</div> : <p>Loading recipe…</p>}</div>;
+  const byId = new Map(catalog.map((item) => [item.id, item]));
+
+  return (
+    <div className="page-shell recipe-page">
+      <form className="edit-form" onSubmit={save}>
+        <div className="edit-head">
+          <div className="eyebrow"><Link href={`/recipes/${id}`}>{design.name}</Link> · editing v{design.version_number}</div>
+          <div className="edit-fields">
+            <label className="wide">Name<input name="name" defaultValue={design.name} maxLength={160} required /></label>
+            <label className="wide">Style<input name="style_name" defaultValue={design.style_name ?? ""} maxLength={160} /></label>
+            <label>Batch (gal)<input name="batch_gal" inputMode="decimal" defaultValue={design.batch_size_liters ? litersToGallons(design.batch_size_liters) : ""} /></label>
+            <label>Boil (min)<input name="boil" inputMode="numeric" defaultValue={design.boil_duration_minutes ?? ""} /></label>
+          </div>
+        </div>
+
+        <section className="card compact-card">
+          <div className="edit-table" role="table" aria-label="Ingredients">
+            <div className="edit-row edit-header" role="row">
+              <span>Ingredient</span><span>Amount</span><span>Use</span><span>Min</span><span>AA %</span><span />
+            </div>
+            {lines.map((line) => {
+              const item = byId.get(line.ingredient_id);
+              const name = item?.name ?? "Ingredient";
+              return (
+                <div className="edit-row" role="row" key={line.key}>
+                  <strong className="edit-name">{name}</strong>
+                  <label className="edit-amount"><input aria-label={`${name} amount`} inputMode="decimal" value={line.amount} onChange={(e) => patch(line.key, { amount: e.target.value })} /><span>{line.display_unit}</span></label>
+                  <select aria-label={`${name} use`} value={line.use_stage} onChange={(e) => patch(line.key, { use_stage: e.target.value })}>
+                    {USE_STAGES.map((stage) => <option key={stage} value={stage}>{STAGE_LABEL[stage]}</option>)}
+                  </select>
+                  <input aria-label={`${name} minutes`} placeholder="min" inputMode="numeric" value={line.timing_minutes} onChange={(e) => patch(line.key, { timing_minutes: e.target.value })} />
+                  {item?.category === "HOP"
+                    ? <input aria-label={`${name} alpha acid`} placeholder="AA%" inputMode="decimal" value={line.alpha} onChange={(e) => patch(line.key, { alpha: e.target.value })} />
+                    : <span />}
+                  <button type="button" className="row-remove" aria-label={`Remove ${name}`} onClick={() => setLines((current) => current.filter((entry) => entry.key !== line.key))}>×</button>
+                </div>
+              );
+            })}
+          </div>
+          <div className="edit-add">
+            <select aria-label="Add ingredient" value={adding} onChange={(e) => setAdding(e.target.value)}>
+              <option value="">Add ingredient…</option>
+              {[...catalog].sort((a, b) => a.name.localeCompare(b.name)).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+            <button type="button" className="tool-button" disabled={!adding} onClick={addLine}>Add</button>
+          </div>
+        </section>
+
+        <div className="edit-save">
+          <label>What changed (saved with v-next)<input name="change_note" required maxLength={500} placeholder="e.g. +1 oz Citra whirlpool, mash 2°F lower" /></label>
+          {error && <p className="field-error" role="alert">{error}</p>}
+          <div className="edit-buttons">
+            <button className="primary" disabled={busy}>{busy ? "Saving…" : "Save as new version"}</button>
+            <Link className="tool-button" href={`/recipes/${id}`}>Cancel</Link>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}

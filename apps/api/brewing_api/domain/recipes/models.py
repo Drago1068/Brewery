@@ -62,6 +62,8 @@ class RecipeVersion(UuidTimestampMixin, Base):
     calculation_outputs: Mapped[dict | None] = mapped_column(JSON)
     model_versions: Mapped[dict | None] = mapped_column(JSON)
     notes: Mapped[str | None] = mapped_column(Text)
+    # What changed from the previous version ("edit" always saves a new version).
+    change_note: Mapped[str | None] = mapped_column(Text)
 
 
 class RecipeIngredient(UuidTimestampMixin, Base):
