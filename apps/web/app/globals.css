@@ -232,7 +232,6 @@ a.recipe-row:hover { background:#f3f6ef; }
   .recipe-row .num:nth-of-type(2),.recipe-row .num:nth-of-type(5) { display:none; }
   .recipe-row .num em { display:inline; }
   .recipe-row .num { font-size:.82rem; }
-  .vitals { grid-template-columns:repeat(4,1fr); }
   .edit-fields { grid-template-columns:1fr 1fr; }.edit-fields .wide { grid-column:1/-1; }
   .edit-header { display:none; }
   .edit-row { grid-template-columns:1fr 1fr 4rem 4rem; row-gap:4px; }
