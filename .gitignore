@@ -16,3 +16,6 @@ backups/
 *.log
 .DS_Store
 
+
+# BeerSmith exports for import (personal recipes, never commit)
+/import/
