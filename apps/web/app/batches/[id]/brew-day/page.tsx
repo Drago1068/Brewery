@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 
 import { apiFetch } from "@/lib/api";
 import {
@@ -25,6 +25,7 @@ import {
   type Progress,
   type Step,
 } from "@/lib/brewday";
+import { CancelBrew } from "@/app/components/cancel-brew";
 import { loadGravityUnit, type GravityUnit } from "@/lib/gravity";
 
 import { PlannedVsActualCard } from "../planned-vs-actual";
@@ -80,6 +81,7 @@ function useWakeLock(active: boolean) {
 
 export default function BrewDayPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const [data, setData] = useState<BrewDay>();
   const [progress, setProgress] = useState<Progress>({ done: {}, timers: {}, entries: {} });
   const [texts, setTexts] = useState<Partial<Record<EntryKey, string>>>({});
@@ -220,6 +222,13 @@ export default function BrewDayPage() {
           <div className="eyebrow"><Link href={`/batches/${id}`}>{data.recipe_name} · v{data.version_number} · {data.label}</Link></div>
           <h1>Brew day</h1>
           <p className="lede">{doneCount} of {steps.length} steps done{unsaved ? " · saving…" : ""}</p>
+          <CancelBrew
+            what="Removes this batch with its brew-day progress and Tilt readings. The recipe is not touched."
+            onConfirm={async (reason) => {
+              await apiFetch(`/lab/batches/${id}?reason=${encodeURIComponent(reason)}`, { method: "DELETE" });
+              router.push("/brews");
+            }}
+          />
         </div>
       </section>
 

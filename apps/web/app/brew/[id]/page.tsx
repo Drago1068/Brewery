@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import { useParams, useRouter } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api";
+import { CancelBrew } from "@/app/components/cancel-brew";
 import {
   BrewDetails,
   MEASUREMENT_CONTEXT,
@@ -40,7 +41,6 @@ export default function BrewDayPage() {
   const [waiverReason, setWaiverReason] = useState("");
   const [pitchNote, setPitchNote] = useState("");
   const [repeatReason, setRepeatReason] = useState("Runtime repeat requested by brewer");
-  const [abortReason, setAbortReason] = useState("");
   const [fermentBusy, setFermentBusy] = useState(false);
   const errorRef = useRef<HTMLDivElement>(null);
 
@@ -100,6 +100,16 @@ export default function BrewDayPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function cancelBrew(reason: string) {
+    const latest = await apiFetch<BrewDetails>(`/brew-sessions/${id}`);
+    await apiFetch(`/brew-sessions/${id}/abort`, {
+      method: "POST",
+      // The API asks for at least 10 characters of reason.
+      body: JSON.stringify(sessionCommand(latest.revision, { reason: reason.length >= 10 ? reason : `Cancelled: ${reason}` })),
+    });
+    router.push("/brews");
   }
 
   async function record(
@@ -277,6 +287,11 @@ export default function BrewDayPage() {
           {brew.status}
         </span>
       </section>
+      {brew.status !== "COMPLETED" && brew.status !== "ABORTED" && (
+        <div className="brew-cancel-row">
+          <CancelBrew what="Stops this brew session and its timers. Readings already taken stay in the session history." onConfirm={cancelBrew} />
+        </div>
+      )}
       {error && (
         <div
           className="alert error"
@@ -956,17 +971,6 @@ export default function BrewDayPage() {
                 Start fermentation worksheet
               </button>
             )}
-            <label>
-              Abort reason
-              <input value={abortReason} onChange={(event) => setAbortReason(event.target.value)} />
-            </label>
-            <button
-              className="secondary dark"
-              disabled={busy || abortReason.length < 10}
-              onClick={() => action(`/brew-sessions/${id}/abort`, { reason: abortReason })}
-            >
-              Abort session
-            </button>
           </section>
 
           <section className="performance card">
