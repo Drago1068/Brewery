@@ -14,6 +14,7 @@ from brewing_api.application.brewing_core import (
 )
 from brewing_api.application.errors import ConflictError, DomainError, NotFoundError
 from brewing_api.application.events import audit
+from brewing_api.application.recipe_process import apply_process, copy_detail
 from brewing_api.application.recipes import get_owned_version
 from brewing_api.domain.ai.models import AiReview
 from brewing_api.domain.brew_sessions.models import BrewSession
@@ -25,6 +26,7 @@ from brewing_api.domain.lab.models import LabBatch, SensoryTarget
 from brewing_api.domain.recipes.models import (
     Recipe,
     RecipeIngredient,
+    RecipeProcessDetail,
     RecipeProcessStep,
     RecipeVersion,
     WaterProfileTarget,
@@ -141,6 +143,9 @@ def _copy_children(db: Session, source: RecipeVersion, target: RecipeVersion, li
                 bicarbonate_ppm=water.bicarbonate_ppm,
             )
         )
+
+
+    copy_detail(db, source.id, target.id)
 
 
 def _new_version_row(source: RecipeVersion, recipe_id: uuid.UUID, number: int) -> RecipeVersion:
@@ -270,6 +275,8 @@ def save_new_version(db: Session, user: User, version_id: uuid.UUID, command) ->
         lines.append(row)
     db.flush()
     _copy_children(db, source, version, lines=False)
+    db.flush()
+    apply_process(db, user, version, command)
     _recalculate(db, user, version, lines)
     audit(
         db,
@@ -336,7 +343,7 @@ def delete_version(db: Session, user: User, version_id: uuid.UUID) -> uuid.UUID:
 
 def _delete_version_rows(db: Session, version_id: uuid.UUID) -> None:
     # Children are removed explicitly so this works the same on SQLite and Postgres.
-    for model in (RecipeIngredient, RecipeProcessStep, WaterProfileTarget):
+    for model in (RecipeIngredient, RecipeProcessStep, WaterProfileTarget, RecipeProcessDetail):
         for row in db.scalars(select(model).where(model.recipe_version_id == version_id)):
             db.delete(row)
     for model in (AiReview, SensoryTarget):

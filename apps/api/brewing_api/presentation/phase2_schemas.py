@@ -39,6 +39,28 @@ class EquipmentCreate(BaseModel):
 class EquipmentResponse(EquipmentCreate):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
+    is_default: bool = False
+    recipe_count: int = 0
+
+
+class EquipmentUpdate(BaseModel):
+    """Any subset of the profile's fields; is_default=true makes it the one new
+    recipes start with (the previous default is cleared)."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=160)
+    description: str | None = Field(default=None, max_length=2000)
+    default_batch_liters: Decimal | None = Field(default=None, gt=0, le=100000)
+    brewhouse_efficiency: Decimal | None = Field(default=None, gt=0, le=1)
+    mash_efficiency: Decimal | None = Field(default=None, gt=0, le=1)
+    boil_off_liters_per_hour: Decimal | None = Field(default=None, ge=0, le=10000)
+    kettle_loss_liters: Decimal | None = Field(default=None, ge=0)
+    mash_tun_deadspace_liters: Decimal | None = Field(default=None, ge=0)
+    fermenter_loss_liters: Decimal | None = Field(default=None, ge=0)
+    packaging_loss_liters: Decimal | None = Field(default=None, ge=0)
+    grain_absorption_liters_per_kg: Decimal | None = Field(default=None, ge=0)
+    hop_absorption_liters_per_kg: Decimal | None = Field(default=None, ge=0)
+    whirlpool_minutes: int | None = Field(default=None, ge=0, le=240)
+    is_default: bool | None = None
 
 
 class IngredientCreate(BaseModel):
@@ -245,6 +267,60 @@ class RecipeCopyRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=160)
 
 
+class MashStepInput(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
+    temperature_c: Decimal = Field(ge=0, le=100)
+    minutes: int = Field(ge=0, le=600)
+
+
+class FermentationStepInput(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    days: Decimal = Field(ge=0, le=730)
+    temperature_c: Decimal = Field(ge=-5, le=45)
+    end_temperature_c: Decimal | None = Field(default=None, ge=-5, le=45)
+
+
+class FermentationInput(BaseModel):
+    profile: str | None = Field(default=None, max_length=120)
+    steps: list[FermentationStepInput] = Field(default_factory=list, max_length=10)
+
+
+class CarbonationInput(BaseModel):
+    method: Literal["keg", "bottle", "keg_primed"] = "keg"
+    volumes: Decimal = Field(ge=0, le=6)
+    # Keg: serving/carbonating temperature. Bottle: warmest temperature the beer reached.
+    temperature_c: Decimal = Field(ge=-5, le=45)
+    primer: Literal["corn_sugar", "table_sugar", "dme", "honey"] | None = None
+
+
+class YeastStarterInput(BaseModel):
+    yeast_form: Literal["liquid", "dry"] = "liquid"
+    packs: Decimal = Field(default=Decimal("1"), ge=0, le=50)
+    cells_per_pack_billion: Decimal = Field(default=Decimal("100"), ge=0, le=2000)
+    package_date: date | None = None
+    pitch_rate: Decimal = Field(default=Decimal("0.75"), gt=0, le=3)
+    use_starter: bool = False
+    starter_liters: Decimal = Field(default=Decimal("0"), ge=0, le=50)
+    starter_gravity: Decimal = Field(default=Decimal("1.036"), ge=1, le=Decimal("1.1"))
+    stir_plate: bool = True
+
+
+class WaterIons(BaseModel):
+    calcium: Decimal | None = Field(default=None, ge=0, le=2000)
+    magnesium: Decimal | None = Field(default=None, ge=0, le=2000)
+    sodium: Decimal | None = Field(default=None, ge=0, le=2000)
+    sulfate: Decimal | None = Field(default=None, ge=0, le=3000)
+    chloride: Decimal | None = Field(default=None, ge=0, le=3000)
+    bicarbonate: Decimal | None = Field(default=None, ge=0, le=3000)
+
+
+class WaterInput(BaseModel):
+    profile_name: str | None = Field(default=None, max_length=120)
+    target: WaterIons = Field(default_factory=WaterIons)
+    source_name: str | None = Field(default=None, max_length=120)
+    source: WaterIons | None = None
+
+
 class RecipeNewVersionRequest(BaseModel):
     """Edit: the full ingredient list plus any changed fields; saved as a new version."""
 
@@ -256,6 +332,13 @@ class RecipeNewVersionRequest(BaseModel):
     target_og: Decimal | None = Field(default=None, ge=1, le=Decimal("1.2"))
     notes: str | None = Field(default=None, max_length=20000)
     ingredients: list[RecipeIngredientInput] = Field(min_length=1)
+    equipment_profile_id: uuid.UUID | None = None
+    target_mash_ph: Decimal | None = Field(default=None, ge=4, le=7)
+    mash_steps: list[MashStepInput] | None = Field(default=None, max_length=12)
+    fermentation: FermentationInput | None = None
+    carbonation: CarbonationInput | None = None
+    yeast_starter: YeastStarterInput | None = None
+    water: WaterInput | None = None
 
 
 class RecipeVersionSummary(BaseModel):
@@ -299,6 +382,7 @@ class RecipeDesignResponse(BaseModel):
     notes: str | None = None
     change_note: str | None = None
     created_at: datetime | None = None
+    process: dict | None = None
 
 
 class SubstitutionCreate(BaseModel):

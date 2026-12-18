@@ -68,6 +68,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Changed in BeerSmith, saved as a new version: {report.recipes_updated}")
     print(f"Unchanged since last import or duplicate in file: {report.recipes_already_present}")
     print(f"Recipes with brew-day readings: {report.recipes_with_measurements}")
+    print(
+        "Fermentation, carbonation, starter and water added to earlier imports: "
+        f"{report.process_details_added}"
+    )
     print(f"New equipment profiles: {report.equipment_created}")
     print(f"New ingredients: {report.ingredients_created}")
     print(f"New style guidelines: {styles}")

@@ -14,6 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from brewing_api.application.brewing_core import get_owned_version
+from brewing_api.application.style_library import BuiltInStyle, find_style
 from brewing_api.domain.identity.models import User
 from brewing_api.domain.ingredients.models import Ingredient
 from brewing_api.domain.recipes.models import RecipeIngredient, RecipeVersion
@@ -51,9 +52,11 @@ STYLE_METRICS = (
 MASH_PH = (Decimal("5.2"), Decimal("5.6"))
 
 
-def _style(db: Session, user: User, version: RecipeVersion) -> StyleGuideline | None:
+def _style(db: Session, user: User, version: RecipeVersion) -> StyleGuideline | BuiltInStyle | None:
+    """The brewer's own imported style ranges first, else the built-in BJCP ranges."""
     if not version.style_name:
         return None
+    wanted = (version.source_record or {}).get("style_guide")
     candidates = list(
         db.scalars(
             select(StyleGuideline).where(
@@ -62,12 +65,15 @@ def _style(db: Session, user: User, version: RecipeVersion) -> StyleGuideline | 
         )
     )
     if not candidates:
-        return None
-    wanted = (version.source_record or {}).get("style_guide")
+        return find_style(version.style_name, wanted)
     for style in candidates:
         if style.guide == wanted:
             return style
     return max(candidates, key=lambda s: s.guide)  # newest guide year sorts last
+
+
+def _text(value) -> str | None:
+    return None if value is None else str(value)
 
 
 def _finding(check: str, status: str, message: str, **extra) -> dict:
@@ -93,7 +99,8 @@ def run_checks(db: Session, user: User, version_id: uuid.UUID) -> dict:
             _finding(
                 "style",
                 "missing",
-                f"No ranges for style '{version.style_name}'. Import your BeerSmith styles.",
+                f"No BJCP ranges for style '{version.style_name}'. "
+                "Pick a BJCP style name in Edit to check the numbers.",
             )
         )
     if style is not None and outputs:
@@ -186,7 +193,19 @@ def run_checks(db: Session, user: User, version_id: uuid.UUID) -> dict:
         "recipe_version_id": version.id,
         "style": None
         if style is None
-        else {"name": style.name, "guide": style.guide, "code": style.code},
+        else {
+            "name": style.name,
+            "guide": style.guide,
+            "code": style.code,
+            "source": getattr(style, "source", "imported"),
+            "ranges": {
+                prefix: [
+                    _text(getattr(style, f"{prefix}_min")),
+                    _text(getattr(style, f"{prefix}_max")),
+                ]
+                for prefix in ("og", "fg", "abv", "ibu", "srm")
+            },
+        },
         "findings": findings,
         "summary": {
             status: sum(1 for f in findings if f["status"] == status)

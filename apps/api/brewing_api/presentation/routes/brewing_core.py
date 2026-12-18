@@ -9,6 +9,7 @@ from brewing_api.presentation.dependencies import CurrentUser, Db
 from brewing_api.presentation.phase2_schemas import (
     EquipmentCreate,
     EquipmentResponse,
+    EquipmentUpdate,
     IngredientCreate,
     IngredientLotCreate,
     IngredientLotResponse,
@@ -39,6 +40,11 @@ def create_equipment(command: EquipmentCreate, db: Db, user: CurrentUser):
 @router.get("/equipment-profiles", response_model=list[EquipmentResponse])
 def list_equipment(db: Db, user: CurrentUser):
     return service.list_equipment(db, user)
+
+
+@router.patch("/equipment-profiles/{equipment_id}", response_model=EquipmentResponse)
+def update_equipment(equipment_id: uuid.UUID, command: EquipmentUpdate, db: Db, user: CurrentUser):
+    return service.update_equipment(db, user, equipment_id, command)
 
 
 @router.post("/ingredients", response_model=IngredientResponse, status_code=201)

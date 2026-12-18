@@ -10,6 +10,11 @@ import { type RecipeDesign } from "@/lib/recipe";
 import { clientStorage, loadUnits } from "@/lib/settings";
 import { newEditLine, toDisplay, toEditLines, toPayloadLines, volumeToLiters, type EditLine } from "@/lib/recipeEdit";
 
+import { ProcessEditor, draftPayload, toDraft, type ProcessDraft } from "./process-editor";
+
+type Equipment = { id: string; name: string; is_default: boolean; default_batch_liters: string };
+type StyleName = { name: string; code: string; category: string };
+
 type Design = RecipeDesign & { style_name: string | null; boil_duration_minutes: number | null; notes: string | null };
 
 const STAGE_LABEL: Record<string, string> = {
@@ -30,10 +35,25 @@ export default function EditRecipe() {
   const [busy, setBusy] = useState(false);
   const [units] = useState(() => loadUnits(clientStorage()));
   const volumeUnit = units === "metric" ? "L" : "gal";
+  const [equipment, setEquipment] = useState<Equipment[]>([]);
+  const [equipmentId, setEquipmentId] = useState("");
+  const [styles, setStyles] = useState<StyleName[]>([]);
+  const [draft, setDraft] = useState<ProcessDraft>();
+  const [dirty, setDirty] = useState<Set<string>>(new Set());
+
+  function changeProcess(key: string, next: Partial<ProcessDraft>) {
+    setDraft((current) => (current ? { ...current, ...next } : current));
+    setDirty((current) => new Set(current).add(key));
+  }
 
   useEffect(() => {
-    Promise.all([apiFetch<Design>(`/recipe-designs/${id}`), apiFetch<Ingredient[]>("/ingredients")])
-      .then(([loaded, items]) => {
+    Promise.all([apiFetch<Design>(`/recipe-designs/${id}`), apiFetch<Ingredient[]>("/ingredients"), apiFetch<Equipment[]>("/equipment-profiles"), apiFetch<StyleName[]>("/styles").catch(() => [])])
+      .then(([loaded, items, profiles, styleNames]) => {
+        setEquipment(profiles);
+        setStyles(styleNames);
+        // A recipe without equipment starts on the default profile (BeerSmith pattern).
+        setEquipmentId(loaded.equipment_profile_id ?? profiles.find((p) => p.is_default)?.id ?? "");
+        if (loaded.process) setDraft(toDraft(loaded.process, units));
         const rank = (ingredientId: string) => {
           const index = CATEGORY_ORDER.indexOf(items.find((item) => item.id === ingredientId)?.category ?? "");
           return index === -1 ? CATEGORY_ORDER.length : index;
@@ -75,6 +95,12 @@ export default function EditRecipe() {
       body.batch_size_liters = liters;
     }
     if (text("boil")) body.boil_duration_minutes = Number(text("boil"));
+    if (equipmentId && equipmentId !== design.equipment_profile_id) body.equipment_profile_id = equipmentId;
+    if (draft) {
+      const process = draftPayload(draft, dirty, units);
+      if (process.error) { setError(process.error); return; }
+      Object.assign(body, process.body);
+    }
     setBusy(true);
     setError("");
     try {
@@ -96,7 +122,14 @@ export default function EditRecipe() {
           <div className="eyebrow"><Link href={`/recipes/${id}`}>{design.name}</Link> · editing v{design.version_number}</div>
           <div className="edit-fields">
             <label className="wide">Name<input name="name" defaultValue={design.name} maxLength={160} required /></label>
-            <label className="wide">Style<input name="style_name" defaultValue={design.style_name ?? ""} maxLength={160} /></label>
+            <label className="wide">Style<input name="style_name" list="bjcp-styles" defaultValue={design.style_name ?? ""} maxLength={160} placeholder="Pick a BJCP style" /></label>
+            <datalist id="bjcp-styles">{styles.map((style) => <option key={style.name} value={style.name}>{style.code} · {style.category}</option>)}</datalist>
+            <label className="wide">Equipment
+              <select aria-label="Equipment profile" value={equipmentId} onChange={(e) => setEquipmentId(e.target.value)}>
+                {!equipmentId && <option value="">No equipment</option>}
+                {equipment.map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_default ? " (default)" : ""}</option>)}
+              </select>
+            </label>
             <label>Batch ({volumeUnit})<input name="batch_gal" inputMode="decimal" defaultValue={design.batch_size_liters ? toDisplay(design.batch_size_liters, units === "metric" ? "L" : "gal") : ""} /></label>
             <label>Boil (min)<input name="boil" inputMode="numeric" defaultValue={design.boil_duration_minutes ?? ""} /></label>
           </div>
@@ -134,6 +167,8 @@ export default function EditRecipe() {
             <button type="button" className="tool-button" disabled={!adding} onClick={addLine}>Add</button>
           </div>
         </section>
+
+        {draft && <ProcessEditor draft={draft} units={units} change={changeProcess} />}
 
         <div className="edit-save">
           <label>What changed (saved with v-next)<input name="change_note" required maxLength={500} placeholder="e.g. +1 oz Citra whirlpool, mash 2°F lower" /></label>

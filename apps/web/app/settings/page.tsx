@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
@@ -138,7 +139,12 @@ export default function Settings() {
             {choice("gravity", "plato", gravity, "°Plato", (value) => { setGravity(value); saveGravityUnit(window.localStorage, value); flash("Gravity saved"); })}
           </div>
         </div>
-        <p className="small muted">Used on the recipe list, recipe pages, recipe editing and Active Brews. Temperatures are still °F.</p>
+        <p className="small muted">Used on the recipe list, recipe pages, recipe editing and Active Brews. Recipe Mash, Ferment and Yeast tabs show °C with Metric; brew-day pages still use °F.</p>
+      </section>
+
+      <section className="card compact-card settings-group" aria-labelledby="brewing-heading">
+        <h2 id="brewing-heading" className="compact-title">Brewing</h2>
+        <div className="setting-row"><span>Equipment profiles (default for new recipes)</span><Link className="tool-button" href="/equipment">Equipment</Link></div>
       </section>
 
       <section className="card compact-card settings-group" aria-labelledby="profile-heading">

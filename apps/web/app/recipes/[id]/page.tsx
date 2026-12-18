@@ -19,12 +19,15 @@ import {
 
 import { clientStorage, loadUnits } from "@/lib/settings";
 
+import { SrmSwatch } from "@/app/components/srm-swatch";
+
 import { AiReview } from "./ai-review";
+import { FermentTab, MashTab, WaterTab, YeastTab } from "./process-tabs";
 import { RecipeActions } from "./recipe-actions";
 import { StartBrew } from "./start-brew";
 import { TasteTarget } from "./taste-target";
 
-type Tab = "recipe" | "checks" | "batches" | "target" | "ai";
+type Tab = "recipe" | "mash" | "ferment" | "water" | "yeast" | "checks" | "batches" | "target" | "ai";
 
 /** True on tablets in landscape and desktops, where ingredients sit beside the tabs. */
 function useWide(query = "(min-width: 1000px)") {
@@ -117,12 +120,19 @@ export default function RecipePage() {
   const problems = checks.summary.high + checks.summary.low + checks.summary.missing;
   const tabs: [Tab, string][] = [
     ...(wide ? [] : [["recipe", "Recipe"] as [Tab, string]]),
+    ["mash", "Mash"],
+    ["ferment", "Ferment"],
+    ["water", "Water"],
+    ["yeast", "Yeast"],
     ["checks", problems ? `Checks (${problems})` : "Checks"],
     ["batches", batches.length ? `Batches (${batches.length})` : "Batches"],
     ["target", "Target"],
     ["ai", "AI review"],
   ];
-  const shown: Tab = wide && tab === "recipe" ? "checks" : tab;
+  const shown: Tab = wide && tab === "recipe" ? "mash" : tab;
+  const processProps = design.process
+    ? { process: design.process, calc, batchLiters: Number(design.batch_size_liters) || 0, editHref: `/recipes/${id}/edit`, units }
+    : null;
   const ingredients = (
     <section className="card compact-card" aria-labelledby="ingredients-heading">
       <h2 id="ingredients-heading" className="compact-title">Ingredients</h2>
@@ -141,6 +151,7 @@ export default function RecipePage() {
           <h1>{design.name}</h1>
           <p className="muted">
             {checks.style ? `${checks.style.code} ${checks.style.name}` : "No style matched"} · {design.batch_size_liters ? formatVolume(design.batch_size_liters, units) : "no batch size"}
+            {design.process?.equipment ? <> · <Link href="/equipment">{design.process.equipment.name}</Link></> : null}
           </p>
         </div>
         <RecipeActions recipeId={design.recipe_id} versionId={id} name={design.name} />
@@ -151,7 +162,7 @@ export default function RecipePage() {
         <div><span>FG</span><strong>{formatGravity(calc.fg_estimate, gravityUnit)}</strong></div>
         <div><span>ABV</span><strong>{estimate(calc.abv_percent_estimate, 1)}%</strong></div>
         <div><span>IBU</span><strong>{estimate(calc.ibu_estimate, 0)}</strong></div>
-        <div><span>SRM</span><strong>{estimate(calc.color_srm_estimate, 1)}</strong></div>
+        <div><span>SRM</span><strong className="srm-vital"><SrmSwatch srm={calc.color_srm_estimate} />{estimate(calc.color_srm_estimate, 1)}</strong></div>
         <div><span>Water</span><strong>{formatVolume(calc.total_liquor_liters, units)}</strong></div>
         <label className="unit-toggle"><span>Gravity</span><select aria-label="Gravity unit" value={gravityUnit} onChange={(event) => chooseGravityUnit(event.target.value as GravityUnit)}><option value="sg">SG</option><option value="plato">°P</option></select></label>
       </div>
@@ -167,8 +178,14 @@ export default function RecipePage() {
 
           {shown === "recipe" && ingredients}
 
+          {processProps && shown === "mash" && <MashTab {...processProps} />}
+          {processProps && shown === "ferment" && <FermentTab {...processProps} />}
+          {processProps && shown === "water" && <WaterTab {...processProps} />}
+          {processProps && shown === "yeast" && <YeastTab {...processProps} />}
+
           {shown === "checks" && (
             <section className="card compact-card" aria-label="Recipe checks">
+              {checks.style && <p className="muted style-source">{checks.style.guide} {checks.style.code} {checks.style.name}{checks.style.source === "built-in" ? " · built-in BJCP ranges" : " · your imported style"}</p>}
               <ul className="check-list">
                 {sortFindings(checks.findings).map((finding) => (
                   <li key={finding.check} className={`check-row ${finding.status}`}>

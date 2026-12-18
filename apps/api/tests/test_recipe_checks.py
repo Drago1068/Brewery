@@ -56,7 +56,10 @@ def test_checks_use_the_recipes_own_guide(db_user):
     import_beersmith_recipes(db, user, load_recipes(FIXTURES / "beersmith_sample.bsmx"))
     version = _version(db, "Sample’s Hazy IPA")
     result = run_checks(db, user, version.id)
-    assert result["style"] == {"name": "New England IPA", "guide": "BJCP 2021", "code": "21B"}
+    style = result["style"]
+    assert (style["name"], style["guide"], style["code"]) == ("New England IPA", "BJCP 2021", "21B")
+    assert style["source"] == "imported"
+    assert style["ranges"]["ibu"] == ["25.00", "60.00"]
     by_check = {f["check"]: f for f in result["findings"]}
     for metric in ("og", "fg", "abv", "ibu", "srm"):
         assert by_check[metric]["status"] in {"ok", "low", "high"}
