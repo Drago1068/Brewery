@@ -28,6 +28,7 @@ import {
 import { loadGravityUnit, type GravityUnit } from "@/lib/gravity";
 
 import { PlannedVsActualCard } from "../planned-vs-actual";
+import { StockCard } from "./stock-card";
 
 const pendingKey = (id: string) => `brewing.brewDay.pending.${id}`;
 
@@ -242,6 +243,8 @@ export default function BrewDayPage() {
       )}
       {error && <div className="alert error" role="alert">{error}</div>}
       {unsaved && <p className="muted small">Not saved yet. Changes are kept on this phone and sent when the connection is back.</p>}
+
+      <StockCard batchId={id} />
 
       {PHASES.filter((phase) => steps.some((s) => s.phase === phase.key)).map((phase) => (
         <section key={phase.key} className="card bd-phase" aria-labelledby={`phase-${phase.key}`}>
