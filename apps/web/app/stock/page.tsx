@@ -1,24 +1,24 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api";
 import { clientStorage, loadUnits } from "@/lib/settings";
-import { CATEGORY_LABELS, formatStock, fromCanonical, inputUnit, toCanonical, visibleRows, type StockRow } from "@/lib/stock";
+import { STOCK_TABS, formatPrice, formatStock, keySpecs, stockValue, visibleRows, type StockRow } from "@/lib/stock";
 
-type Mode = "count" | "add";
+const PAGE = 100;
 
-/** What is on the shelf. Count it, or add what you bought; brewing a batch takes it out. */
+/** Ingredient inventory like BeerSmith's: a tab per type, brand, key specs, what is on hand and the price. */
 export default function StockPage() {
   const router = useRouter();
   const [rows, setRows] = useState<StockRow[]>();
+  const [tab, setTab] = useState(STOCK_TABS[0].key);
   const [search, setSearch] = useState("");
-  const [open, setOpen] = useState<string>();
-  const [mode, setMode] = useState<Mode>("count");
-  const [amount, setAmount] = useState("");
+  const [showAll, setShowAll] = useState(false);
+  const [limit, setLimit] = useState(PAGE);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
   const [units] = useState(() => loadUnits(clientStorage()));
 
   useEffect(() => {
@@ -26,87 +26,61 @@ export default function StockPage() {
       .then(setRows)
       .catch((reason) => {
         if (reason instanceof ApiError && reason.status === 401) router.replace("/login");
-        else setError("Could not load your stock.");
+        else setError("Could not load your inventory.");
       });
   }, [router]);
 
-  function edit(row: StockRow, next: Mode) {
-    setOpen(row.ingredient_id);
-    setMode(next);
-    setAmount(next === "count" && Number(row.on_hand) > 0 ? fromCanonical(row.on_hand, row, units) : "");
-    setError("");
-  }
+  if (!rows) return <div className="page-shell compact-page">{error ? <div className="alert error" role="alert">{error}</div> : <p className="muted">Loading inventory…</p>}</div>;
 
-  async function save(event: FormEvent, row: StockRow) {
-    event.preventDefault();
-    setError("");
-    try {
-      const body = { mode, amount: toCanonical(amount, row, units) };
-      setBusy(true);
-      const saved = await apiFetch<StockRow>(`/stock/${row.ingredient_id}`, { method: "POST", body: JSON.stringify(body) });
-      setRows((current) => current?.map((item) => (item.ingredient_id === saved.ingredient_id ? { ...item, on_hand: String(saved.on_hand) } : item)));
-      setOpen(undefined);
-    } catch (cause) {
-      setError((cause as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!rows) return <div className="page-shell compact-page">{error ? <div className="alert error" role="alert">{error}</div> : <p className="muted">Loading stock…</p>}</div>;
-  const shown = visibleRows(rows, search);
-  const groups = Object.keys(CATEGORY_LABELS).filter((key) => shown.some((row) => row.category === key));
-  const inStock = rows.filter((row) => Number(row.on_hand) > 0).length;
+  const current = STOCK_TABS.find((item) => item.key === tab) ?? STOCK_TABS[0];
+  const inTab = (row: StockRow) => current.categories.includes(row.category);
+  const counts = Object.fromEntries(STOCK_TABS.map((item) => [item.key, rows.filter((row) => item.categories.includes(row.category) && Number(row.on_hand) > 0).length]));
+  const shown = visibleRows(rows.filter(inTab), search, showAll);
+  const inStock = rows.filter((row) => Number(row.on_hand) > 0);
+  const value = stockValue(inStock);
 
   return (
     <div className="page-shell compact-page stock-page">
       <div className="list-head">
-        <h1>Stock <span className="muted">{inStock} in stock</span></h1>
+        <h1>
+          Inventory <span className="muted">{inStock.length} in stock{value > 0 ? ` · worth $${value.toFixed(0)}` : ""}</span>
+        </h1>
       </div>
-      <input className="stock-search" type="search" placeholder="Find an ingredient to add or count" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Find an ingredient" />
-      {shown.length === 0 && (
-        <p className="muted">{search ? "No ingredient by that name. Ingredients come from your recipes." : "Nothing in stock yet. Search for an ingredient above and tap Count or Bought."}</p>
+      <div className="tab-bar" role="tablist" aria-label="Ingredient types">
+        {STOCK_TABS.map((item) => (
+          <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} className={tab === item.key ? "active" : ""} onClick={() => { setTab(item.key); setLimit(PAGE); }}>
+            {item.label}{counts[item.key] ? ` ${counts[item.key]}` : ""}
+          </button>
+        ))}
+      </div>
+      <div className="list-filters stock-filters">
+        <input type="search" placeholder="Find by name or brand" value={search} onChange={(event) => { setSearch(event.target.value); setLimit(PAGE); }} aria-label="Find an ingredient" />
+        <label className="check-label">
+          <input type="checkbox" checked={showAll} onChange={(event) => { setShowAll(event.target.checked); setLimit(PAGE); }} /> Whole library
+        </label>
+      </div>
+      <div className="recipe-table stock-table">
+        <div className="stock-line recipe-row-head" aria-hidden="true">
+          <span>Name</span><span>Brand</span><span>Specs</span><span className="num">In stock</span><span className="num">Price</span>
+        </div>
+        {shown.length === 0 && (
+          <div className="empty-row">
+            {search ? "No ingredient by that name in this tab." : showAll ? "No ingredients of this type yet." : "Nothing of this type in stock. Tick Whole library to find an ingredient, open it, and tap Receive a lot."}
+          </div>
+        )}
+        {shown.slice(0, limit).map((row) => (
+          <Link key={row.ingredient_id} href={`/stock/${row.ingredient_id}`} className="stock-line">
+            <strong className="name">{row.name}</strong>
+            <span className="brand">{row.manufacturer ?? ""}</span>
+            <span className="specs">{keySpecs(row, units)}</span>
+            <span className={Number(row.on_hand) < 0 ? "num stock-amount low" : Number(row.on_hand) > 0 ? "num stock-amount" : "num muted"}>{formatStock(row.on_hand, row, units)}</span>
+            <span className="num price">{formatPrice(row.price_per_unit, row, units)}</span>
+          </Link>
+        ))}
+      </div>
+      {shown.length > limit && (
+        <button type="button" className="tool-button" onClick={() => setLimit(limit + PAGE)}>Show more ({shown.length - limit} left)</button>
       )}
-      {groups.map((group) => (
-        <section key={group} className="stock-group" aria-label={CATEGORY_LABELS[group]}>
-          <h2 className="compact-title">{CATEGORY_LABELS[group]}</h2>
-          <ul className="recipe-table stock-list">
-            {shown.filter((row) => row.category === group).map((row) => {
-              const low = Number(row.on_hand) < 0;
-              return (
-                <li key={row.ingredient_id} className="stock-row">
-                  <div className="stock-main">
-                    <strong>{row.name}</strong>
-                    <span className={low ? "stock-amount low" : "stock-amount"}>{formatStock(row.on_hand, row, units)}</span>
-                  </div>
-                  {open === row.ingredient_id ? (
-                    <form className="stock-form" onSubmit={(event) => save(event, row)}>
-                      <div className="segmented two" role="radiogroup" aria-label="Count or bought">
-                        <button type="button" role="radio" aria-checked={mode === "count"} className={mode === "count" ? "selected" : ""} onClick={() => edit(row, "count")}>I have</button>
-                        <button type="button" role="radio" aria-checked={mode === "add"} className={mode === "add" ? "selected" : ""} onClick={() => edit(row, "add")}>I bought</button>
-                      </div>
-                      <label className="stock-input">
-                        <input autoFocus inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} aria-label={`${mode === "count" ? "Amount on hand" : "Amount bought"} in ${inputUnit(row, units).label}`} />
-                        <span>{inputUnit(row, units).label}</span>
-                      </label>
-                      <div className="button-row">
-                        <button className="tool-button primary-tool" disabled={busy}>Save</button>
-                        <button type="button" className="tool-button" onClick={() => setOpen(undefined)}>Cancel</button>
-                      </div>
-                      {error && <p className="field-error" role="alert">{error}</p>}
-                    </form>
-                  ) : (
-                    <div className="button-row">
-                      <button type="button" className="tool-button" onClick={() => edit(row, "count")}>Count</button>
-                      <button type="button" className="tool-button" onClick={() => edit(row, "add")}>Bought</button>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      ))}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 from decimal import Decimal
 from typing import Literal
 
@@ -20,9 +21,64 @@ class StockChange(BaseModel):
     note: str | None = Field(default=None, max_length=200)
 
 
+class IngredientUpdate(BaseModel):
+    manufacturer: str | None = Field(default=None, max_length=180)
+    notes: str | None = Field(default=None, max_length=4000)
+    specs: dict[str, str | None] = Field(default_factory=dict, max_length=20)
+
+
+class LotReceive(BaseModel):
+    """A purchase. amount is in the ingredient's own unit (g, L or each);
+    cost is the total paid for the lot."""
+
+    amount: Decimal = Field(gt=0, le=Decimal("10000000"))
+    supplier: str | None = Field(default=None, max_length=180)
+    lot_code: str | None = Field(default=None, max_length=160)
+    purchase_date: date | None = None
+    cost: Decimal | None = Field(default=None, ge=0, le=Decimal("1000000"))
+    best_by_date: date | None = None
+    hop_alpha_acid_percent: Decimal | None = Field(default=None, ge=0, le=100)
+    yeast_manufactured_date: date | None = None
+    yeast_expiration_date: date | None = None
+    notes: str | None = Field(default=None, max_length=4000)
+
+
+class LotUpdate(BaseModel):
+    supplier: str | None = Field(default=None, max_length=180)
+    purchase_date: date | None = None
+    cost: Decimal | None = Field(default=None, ge=0, le=Decimal("1000000"))
+    best_by_date: date | None = None
+    hop_alpha_acid_percent: Decimal | None = Field(default=None, ge=0, le=100)
+    yeast_manufactured_date: date | None = None
+    yeast_expiration_date: date | None = None
+    notes: str | None = Field(default=None, max_length=4000)
+
+
 @router.get("/stock")
 def list_stock(db: Db, user: CurrentUser) -> list[dict]:
     return service.list_stock(db, user)
+
+
+@router.get("/stock/{ingredient_id}")
+def ingredient_detail(ingredient_id: uuid.UUID, db: Db, user: CurrentUser) -> dict:
+    return service.ingredient_detail(db, user, ingredient_id)
+
+
+@router.patch("/stock/{ingredient_id}")
+def update_ingredient(
+    ingredient_id: uuid.UUID, command: IngredientUpdate, db: Db, user: CurrentUser
+) -> dict:
+    return service.update_ingredient(db, user, ingredient_id, command)
+
+
+@router.post("/stock/{ingredient_id}/lots", status_code=201)
+def receive_lot(ingredient_id: uuid.UUID, command: LotReceive, db: Db, user: CurrentUser) -> dict:
+    return service.receive_lot(db, user, ingredient_id, command)
+
+
+@router.patch("/stock/lots/{lot_id}")
+def update_lot(lot_id: uuid.UUID, command: LotUpdate, db: Db, user: CurrentUser) -> dict:
+    return service.update_lot(db, user, lot_id, command)
 
 
 @router.post("/stock/{ingredient_id}")
