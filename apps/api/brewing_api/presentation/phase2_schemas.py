@@ -339,6 +339,8 @@ class RecipeNewVersionRequest(BaseModel):
     carbonation: CarbonationInput | None = None
     yeast_starter: YeastStarterInput | None = None
     water: WaterInput | None = None
+    # Set when this edit started from an AI batch diagnosis draft.
+    diagnosis_id: uuid.UUID | None = None
 
 
 class RecipeVersionSummary(BaseModel):

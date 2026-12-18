@@ -8,6 +8,7 @@ import { apiFetch } from "@/lib/api";
 import { USE_STAGES, type Ingredient } from "@/lib/designer";
 import { type RecipeDesign } from "@/lib/recipe";
 import { clientStorage, loadUnits } from "@/lib/settings";
+import { applyDraft, type BatchDiagnosis, type DraftChange } from "@/lib/diagnosis";
 import { newEditLine, toDisplay, toEditLines, toPayloadLines, volumeToLiters, type EditLine } from "@/lib/recipeEdit";
 
 import { ProcessEditor, draftPayload, toDraft, type ProcessDraft } from "./process-editor";
@@ -40,6 +41,9 @@ export default function EditRecipe() {
   const [styles, setStyles] = useState<StyleName[]>([]);
   const [draft, setDraft] = useState<ProcessDraft>();
   const [dirty, setDirty] = useState<Set<string>>(new Set());
+  const [diagnosis, setDiagnosis] = useState<BatchDiagnosis>();
+  const [aiKeys, setAiKeys] = useState<Set<string>>(new Set());
+  const [byHand, setByHand] = useState<DraftChange[]>([]);
 
   function changeProcess(key: string, next: Partial<ProcessDraft>) {
     setDraft((current) => (current ? { ...current, ...next } : current));
@@ -47,20 +51,36 @@ export default function EditRecipe() {
   }
 
   useEffect(() => {
-    Promise.all([apiFetch<Design>(`/recipe-designs/${id}`), apiFetch<Ingredient[]>("/ingredients"), apiFetch<Equipment[]>("/equipment-profiles"), apiFetch<StyleName[]>("/styles").catch(() => [])])
-      .then(([loaded, items, profiles, styleNames]) => {
+    // ?diagnosis=<id>: open an AI batch diagnosis draft on top of this version.
+    const diagnosisId = new URLSearchParams(window.location.search).get("diagnosis");
+    Promise.all([
+      apiFetch<Design>(`/recipe-designs/${id}`), apiFetch<Ingredient[]>("/ingredients"), apiFetch<Equipment[]>("/equipment-profiles"), apiFetch<StyleName[]>("/styles").catch(() => []),
+      diagnosisId ? apiFetch<BatchDiagnosis>(`/lab/diagnoses/${diagnosisId}`) : Promise.resolve(undefined),
+    ])
+      .then(([loaded, items, profiles, styleNames, diagnosed]) => {
         setEquipment(profiles);
         setStyles(styleNames);
         // A recipe without equipment starts on the default profile (BeerSmith pattern).
         setEquipmentId(loaded.equipment_profile_id ?? profiles.find((p) => p.is_default)?.id ?? "");
-        if (loaded.process) setDraft(toDraft(loaded.process, units));
         const rank = (ingredientId: string) => {
           const index = CATEGORY_ORDER.indexOf(items.find((item) => item.id === ingredientId)?.category ?? "");
           return index === -1 ? CATEGORY_ORDER.length : index;
         };
-        setDesign(loaded);
+        let startLines = toEditLines([...loaded.ingredients].sort((a, b) => rank(a.ingredient_id) - rank(b.ingredient_id)), items, units);
+        let startDraft = loaded.process ? toDraft(loaded.process, units) : undefined;
+        if (diagnosed && diagnosed.recipe_version_id === loaded.version_id) {
+          const applied = applyDraft(startLines, startDraft, diagnosed.draft, units);
+          startLines = applied.lines;
+          startDraft = applied.process;
+          setDirty(new Set(applied.dirty));
+          setAiKeys(new Set(applied.changedKeys));
+          setByHand(applied.byHand);
+          setDiagnosis(diagnosed);
+        }
+        setDraft(startDraft);
         setCatalog(items);
-        setLines(toEditLines([...loaded.ingredients].sort((a, b) => rank(a.ingredient_id) - rank(b.ingredient_id)), items, units));
+        setLines(startLines);
+        setDesign(loaded);
       })
       .catch((cause: Error) => setError(cause.message));
   }, [id, units]);
@@ -89,6 +109,7 @@ export default function EditRecipe() {
       style_name: text("style_name") || null,
       ingredients: payload.lines,
     };
+    if (diagnosis) body.diagnosis_id = diagnosis.id;
     if (text("batch_gal")) {
       const liters = volumeToLiters(text("batch_gal"), units);
       if (!liters) { setError(`Batch size must be a number of ${volumeUnit} above 0.`); return; }
@@ -120,6 +141,12 @@ export default function EditRecipe() {
       <form className="edit-form" onSubmit={save}>
         <div className="edit-head">
           <div className="eyebrow"><Link href={`/recipes/${id}`}>{design.name}</Link> · editing v{design.version_number}</div>
+          {diagnosis && (
+            <div className="alert ai-draft" role="status">
+              <strong>Draft from the AI diagnosis.</strong> {diagnosis.draft.length - byHand.length} change{diagnosis.draft.length - byHand.length === 1 ? "" : "s"} filled in (marked AI). Check them, then save; nothing is changed until you do.
+              {byHand.length > 0 && <div>Still to do by hand: {byHand.map((c) => c.change).join("; ")}</div>}
+            </div>
+          )}
           <div className="edit-fields">
             <label className="wide">Name<input name="name" defaultValue={design.name} maxLength={160} required /></label>
             <label className="wide">Style<input name="style_name" list="bjcp-styles" defaultValue={design.style_name ?? ""} maxLength={160} placeholder="Pick a BJCP style" /></label>
@@ -144,8 +171,8 @@ export default function EditRecipe() {
               const item = byId.get(line.ingredient_id);
               const name = item?.name ?? "Ingredient";
               return (
-                <div className="edit-row" role="row" key={line.key}>
-                  <strong className="edit-name">{name}</strong>
+                <div className={aiKeys.has(line.key) ? "edit-row ai-changed" : "edit-row"} role="row" key={line.key}>
+                  <strong className="edit-name">{name}{aiKeys.has(line.key) && <span className="ai-tag">AI</span>}</strong>
                   <label className="edit-amount"><input aria-label={`${name} amount`} inputMode="decimal" value={line.amount} onChange={(e) => patch(line.key, { amount: e.target.value })} /><span>{line.display_unit}</span></label>
                   <select aria-label={`${name} use`} value={line.use_stage} onChange={(e) => patch(line.key, { use_stage: e.target.value })}>
                     {USE_STAGES.map((stage) => <option key={stage} value={stage}>{STAGE_LABEL[stage]}</option>)}
@@ -171,7 +198,7 @@ export default function EditRecipe() {
         {draft && <ProcessEditor draft={draft} units={units} change={changeProcess} />}
 
         <div className="edit-save">
-          <label>What changed (saved with v-next)<input name="change_note" required maxLength={500} placeholder="e.g. +1 oz Citra whirlpool, mash 2°F lower" /></label>
+          <label>What changed (saved with v-next)<input name="change_note" required maxLength={500} defaultValue={diagnosis?.diagnosis.change_note.slice(0, 500) ?? ""} placeholder="e.g. +1 oz Citra whirlpool, mash 2°F lower" /></label>
           {error && <p className="field-error" role="alert">{error}</p>}
           <div className="edit-buttons">
             <button className="primary" disabled={busy}>{busy ? "Saving…" : "Save as new version"}</button>

@@ -24,6 +24,7 @@ from brewing_api.platform.metrics import (
 from brewing_api.presentation.dependencies import CurrentUser
 from brewing_api.presentation.routes import (
     ai_review,
+    batch_diagnosis,
     auth,
     brew_sessions,
     brewing_core,
@@ -163,4 +164,5 @@ app.include_router(lab.router, prefix="/api/v1")
 app.include_router(education.router, prefix="/api/v1")
 app.include_router(recipe_checks.router, prefix="/api/v1")
 app.include_router(ai_review.router, prefix="/api/v1")
+app.include_router(batch_diagnosis.router, prefix="/api/v1")
 app.include_router(stock.router, prefix="/api/v1")

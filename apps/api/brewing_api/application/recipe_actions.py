@@ -7,6 +7,7 @@ from decimal import Decimal
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from brewing_api.application.batch_diagnosis import mark_accepted
 from brewing_api.application.brewing_core import (
     _calculate,
     _equipment_snapshot,
@@ -144,7 +145,6 @@ def _copy_children(db: Session, source: RecipeVersion, target: RecipeVersion, li
             )
         )
 
-
     copy_detail(db, source.id, target.id)
 
 
@@ -278,6 +278,8 @@ def save_new_version(db: Session, user: User, version_id: uuid.UUID, command) ->
     db.flush()
     apply_process(db, user, version, command)
     _recalculate(db, user, version, lines)
+    if getattr(command, "diagnosis_id", None):
+        mark_accepted(db, user, command.diagnosis_id, source.id, version.id)
     audit(
         db,
         user.id,

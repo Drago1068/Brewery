@@ -204,52 +204,53 @@ def build_context(db: Session, user: User, version_id: uuid.UUID) -> dict:
     }
 
 
+def ask_claude(client, model: str, system: str, prompt: str, output_format, what: str):
+    """One structured-output call to Claude; API failures become DomainErrors the app
+    shows as plain messages. ``what`` names the task in those messages."""
+    import anthropic
+
+    try:
+        response = client.beta.messages.parse(
+            model=model,
+            max_tokens=16000,
+            system=system,
+            thinking={"type": "adaptive"},
+            output_config={"effort": "high"},
+            # On a policy decline, let the API retry on its default fallback model.
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+            messages=[{"role": "user", "content": prompt}],
+            output_format=output_format,
+        )
+    except anthropic.AuthenticationError as exc:
+        raise DomainError("The AI key was rejected; check ANTHROPIC_API_KEY", 502) from exc
+    except anthropic.RateLimitError as exc:
+        raise DomainError("The AI service is busy; try again in a minute", 503) from exc
+    except anthropic.APIStatusError as exc:
+        raise DomainError(f"The AI service failed ({exc.status_code})", 502) from exc
+    except anthropic.APIConnectionError as exc:
+        raise DomainError("Could not reach the AI service", 502) from exc
+    if response.stop_reason == "refusal":
+        raise DomainError(f"The AI declined the {what}", 502)
+    if response.parsed_output is None:
+        raise DomainError(f"The AI {what} came back incomplete ({response.stop_reason})", 502)
+    return response.parsed_output
+
+
 class AnthropicReviewer:
     """Claude via the official SDK, with structured output so the review always parses."""
 
     def __init__(self, api_key: str, model: str) -> None:
         import anthropic
 
-        self._anthropic = anthropic
         self._client = anthropic.Anthropic(api_key=api_key)
         self.model = model
 
     def review(self, context: dict) -> RecipeReview:
         import json
 
-        anthropic = self._anthropic
-        try:
-            response = self._client.beta.messages.parse(
-                model=self.model,
-                max_tokens=16000,
-                system=SYSTEM_PROMPT,
-                thinking={"type": "adaptive"},
-                output_config={"effort": "high"},
-                # On a policy decline, let the API retry on its default fallback model.
-                betas=["server-side-fallback-2026-07-01"],
-                fallbacks="default",
-                messages=[
-                    {
-                        "role": "user",
-                        "content": "Review this recipe version.\n\n"
-                        + json.dumps(context, indent=1, default=str),
-                    }
-                ],
-                output_format=RecipeReview,
-            )
-        except anthropic.AuthenticationError as exc:
-            raise DomainError("The AI key was rejected; check ANTHROPIC_API_KEY", 502) from exc
-        except anthropic.RateLimitError as exc:
-            raise DomainError("The AI service is busy; try again in a minute", 503) from exc
-        except anthropic.APIStatusError as exc:
-            raise DomainError(f"The AI service failed ({exc.status_code})", 502) from exc
-        except anthropic.APIConnectionError as exc:
-            raise DomainError("Could not reach the AI service", 502) from exc
-        if response.stop_reason == "refusal":
-            raise DomainError("The AI declined to review this recipe", 502)
-        if response.parsed_output is None:
-            raise DomainError(f"The AI review came back incomplete ({response.stop_reason})", 502)
-        return response.parsed_output
+        prompt = "Review this recipe version.\n\n" + json.dumps(context, indent=1, default=str)
+        return ask_claude(self._client, self.model, SYSTEM_PROMPT, prompt, RecipeReview, "review")
 
 
 def request_review(db: Session, user: User, version_id: uuid.UUID, reviewer: Reviewer) -> AiReview:

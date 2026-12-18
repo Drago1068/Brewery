@@ -22,6 +22,7 @@ import {
   type TastingSource,
 } from "@/lib/lab";
 
+import { DiagnosisCard } from "./diagnosis";
 import { PlannedVsActualCard } from "./planned-vs-actual";
 import { ReviewCard } from "./review";
 import { TiltCard } from "./tilt";
@@ -140,6 +141,8 @@ export default function BatchPage() {
       <TiltCard batchId={batch.id} og={batch.og} gravityUnit={gravityUnit} />
 
       {!batch.packaged_on && review}
+
+      {(batch.og || batch.packaged_on || detail.tastings.length > 0) && <DiagnosisCard batchId={batch.id} versionId={batch.recipe_version_id} />}
 
       <section className="card" aria-labelledby="tastings-heading">
         <div className="section-heading"><div><div className="eyebrow">Lab</div><h2 id="tastings-heading">Tastings</h2></div></div>

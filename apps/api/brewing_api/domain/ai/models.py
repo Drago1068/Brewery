@@ -23,3 +23,29 @@ class AiReview(UuidTimestampMixin, Base):
     review: Mapped[dict] = mapped_column(JSON, nullable=False)
     # What the model was shown, so a review can be audited and re-run later.
     context: Mapped[dict] = mapped_column(JSON, nullable=False)
+
+
+class BatchDiagnosis(UuidTimestampMixin, Base):
+    """One AI diagnosis of a batch: what happened, why, and a drafted set of changes
+    for the next version. The draft is only applied when the brewer opens it in the
+    recipe editor and saves; then accepted_version_id points at the version it became."""
+
+    __tablename__ = "batch_diagnoses"
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    batch_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("lab_batches.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    recipe_version_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("recipe_versions.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    model: Mapped[str] = mapped_column(String(80), nullable=False)
+    diagnosis: Mapped[dict] = mapped_column(JSON, nullable=False)
+    # The proposed changes resolved against the version (ingredient ids, stored units).
+    draft: Mapped[list] = mapped_column(JSON, nullable=False)
+    context: Mapped[dict] = mapped_column(JSON, nullable=False)
+    accepted_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("recipe_versions.id", ondelete="SET NULL")
+    )
