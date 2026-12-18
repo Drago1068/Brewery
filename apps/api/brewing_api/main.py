@@ -24,8 +24,8 @@ from brewing_api.platform.metrics import (
 from brewing_api.presentation.dependencies import CurrentUser
 from brewing_api.presentation.routes import (
     ai_review,
-    batch_diagnosis,
     auth,
+    batch_diagnosis,
     brew_sessions,
     brewing_core,
     education,
