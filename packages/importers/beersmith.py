@@ -59,6 +59,8 @@ MISC_UNITS = {
 
 _XML_ENTITIES = {"amp", "lt", "gt", "quot", "apos"}
 _ENTITY = re.compile(r"&([A-Za-z][A-Za-z0-9]*);")
+# Control characters XML forbids (BeerSmith's library has a stray vertical tab).
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 
 def _fix_entities(text: str) -> str:
@@ -76,7 +78,7 @@ def _fix_entities(text: str) -> str:
 
 def parse_bsmx(text: str) -> ET.Element:
     """Parse the text of a .bsmx file into an element tree under a synthetic root."""
-    text = re.sub(r"^\s*<\?xml[^>]*\?>", "", text)
+    text = _CONTROL.sub(" ", re.sub(r"^\s*<\?xml[^>]*\?>", "", text))
     return ET.fromstring(f"<bsmx>{_fix_entities(text)}</bsmx>")
 
 

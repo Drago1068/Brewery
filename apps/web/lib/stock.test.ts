@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { formatStock, fromCanonical, inputUnit, shoppingList, toCanonical, visibleRows, type StockRow } from "./stock";
+import {
+  formatPrice,
+  formatSpec,
+  formatStock,
+  fromCanonical,
+  historySign,
+  inputUnit,
+  keySpecs,
+  shoppingList,
+  specToInput,
+  specToStore,
+  stockValue,
+  toCanonical,
+  visibleRows,
+  type StockRow,
+} from "./stock";
 
 const malt: StockRow = { ingredient_id: "1", name: "Rahr 2-Row", category: "FERMENTABLE", unit: "g", on_hand: "22679.6185" };
 const hop: StockRow = { ingredient_id: "2", name: "Citra", category: "HOP", unit: "g", on_hand: "0" };
@@ -33,5 +48,29 @@ describe("stock", () => {
       { ...hop, needed: "113.4", short: "113.4", taken: "0" },
     ];
     expect(shoppingList(lines, "us")).toBe("4.00 oz Citra");
+  });
+
+  it("shows specs and prices like BeerSmith", () => {
+    const pale = { ...malt, manufacturer: "Rahr", specs: { color_lovibond: "1.8", potential_ppg: "37" }, price_per_unit: "0.0033069" };
+    expect(keySpecs(pale)).toBe("1.8 °L · 37 ppg");
+    expect(formatPrice(pale.price_per_unit, pale, "us")).toBe("$1.50/lb");
+    expect(formatPrice("4.5", yeast, "us")).toBe("$4.50/pack");
+    expect(formatPrice(null, yeast, "us")).toBe("");
+    expect(keySpecs({ ...hop, specs: { alpha_acid_percent: "12.5", form: "pellet" } })).toBe("12.5% AA · pellet");
+    expect(keySpecs({ ...yeast, specs: { product_id: "A38", min_attenuation_percent: "72", max_attenuation_percent: "76", flocculation: "Medium" } })).toBe("A38 · 72-76% att · Medium");
+    expect(visibleRows([pale, hop], "rahr").length).toBe(1);
+    expect(visibleRows([pale, hop], "", true).length).toBe(2);
+    expect(stockValue([pale, { ...yeast, price_per_unit: "4.5" }])).toBeCloseTo(75 + 9, 1);
+  });
+
+  it("shows temperatures in °F and stores °C", () => {
+    expect(formatSpec("min_temperature_c", "18", "us")).toBe("64 °F");
+    expect(formatSpec("min_temperature_c", "18", "metric")).toBe("18 °C");
+    expect(specToInput("max_temperature_c", "20", "us")).toBe("68");
+    expect(specToStore("max_temperature_c", "68 °F", "us")).toBe("20");
+    expect(specToStore("alpha_acid_percent", " 12.5% ", "us")).toBe("12.5");
+    expect(specToStore("origin", "", "us")).toBeNull();
+    expect(historySign({ kind: "CONSUMPTION", quantity: "100" })).toBe(-100);
+    expect(historySign({ kind: "ADJUSTMENT", quantity: "-5" })).toBe(-5);
   });
 });

@@ -15,6 +15,7 @@ from pathlib import Path
 from importers.beersmith import load_recipes, load_styles
 from sqlalchemy import select
 
+from brewing_api.application.beersmith_catalog import import_beersmith_catalog
 from brewing_api.application.beersmith_import import (
     import_beersmith_recipes,
     import_beersmith_styles,
@@ -29,6 +30,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("folder", help="Unzipped BeerSmith backup folder (holds Recipe.bsmx)")
     parser.add_argument("--user", required=True, help="Username that will own the recipes")
     parser.add_argument("--dry-run", action="store_true", help="Report only; save nothing")
+    parser.add_argument(
+        "--no-inventory",
+        action="store_true",
+        help="Import the ingredient library but not BeerSmith's inventory amounts",
+    )
     args = parser.parse_args(argv)
 
     recipe_file = Path(args.folder) / "Recipe.bsmx"
@@ -51,6 +57,9 @@ def main(argv: list[str] | None = None) -> int:
             if style_file.is_file()
             else 0
         )
+        catalog = import_beersmith_catalog(
+            db, user, args.folder, with_inventory=not args.no_inventory
+        )
         if args.dry_run:
             db.rollback()
 
@@ -62,6 +71,16 @@ def main(argv: list[str] | None = None) -> int:
     print(f"New equipment profiles: {report.equipment_created}")
     print(f"New ingredients: {report.ingredients_created}")
     print(f"New style guidelines: {styles}")
+    print(
+        f"Ingredient library: {catalog.ingredients_created} new ingredients, "
+        f"{catalog.ingredients_described} descriptions added"
+    )
+    print(
+        f"Inventory: {catalog.opening_lots} lots in stock, "
+        f"worth ${catalog.inventory_value:.2f} at BeerSmith prices"
+    )
+    for warning in catalog.warnings:
+        print(f"Note: {warning}")
     for skipped in report.recipes_skipped:
         print(f"Skipped: {skipped}")
     for warning in report.warnings:

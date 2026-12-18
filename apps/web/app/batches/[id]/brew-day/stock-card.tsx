@@ -40,7 +40,17 @@ export function StockCard({ batchId }: { batchId: string }) {
     <section className="card bd-phase stock-card" aria-labelledby="stock-heading">
       <h2 id="stock-heading">Ingredients from stock</h2>
       {stock.taken ? (
-        <p>Taken from stock for this batch. <Link href="/stock">See stock</Link></p>
+        <>
+          <p>Taken from stock for this batch. <Link href="/stock">See inventory</Link></p>
+          <ul className="bd-items stock-lots">
+            {stock.lines.filter((line) => Number(line.taken) > 0).map((line) => (
+              <li key={line.ingredient_id}>
+                {formatStock(line.taken, line, units)} {line.name}
+                {line.lots && line.lots.length > 0 && <span className="muted"> from {line.lots.map((lot) => `${lot.lot_code} (${formatStock(lot.amount, line, units)})`).join(", ")}</span>}
+              </li>
+            ))}
+          </ul>
+        </>
       ) : !tracked ? (
         <p className="muted">None of this recipe&apos;s ingredients are in your <Link href="/stock">stock</Link> yet. Count what you have there to get a shopping list here.</p>
       ) : short.length === 0 ? (
