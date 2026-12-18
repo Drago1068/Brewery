@@ -157,3 +157,55 @@ def test_batch_list_names_the_recipe(authenticated_client, batch_id):
     assert listed[0]["id"] == batch_id
     assert listed[0]["recipe_name"] == "Architecture Ale"
     assert listed[0]["version_number"] == 1
+
+
+def test_packaging_and_review_move_a_batch_to_completed(authenticated_client, batch_id):
+    response = authenticated_client.patch(
+        f"{LAB}/batches/{batch_id}",
+        json={
+            "packaged_on": "2026-11-20",
+            "packaging": "keg",
+            "fg": "1.010",
+            "rating": 4,
+            "review": "Clean, bright; would bump the whirlpool hops.",
+        },
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["packaging"] == "keg"
+    assert body["rating"] == 4
+    assert float(body["fg"]) == 1.010
+    assert body["label"] == "Batch 12"  # untouched fields stay
+    cleared = authenticated_client.patch(f"{LAB}/batches/{batch_id}", json={"rating": None})
+    assert cleared.json()["rating"] is None
+    assert cleared.json()["review"].startswith("Clean")
+
+
+@pytest.mark.parametrize("bad", [{"rating": 0}, {"rating": 6}, {"packaging": "cask"}])
+def test_batch_update_rejects_bad_values(authenticated_client, batch_id, bad):
+    response = authenticated_client.patch(f"{LAB}/batches/{batch_id}", json=bad)
+    assert response.status_code == 422
+
+
+def test_batch_list_summarises_tastings(authenticated_client, batch_id):
+    authenticated_client.post(
+        f"{LAB}/batches/{batch_id}/tastings",
+        json=_sheet(tasted_on="2026-11-30", taster="Ivan"),
+    )
+    authenticated_client.post(
+        f"{LAB}/batches/{batch_id}/tastings",
+        json=_sheet(
+            source="competition",
+            tasted_on="2026-12-05",
+            taster="J. Judge",
+            competition="Club Comp",
+            place="2nd",
+            flavor_score=19,
+        ),
+    )
+    listed = authenticated_client.get(f"{LAB}/batches").json()[0]
+    assert listed["tasting_count"] == 2
+    assert listed["best_score"] == 41
+    assert listed["average_score"] == 39.0
+    assert listed["last_tasted_on"] == "2026-12-05"
+    assert listed["awards"] == ["2nd · Club Comp"]

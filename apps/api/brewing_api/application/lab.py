@@ -83,6 +83,47 @@ def create_batch(db: Session, user: User, command) -> LabBatch:
     return batch
 
 
+def update_batch(db: Session, user: User, batch_id: uuid.UUID, command) -> LabBatch:
+    batch = _owned_batch(db, user, batch_id)
+    for field in command.model_fields_set:
+        setattr(batch, field, getattr(command, field))
+    audit(
+        db,
+        user.id,
+        "LAB_BATCH_UPDATED",
+        "LabBatch",
+        batch.id,
+        {"fields": sorted(command.model_fields_set)},
+    )
+    db.commit()
+    db.refresh(batch)
+    return batch
+
+
+def tasting_summaries(db: Session, batch_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict]:
+    """Per batch: number of tastings, average and best full score, last date, award places."""
+    summaries: dict[uuid.UUID, dict] = {}
+    if not batch_ids:
+        return summaries
+    for tasting in db.scalars(select(Tasting).where(Tasting.batch_id.in_(batch_ids))):
+        entry = summaries.setdefault(
+            tasting.batch_id,
+            {"tasting_count": 0, "scores": [], "last_tasted_on": None, "awards": []},
+        )
+        entry["tasting_count"] += 1
+        if tasting.total_score is not None:
+            entry["scores"].append(tasting.total_score)
+        if entry["last_tasted_on"] is None or tasting.tasted_on > entry["last_tasted_on"]:
+            entry["last_tasted_on"] = tasting.tasted_on
+        if tasting.source == "competition" and tasting.place:
+            entry["awards"].append(f"{tasting.place} · {tasting.competition}")
+    for entry in summaries.values():
+        scores = entry.pop("scores")
+        entry["average_score"] = round(sum(scores) / len(scores), 1) if scores else None
+        entry["best_score"] = max(scores) if scores else None
+    return summaries
+
+
 def list_batches(
     db: Session, user: User, recipe_version_id: uuid.UUID | None = None
 ) -> list[LabBatch]:

@@ -2,7 +2,22 @@
 export type Theme = "auto" | "light" | "dark";
 export type UnitSystem = "us" | "metric";
 
+export type Palette = "slate" | "hops" | "copper" | "amber";
+
+/** Color schemes in Settings > Color; the first is the default. Swatches = [background, main, accent]. */
+export const PALETTES: { key: Palette; label: string; note: string; swatch: [string, string, string] }[] = [
+  { key: "slate", label: "Slate", note: "Navy and steel blue", swatch: ["#f4f6f9", "#1e3a5f", "#7cc4ff"] },
+  { key: "hops", label: "Hops", note: "Deep green and fresh hop", swatch: ["#f4f6f1", "#2f5d34", "#b8e07a"] },
+  { key: "copper", label: "Copper", note: "Brew-kettle copper and red", swatch: ["#f7f3f1", "#7a2e1d", "#f2b48a"] },
+  { key: "amber", label: "Amber", note: "Charcoal and amber (the old look)", swatch: ["#f6f4f0", "#292524", "#f59e0b"] },
+];
+
 const THEME_KEY = "brewing.theme";
+const PALETTE_KEY = "brewing.palette";
+const TEXT_KEY = "brewing.textSize";
+export const TASTER_KEY = "brewing.lastTaster";
+
+export type TextSize = "normal" | "large";
 const UNITS_KEY = "brewing.units";
 
 type Reader = Pick<Storage, "getItem"> | undefined;
@@ -23,6 +38,35 @@ export function applyTheme(root: HTMLElement, theme: Theme) {
   else root.setAttribute("data-theme", theme);
 }
 
+export function loadPalette(storage: Reader): Palette {
+  const value = storage?.getItem(PALETTE_KEY);
+  return PALETTES.some((item) => item.key === value) ? (value as Palette) : "slate";
+}
+
+export function savePalette(storage: Writer, palette: Palette) {
+  storage?.setItem(PALETTE_KEY, palette);
+}
+
+/** Slate is the default, so it leaves the attribute off. */
+export function applyPalette(root: HTMLElement, palette: Palette) {
+  if (palette === "slate") root.removeAttribute("data-palette");
+  else root.setAttribute("data-palette", palette);
+}
+
+export function loadTextSize(storage: Reader): TextSize {
+  return storage?.getItem(TEXT_KEY) === "large" ? "large" : "normal";
+}
+
+export function saveTextSize(storage: Writer, size: TextSize) {
+  storage?.setItem(TEXT_KEY, size);
+}
+
+/** Large text scales the whole app (sizes are in rem), handy on a phone at brew day. */
+export function applyTextSize(root: HTMLElement, size: TextSize) {
+  if (size === "large") root.setAttribute("data-text", "large");
+  else root.removeAttribute("data-text");
+}
+
 export function loadUnits(storage: Reader): UnitSystem {
   return storage?.getItem(UNITS_KEY) === "metric" ? "metric" : "us";
 }
@@ -31,8 +75,8 @@ export function saveUnits(storage: Writer, units: UnitSystem) {
   storage?.setItem(UNITS_KEY, units);
 }
 
-/** Runs before the page paints (in <head>) so a dark theme never flashes light. */
-export const THEME_BOOT_SCRIPT = `try{var t=localStorage.getItem("${THEME_KEY}");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}`;
+/** Runs before the page paints (in <head>) so a dark theme or chosen palette never flashes. */
+export const THEME_BOOT_SCRIPT = `try{var d=document.documentElement,t=localStorage.getItem("${THEME_KEY}"),p=localStorage.getItem("${PALETTE_KEY}");if(t==="light"||t==="dark")d.setAttribute("data-theme",t);if(p==="hops"||p==="copper"||p==="amber")d.setAttribute("data-palette",p);if(localStorage.getItem("${TEXT_KEY}")==="large")d.setAttribute("data-text","large")}catch(e){}`;
 
 /** Reads browser storage only on the client, so the server render never touches it. */
 export function clientStorage(): Storage | undefined {
