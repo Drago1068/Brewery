@@ -134,3 +134,19 @@ class IngredientSubstitution(UuidTimestampMixin, Base):
     flavor_impact: Mapped[str] = mapped_column(Text, nullable=False)
     confidence: Mapped[Decimal] = mapped_column(Numeric(5, 4), nullable=False)
     requires_brewer_approval: Mapped[bool] = mapped_column(default=True, nullable=False)
+
+
+class RecipeProcessDetail(UuidTimestampMixin, Base):
+    """Per-version fermentation schedule, carbonation, yeast starter and water plan
+    (BeerSmith's Fermentation/Carbonation/Starter/Water tabs). Temperatures in C,
+    volumes in L. Mash steps stay in recipe_process_steps (brew day reads them)."""
+
+    __tablename__ = "recipe_process_details"
+
+    recipe_version_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("recipe_versions.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    fermentation: Mapped[dict | None] = mapped_column(JSON)
+    carbonation: Mapped[dict | None] = mapped_column(JSON)
+    yeast_starter: Mapped[dict | None] = mapped_column(JSON)
+    water: Mapped[dict | None] = mapped_column(JSON)

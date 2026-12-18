@@ -91,3 +91,20 @@ def test_real_backup_loads_without_errors():
     assert recipes
     assert any(r.fermentables for r in recipes)
     assert load_equipment(backup / "Equipment.bsmx")
+
+
+def test_a_folder_exported_on_its_own_is_read():
+    """BeerSmith's folder export roots the file at the folder name, e.g. <10G-Recipes>."""
+    from importers.beersmith import parse_bsmx, recipes_from_tree
+
+    text = (
+        "<10G-Recipes><Name>10G Recipes</Name><Data><Recipe><_PERMID_>7</_PERMID_>"
+        "<F_R_NAME>Westvleteren Blond</F_R_NAME><Data><Style><F_S_NAME>Belgian Single</F_S_NAME>"
+        "</Style></Data></Recipe></Data></10G-Recipes>"
+    )
+    [recipe] = recipes_from_tree(parse_bsmx(text))
+    assert (recipe.name, recipe.folder, recipe.style_name) == (
+        "Westvleteren Blond",
+        "10G Recipes",
+        "Belgian Single",
+    )

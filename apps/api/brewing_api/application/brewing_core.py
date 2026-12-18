@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from brewing_api.application.errors import ConflictError, DomainError, NotFoundError
 from brewing_api.application.events import audit
+from brewing_api.application.recipe_process import copy_detail, process_view
 from brewing_api.domain.equipment.models import EquipmentProfile
 from brewing_api.domain.identity.models import User
 from brewing_api.domain.ingredients.models import (
@@ -57,7 +58,19 @@ def _owned(db: Session, model, owner_id: uuid.UUID, entity_id: uuid.UUID, label:
 
 
 def create_equipment(db: Session, user: User, command) -> EquipmentProfile:
+    if db.scalar(
+        select(EquipmentProfile).where(
+            EquipmentProfile.owner_id == user.id, EquipmentProfile.name == command.name
+        )
+    ):
+        raise ConflictError("An equipment profile with that name already exists.")
     equipment = EquipmentProfile(owner_id=user.id, **command.model_dump())
+    # The first profile is the default until the brewer picks another.
+    equipment.is_default = not db.scalar(
+        select(func.count())
+        .select_from(EquipmentProfile)
+        .where(EquipmentProfile.owner_id == user.id)
+    )
     db.add(equipment)
     db.flush()
     audit(db, user.id, "EQUIPMENT_CREATED", "EquipmentProfile", equipment.id)
@@ -66,8 +79,75 @@ def create_equipment(db: Session, user: User, command) -> EquipmentProfile:
     return equipment
 
 
-def list_equipment(db: Session, user: User) -> list[EquipmentProfile]:
-    return list(db.scalars(select(EquipmentProfile).where(EquipmentProfile.owner_id == user.id)))
+def list_equipment(db: Session, user: User) -> list[dict]:
+    """The brewer's profiles, default first, each with how many recipe versions use it.
+    With no default chosen yet, the most-used profile becomes the default (BeerSmith
+    always has one), so new recipes never start without equipment."""
+    profiles = list(
+        db.scalars(select(EquipmentProfile).where(EquipmentProfile.owner_id == user.id))
+    )
+    counts = (
+        dict(
+            db.execute(
+                select(RecipeVersion.equipment_profile_id, func.count())
+                .where(RecipeVersion.equipment_profile_id.in_([p.id for p in profiles]))
+                .group_by(RecipeVersion.equipment_profile_id)
+            ).all()
+        )
+        if profiles
+        else {}
+    )
+    if profiles and not any(p.is_default for p in profiles):
+        chosen = max(profiles, key=lambda p: (counts.get(p.id, 0), p.name))
+        chosen.is_default = True
+        db.commit()
+    profiles.sort(key=lambda p: (not p.is_default, p.name.lower()))
+    return [
+        {
+            **{c.name: getattr(p, c.name) for c in EquipmentProfile.__table__.columns},
+            "recipe_count": counts.get(p.id, 0),
+        }
+        for p in profiles
+    ]
+
+
+def update_equipment(db: Session, user: User, equipment_id: uuid.UUID, command) -> dict:
+    equipment = _owned(db, EquipmentProfile, user.id, equipment_id, "Equipment profile")
+    changes = command.model_dump(exclude_unset=True)
+    make_default = changes.pop("is_default", None)
+    if "name" in changes:
+        clash = db.scalar(
+            select(EquipmentProfile).where(
+                EquipmentProfile.owner_id == user.id,
+                EquipmentProfile.name == changes["name"],
+                EquipmentProfile.id != equipment.id,
+            )
+        )
+        if clash is not None:
+            raise ConflictError("Another equipment profile already has that name.")
+    for field, value in changes.items():
+        if value is None and field not in ("description", "mash_efficiency"):
+            continue
+        setattr(equipment, field, value)
+    if make_default:
+        for other in db.scalars(
+            select(EquipmentProfile).where(
+                EquipmentProfile.owner_id == user.id, EquipmentProfile.is_default.is_(True)
+            )
+        ):
+            other.is_default = False
+        db.flush()
+        equipment.is_default = True
+    audit(
+        db,
+        user.id,
+        "EQUIPMENT_UPDATED",
+        "EquipmentProfile",
+        equipment.id,
+        {"fields": sorted(changes) + (["is_default"] if make_default else [])},
+    )
+    db.commit()
+    return next(item for item in list_equipment(db, user) if item["id"] == equipment.id)
 
 
 def create_ingredient(db: Session, user: User, command) -> Ingredient:
@@ -555,6 +635,7 @@ def _response(db: Session, user: User, recipe: Recipe, version: RecipeVersion) -
         "notes": version.notes,
         "change_note": version.change_note,
         "created_at": version.created_at,
+        "process": process_view(db, version),
     }
 
 
@@ -817,6 +898,7 @@ def clone_recipe_version(db: Session, user: User, version_id: uuid.UUID, command
                 bicarbonate_ppm=source_water.bicarbonate_ppm,
             )
         )
+    copy_detail(db, source.id, version.id)
     audit(
         db,
         user.id,

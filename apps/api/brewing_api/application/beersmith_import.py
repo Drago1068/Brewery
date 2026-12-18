@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from decimal import ROUND_HALF_UP, Decimal
 
 from importers.beersmith import EquipmentProfile as BsEquipment
@@ -33,6 +33,7 @@ from brewing_api.domain.ingredients.models import Ingredient
 from brewing_api.domain.recipes.models import (
     Recipe,
     RecipeIngredient,
+    RecipeProcessDetail,
     RecipeProcessStep,
     RecipeVersion,
 )
@@ -138,6 +139,7 @@ class ImportReport:
     equipment_created: int = 0
     ingredients_created: int = 0
     recipes_with_measurements: int = 0
+    process_details_added: int = 0
     warnings: list[str] = field(default_factory=list)
 
 
@@ -157,6 +159,72 @@ def _s(value: Decimal | None) -> str | None:
     return None if value is None else format(value.normalize(), "f")
 
 
+PRIMERS = {
+    "Corn Sugar": "corn_sugar",
+    "Table Sugar": "table_sugar",
+    "Dry Malt Extract": "dme",
+    "Honey": "honey",
+}
+IONS = ("calcium", "magnesium", "sodium", "sulfate", "chloride", "bicarbonate")
+
+
+def _c(value_f: Decimal | None) -> str | None:
+    return None if value_f is None else _s(_q(_f_to_c(value_f), "0.1"))
+
+
+def _ions(water) -> dict:
+    return {ion: _s(getattr(water, f"{ion}_ppm")) for ion in IONS}
+
+
+def process_details(bs: BsRecipe) -> dict:
+    """BeerSmith's fermentation profile, carbonation, starter and water for one
+    recipe, in the shape of RecipeProcessDetail (C, L)."""
+    details: dict = {}
+    if bs.fermentation and bs.fermentation.stages:
+        details["fermentation"] = {
+            "profile": bs.fermentation.name,
+            "steps": [
+                {
+                    "name": stage.name,
+                    "days": _s(stage.days or Decimal("0")),
+                    "temperature_c": _c(stage.temp_f) or "20",
+                    "end_temperature_c": _c(stage.end_temp_f),
+                }
+                for stage in bs.fermentation.stages
+            ],
+        }
+    if bs.carbonation:
+        method = bs.carbonation.method
+        details["carbonation"] = {
+            "method": method,
+            "volumes": _s(bs.carbonation_vols or DEFAULT_CARBONATION),
+            "temperature_c": _c(bs.carbonation.temp_f) or ("3.3" if method == "keg" else "20"),
+            "primer": PRIMERS.get(bs.carbonation.primer or "") if method != "keg" else None,
+        }
+    if bs.starter:
+        st = bs.starter
+        details["yeast_starter"] = {
+            "yeast_form": st.yeast_form,
+            "packs": _s(st.packs if st.packs and st.packs > 0 else Decimal("1")),
+            "cells_per_pack_billion": _s(st.cells_billion or Decimal("100")),
+            "package_date": st.package_date,
+            "pitch_rate": "0.75",
+            "use_starter": st.use_starter,
+            "starter_liters": _s(_q(st.size_liters, "0.01")) if st.size_liters else "0",
+            "starter_gravity": _s(st.gravity) if st.gravity and st.gravity > 1 else "1.036",
+            "stir_plate": st.stir_plate,
+        }
+    source = next((w for w in bs.waters if w.name), None)
+    if bs.target_water or source:
+        details["water"] = {
+            "profile_name": bs.target_water.name if bs.target_water else None,
+            "target": _ions(bs.target_water) if bs.target_water else {},
+            "source_name": source.name if source else None,
+            "source": _ions(source) if source else None,
+        }
+    return details
+
+
 def source_key(bs: BsRecipe) -> str:
     """BeerSmith's record id when it has one; recipes never saved in BeerSmith carry 0,
     so those are identified by their content instead."""
@@ -169,9 +237,25 @@ def source_key(bs: BsRecipe) -> str:
     return "content:" + hashlib.sha256("|".join(parts).encode()).hexdigest()[:24]
 
 
+# Parsed after the first imports; left out of the fingerprint so recipes already
+# imported still match (re-import fills these in instead of adding versions).
+_NOT_FINGERPRINTED = {"fermentation", "carbonation", "starter", "target_water"}
+
+
 def content_fingerprint(bs: BsRecipe) -> str:
-    """Hash of everything BeerSmith holds for the recipe except where it is filed."""
-    return hashlib.sha256(repr(replace(bs, folder=None)).encode()).hexdigest()[:24]
+    """Hash of everything BeerSmith holds for the recipe except where it is filed
+    (same text as the dataclass repr of the original fields)."""
+    plain = replace(bs, folder=None)
+    text = (
+        "Recipe("
+        + ", ".join(
+            f"{f.name}={getattr(plain, f.name)!r}"
+            for f in fields(plain)
+            if f.name not in _NOT_FINGERPRINTED
+        )
+        + ")"
+    )
+    return hashlib.sha256(text.encode()).hexdigest()[:24]
 
 
 def _malt_spec(attributes: dict) -> tuple:
@@ -194,6 +278,7 @@ class _Importer:
         }
         self.by_id = {i.id: i for i in self.ingredients.values()}
         self.imported: dict[str, _Imported] = {}
+        self.details_filled: set[uuid.UUID] = set()
         rows = db.execute(
             select(RecipeVersion.recipe_id, RecipeVersion.source_record)
             .join(Recipe, Recipe.id == RecipeVersion.recipe_id)
@@ -429,12 +514,39 @@ class _Importer:
             return None, None, None
         return inputs, outputs, attenuation
 
+    def add_details(self, bs: BsRecipe, version_id: uuid.UUID) -> bool:
+        self.details_filled.add(version_id)
+        details = process_details(bs)
+        if not details:
+            return False
+        self.db.add(RecipeProcessDetail(recipe_version_id=version_id, **details))
+        return True
+
+    def backfill_details(self, bs: BsRecipe, recipe_id: uuid.UUID, fingerprint: str) -> None:
+        """Recipes imported before process details existed get them on re-import."""
+        versions = self.db.scalars(
+            select(RecipeVersion).where(RecipeVersion.recipe_id == recipe_id)
+        )
+        for version in versions:
+            if (version.source_record or {}).get("fingerprint") != fingerprint:
+                continue
+            if version.id in self.details_filled:
+                continue
+            exists = self.db.scalar(
+                select(RecipeProcessDetail.id).where(
+                    RecipeProcessDetail.recipe_version_id == version.id
+                )
+            )
+            if exists is None and self.add_details(bs, version.id):
+                self.report.process_details_added += 1
+
     def recipe(self, bs: BsRecipe) -> None:
         source_id = source_key(bs)
         fingerprint = content_fingerprint(bs)
         previous = self.imported.get(source_id)
         if previous is not None and fingerprint in previous.fingerprints:
             self.report.recipes_already_present += 1
+            self.backfill_details(bs, previous.recipe_id, fingerprint)
             return
         if not bs.name.strip():
             self.report.recipes_skipped.append(f"(no name, record {source_id})")
@@ -553,6 +665,7 @@ class _Importer:
                 )
             )
             sequence += 1
+        self.add_details(bs, version.id)
         if version.boil_duration_minutes:
             self.db.add(
                 RecipeProcessStep(

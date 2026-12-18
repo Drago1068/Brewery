@@ -79,6 +79,9 @@ def _fix_entities(text: str) -> str:
 def parse_bsmx(text: str) -> ET.Element:
     """Parse the text of a .bsmx file into an element tree under a synthetic root."""
     text = _CONTROL.sub(" ", re.sub(r"^\s*<\?xml[^>]*\?>", "", text))
+    # A folder export names its root after the folder (e.g. <10G-Recipes>); XML tags
+    # can't start with a digit, so prefix one.
+    text = re.sub(r"<(/?)(?=\d)", r"<\1_", text)
     return ET.fromstring(f"<bsmx>{_fix_entities(text)}</bsmx>")
 
 
@@ -217,6 +220,43 @@ class EquipmentProfile:
 
 
 @dataclass(frozen=True)
+class FermentationStage:
+    name: str
+    days: Decimal | None
+    temp_f: Decimal | None
+    end_temp_f: Decimal | None
+
+
+@dataclass(frozen=True)
+class Fermentation:
+    """BeerSmith age (fermentation) profile: primary, then optional secondary,
+    tertiary and bulk stages (F_A_TYPE = stages - 1), then conditioning."""
+
+    name: str | None
+    stages: list[FermentationStage]
+
+
+@dataclass(frozen=True)
+class Carbonation:
+    name: str | None
+    method: str  # "bottle", "keg" or "keg_primed"
+    primer: str | None
+    temp_f: Decimal | None
+
+
+@dataclass(frozen=True)
+class Starter:
+    use_starter: bool
+    size_liters: Decimal | None
+    gravity: Decimal | None
+    stir_plate: bool
+    yeast_form: str  # "liquid" or "dry"
+    cells_billion: Decimal | None
+    package_date: str | None
+    packs: Decimal | None = None
+
+
+@dataclass(frozen=True)
 class Recipe:
     name: str
     source_id: str | None
@@ -240,6 +280,10 @@ class Recipe:
     miscs: list[Misc] = field(default_factory=list)
     waters: list[Water] = field(default_factory=list)
     measured: Measured = field(default_factory=Measured)
+    fermentation: Fermentation | None = None
+    carbonation: Carbonation | None = None
+    starter: Starter | None = None
+    target_water: Water | None = None
 
 
 def _equipment(el: ET.Element) -> EquipmentProfile | None:
@@ -260,6 +304,79 @@ def _equipment(el: ET.Element) -> EquipmentProfile | None:
         whirlpool_time_min=_dec(el, "F_E_WHIRLPOOL_TIME"),
         cooling_pct_per_hr=_dec(el, "F_E_COOL_PCT"),
     )
+
+
+CARBONATION_METHOD = {"0": "bottle", "1": "keg", "2": "keg_primed"}
+STAGES = (("Primary", "PRIM"), ("Secondary", "SEC"), ("Tertiary", "TERT"), ("Bulk aging", "BULK"))
+LITERS_PER_FL_OZ = Decimal("0.0295735295625")
+
+
+def _fermentation(el: ET.Element) -> Fermentation | None:
+    if el.find("F_A_PRIM_DAYS") is None:
+        return None
+    try:
+        count = int(_dec(el, "F_A_TYPE") or 0) + 1
+    except (TypeError, ValueError):
+        count = 1
+    stages = []
+    for name, key in STAGES[: max(1, min(count, 4))]:
+        temp = _dec(el, f"F_A_{key}_TEMP")
+        end = _dec(el, f"F_A_{key}_END_TEMP")
+        stages.append(
+            FermentationStage(name, _dec(el, f"F_A_{key}_DAYS"), temp, end if end != temp else None)
+        )
+    age = _dec(el, "F_A_AGE")
+    if age:
+        temp = _dec(el, "F_A_AGE_TEMP")
+        end = _dec(el, "F_A_END_AGE_TEMP")
+        stages.append(FermentationStage("Conditioning", age, temp, end if end != temp else None))
+    return Fermentation(_text(el, "F_A_NAME"), stages)
+
+
+def _carbonation(el: ET.Element) -> Carbonation | None:
+    if el.find("F_C_TYPE") is None:
+        return None
+    primer = _text(el, "F_C_PRIMER_NAME")
+    return Carbonation(
+        name=_text(el, "F_C_NAME"),
+        method=CARBONATION_METHOD.get(_text(el, "F_C_TYPE") or "", "bottle"),
+        primer=None if primer in (None, "None", "Forced Carbonation") else primer,
+        temp_f=_dec(el, "F_C_TEMPERATURE"),
+    )
+
+
+def _starter(rec: ET.Element) -> Starter | None:
+    yeast = next(iter(rec.iter("Yeast")), None)
+    size = _dec(rec, "F_R_STARTER_SIZE")
+    if yeast is None and not size:
+        return None
+    return Starter(
+        use_starter=bool(size) or _text(rec, "F_R_INCLUDE_STARTER") == "1",
+        size_liters=(size * LITERS_PER_FL_OZ) if size else None,
+        gravity=_dec(rec, "F_R_STARTER_OG"),
+        stir_plate=_text(rec, "F_R_STIR_PLATE") == "1",
+        yeast_form="dry" if yeast is not None and _text(yeast, "F_Y_FORM") == "1" else "liquid",
+        cells_billion=_dec(yeast, "F_Y_CELLS") if yeast is not None else None,
+        package_date=_text(yeast, "F_Y_PKG_DATE") if yeast is not None else None,
+        packs=_dec(yeast, "F_Y_AMOUNT") if yeast is not None else None,
+    )
+
+
+def _target_water(rec: ET.Element) -> Water | None:
+    ions = {
+        key: _dec(rec, f"F_R_TGT_{tag}")
+        for key, tag in (
+            ("calcium_ppm", "CA"),
+            ("magnesium_ppm", "MG"),
+            ("sodium_ppm", "NA"),
+            ("sulfate_ppm", "SO4"),
+            ("chloride_ppm", "CL"),
+            ("bicarbonate_ppm", "HCO3"),
+        )
+    }
+    if not any(ions.values()):
+        return None
+    return Water(name=_text(rec, "F_R_TARGET_WATER") or "Target", amount_gal=None, **ions)
 
 
 def _find_holder(rec: ET.Element, tag: str) -> ET.Element:
@@ -374,6 +491,10 @@ def _recipe(rec: ET.Element, folder: str | None) -> Recipe:
             final_volume_gal=_gal(_measured(rec, "F_R_FINAL_VOL_MEASURED")),
             mash_ph=_measured(rec, "F_R_MASH_PH"),
         ),
+        fermentation=_fermentation(_find_holder(rec, "F_A_PRIM_DAYS")),
+        carbonation=_carbonation(_find_holder(rec, "F_C_TYPE")),
+        starter=_starter(rec),
+        target_water=_target_water(rec),
     )
 
 
@@ -381,7 +502,12 @@ def _walk_recipes(el: ET.Element, folder: str | None, out: list[Recipe]) -> None
     for child in el:
         if child.tag == "Recipe" and child.find("F_R_NAME") is not None:
             out.append(_recipe(child, folder))
-        elif child.tag == "Table":
+        elif child.tag == "Table" or (
+            child.tag not in {"Recipe", "Data"}
+            and child.find("Data") is not None
+            and child.find("Name") is not None
+        ):
+            # A folder (or a folder exported on its own, rooted at the folder's name).
             _walk_recipes(child, _text(child, "Name") or folder, out)
         elif child.tag in {"Recipe", "Data"}:
             _walk_recipes(child, folder, out)

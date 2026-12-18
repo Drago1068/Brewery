@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatVolume } from "@/lib/recipe";
+import { SrmSwatch } from "@/app/components/srm-swatch";
 import { clientStorage, loadUnits } from "@/lib/settings";
 
 type Recipe = {
@@ -117,7 +118,7 @@ export default function Dashboard() {
             <span className="num">{formatVolume(recipe.batch_size_liters, units)}</span>
             <span className="num">{recipe.og ? Number(recipe.og).toFixed(3) : "–"}</span>
             <span className="num">{fixed(recipe.ibu, 0)}<em> IBU</em></span>
-            <span className="num">{fixed(recipe.color_srm, 1)}<em> SRM</em></span>
+            <span className="num srm-cell"><SrmSwatch srm={recipe.color_srm} size={16} />{fixed(recipe.color_srm, 1)}<em> SRM</em></span>
             <span className="num">{recipe.abv_percent ? `${Number(recipe.abv_percent).toFixed(1)}%` : "–"}</span>
           </Link>
         ))}

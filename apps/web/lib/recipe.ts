@@ -1,11 +1,12 @@
 import type { Ingredient } from "@/lib/designer";
+import type { Process } from "@/lib/process";
 import type { UnitSystem } from "@/lib/settings";
 
 export type CheckStatus = "ok" | "low" | "high" | "missing" | "info";
 export type Finding = { check: string; status: CheckStatus; message: string; value?: string; expected?: string };
 export type Checks = {
   recipe_version_id: string;
-  style: { name: string; guide: string; code: string } | null;
+  style: { name: string; guide: string; code: string; source?: "built-in" | "imported"; ranges?: Record<string, [string | null, string | null]> } | null;
   findings: Finding[];
   summary: Record<CheckStatus, number>;
 };
@@ -26,6 +27,8 @@ export type RecipeDesign = {
   batch_size_liters: string;
   calculations: Record<string, string>;
   ingredients: DesignLine[];
+  equipment_profile_id?: string | null;
+  process?: Process;
 };
 export type IngredientRow = { key: string; name: string; category: string; amount: string; use: string };
 

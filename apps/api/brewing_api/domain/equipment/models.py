@@ -3,6 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    Boolean,
     DateTime,
     ForeignKey,
     Integer,
@@ -55,6 +56,8 @@ class EquipmentProfile(UuidTimestampMixin, Base):
     # Minutes the wort stands hot after the boil (whirlpool / hop stand); boil hops
     # keep adding bitterness during it.
     whirlpool_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # The profile new recipes start with (one per brewer; set from the Equipment page).
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )
