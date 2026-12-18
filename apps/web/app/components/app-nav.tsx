@@ -9,6 +9,8 @@ const svg = (path: React.ReactNode) => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{path}</svg>
 );
 
+const BREW_DAY = /^\/batches\/[^/]+\/brew-day/;
+
 /** Main menu: top bar on desktop/tablet, bottom tab bar on phones (Brewfather's mobile pattern). */
 export const NAV_ITEMS: Item[] = [
   {
@@ -18,8 +20,13 @@ export const NAV_ITEMS: Item[] = [
   },
   {
     href: "/brews", label: "Active Brews", short: "Brews",
-    match: (p) => p.startsWith("/brews") || p.startsWith("/batches") || p.startsWith("/brew/") || p.startsWith("/ferment"),
+    match: (p) => p.startsWith("/brews") || p.startsWith("/brew/") || p.startsWith("/ferment") || BREW_DAY.test(p),
     icon: svg(<><path d="M7 3h8v3l3 4v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9l3-4z" /><path d="M4 13h14" /></>),
+  },
+  {
+    href: "/batches", label: "Batches", short: "Batches",
+    match: (p) => (p === "/batches" || p.startsWith("/batches/")) && !BREW_DAY.test(p),
+    icon: svg(<><path d="M6 3h12l-1.5 17a1.5 1.5 0 0 1-1.5 1.4H9a1.5 1.5 0 0 1-1.5-1.4z" /><path d="M6.6 9h10.8" /><path d="M12 13.5l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z" /></>),
   },
   {
     href: "/learn", label: "Academy", short: "Academy",
@@ -39,7 +46,7 @@ export function AppNav({ placement }: { placement: "top" | "bottom" }) {
   const path = usePathname() ?? "/";
   if (path.startsWith("/login")) return null;
   // The brew-day checklist has its own fixed timer bar at the bottom; keep the screen for it.
-  if (placement === "bottom" && /^\/batches\/[^/]+\/brew-day/.test(path)) return null;
+  if (placement === "bottom" && BREW_DAY.test(path)) return null;
   return (
     <nav className={placement === "top" ? "top-nav" : "bottom-nav"} aria-label={placement === "top" ? "Main menu" : "Main menu (phone)"}>
       {NAV_ITEMS.map((item) => (

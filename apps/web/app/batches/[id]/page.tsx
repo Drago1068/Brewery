@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 
 import { apiFetch } from "@/lib/api";
 import { formatGravity, loadGravityUnit, type GravityUnit } from "@/lib/gravity";
+import { TASTER_KEY } from "@/lib/settings";
 import {
   SECTIONS,
   draftTotal,
@@ -21,10 +22,10 @@ import {
 } from "@/lib/lab";
 
 import { PlannedVsActualCard } from "./planned-vs-actual";
+import { ReviewCard } from "./review";
 import { TiltCard } from "./tilt";
 
 const SOURCE_LABELS: Record<TastingSource, string> = { self: "My tasting", panel: "Panel", competition: "Competition" };
-const TASTER_KEY = "brewing.lastTaster";
 
 function today() {
   const now = new Date();
@@ -98,6 +99,14 @@ export default function BatchPage() {
   const { batch } = detail;
   const result = measuredResults(batch.og, batch.fg);
   const total = draftTotal(draft);
+  const review = (
+    <ReviewCard
+      key={batch.packaged_on ?? "active"}
+      batch={batch}
+      gravityUnit={gravityUnit}
+      onSaved={(saved) => setDetail((current) => (current ? { ...current, batch: saved } : current))}
+    />
+  );
   return (
     <div className="page-shell recipe-page batch-page">
       <section className="hero compact-hero">
@@ -109,13 +118,17 @@ export default function BatchPage() {
             {result ? ` · ${result.attenuation.toFixed(0)}% attenuation · ${result.abv.toFixed(1)}% ABV` : ""}
           </p>
           {detail.sensory_target?.summary && <p><strong>Target:</strong> {detail.sensory_target.summary}</p>}
-          <Link className="button-link" href={`/batches/${batch.id}/brew-day`}>Brew day checklist</Link>
+          {!batch.packaged_on && <Link className="button-link" href={`/batches/${batch.id}/brew-day`}>Brew day checklist</Link>}
         </div>
       </section>
+
+      {batch.packaged_on && review}
 
       {detail.planned_vs_actual && <PlannedVsActualCard data={detail.planned_vs_actual} gravityUnit={gravityUnit} />}
 
       <TiltCard batchId={batch.id} og={batch.og} gravityUnit={gravityUnit} />
+
+      {!batch.packaged_on && review}
 
       <section className="card" aria-labelledby="tastings-heading">
         <div className="section-heading"><div><div className="eyebrow">Lab</div><h2 id="tastings-heading">Tastings</h2></div></div>

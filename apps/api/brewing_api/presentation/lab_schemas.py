@@ -49,12 +49,39 @@ class BatchCreate(BaseModel):
     notes: str | None = Field(default=None, max_length=4000)
 
 
+Packaging = Literal["keg", "bottle", "can", "other"]
+
+
+class BatchUpdate(BaseModel):
+    """Change a batch after brew day: packaging, final reading, the brewer's review.
+    Only the fields sent are changed."""
+
+    label: str | None = Field(default=None, min_length=1, max_length=160)
+    brew_date: date | None = None
+    og: Decimal | None = Field(default=None, ge=Decimal("0.990"), le=Decimal("1.200"))
+    fg: Decimal | None = Field(default=None, ge=Decimal("0.980"), le=Decimal("1.200"))
+    fermenter_volume_liters: Decimal | None = Field(default=None, gt=0)
+    packaged_on: date | None = None
+    packaging: Packaging | None = None
+    notes: str | None = Field(default=None, max_length=4000)
+    rating: int | None = Field(default=None, ge=1, le=5)
+    review: str | None = Field(default=None, max_length=8000)
+
+
 class BatchResponse(BatchCreate):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
-    # Filled on the batch list so the Active Brews screen can name each recipe.
+    packaging: str | None = None
+    rating: int | None = None
+    review: str | None = None
+    # Filled on the batch list so the Brews and Batches screens can name each recipe.
     recipe_name: str | None = None
     version_number: int | None = None
+    tasting_count: int = 0
+    average_score: float | None = None
+    best_score: int | None = None
+    last_tasted_on: date | None = None
+    awards: list[str] = Field(default_factory=list)
 
 
 class TastingCreate(BaseModel):

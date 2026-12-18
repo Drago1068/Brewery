@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { sgToPlato } from "./gravity";
 import {
   chartPoints,
+  completedBatches,
   draftTotal,
   emptyTasting,
   formatDescriptors,
@@ -13,7 +14,9 @@ import {
   platoToSg,
   pvaDisplay,
   readingTrend,
+  stars,
   tastingPayload,
+  type ListedBatch,
 } from "./lab";
 
 describe("lab helpers", () => {
@@ -96,5 +99,32 @@ describe("planned vs actual display", () => {
     expect(pvaDisplay(vol, "sg")).toEqual({ label: "Into fermenter", planned: "10.6 gal", actual: "9.9 gal", difference: "-6%" });
     const fg = { metric: "fg", planned: "1.012", actual: null, difference: null, status: "missing" as const };
     expect(pvaDisplay(fg, "sg").actual).toBe("-");
+  });
+});
+
+describe("completed batches", () => {
+  const base = { recipe_version_id: "v", brew_date: null, og: null, fg: null, fermenter_volume_liters: null, notes: null, version_number: 1 };
+  const list: ListedBatch[] = [
+    { ...base, id: "a", label: "Batch 1", recipe_name: "NEIPA", packaged_on: "2026-10-01", rating: 3, best_score: 38 },
+    { ...base, id: "b", label: "Batch 2", recipe_name: "Porter", packaged_on: "2026-11-01", rating: null, best_score: 42, review: "Roasty" },
+    { ...base, id: "c", label: "Batch 3", recipe_name: "Pale", packaged_on: null, rating: 5 },
+  ];
+
+  it("leaves out batches still in progress", () => {
+    expect(completedBatches(list, "", "packaged").map((b) => b.id)).toEqual(["b", "a"]);
+  });
+
+  it("sorts by rating and score with blanks last", () => {
+    expect(completedBatches(list, "", "rating").map((b) => b.id)).toEqual(["a", "b"]);
+    expect(completedBatches(list, "", "score").map((b) => b.id)).toEqual(["b", "a"]);
+  });
+
+  it("searches recipe names and reviews", () => {
+    expect(completedBatches(list, "roasty", "name").map((b) => b.id)).toEqual(["b"]);
+  });
+
+  it("draws star ratings", () => {
+    expect(stars(4)).toBe("★★★★☆");
+    expect(stars(null)).toBe("");
   });
 });

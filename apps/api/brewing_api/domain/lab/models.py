@@ -102,6 +102,10 @@ class LabBatch(UuidTimestampMixin, Base):
     ingest_token: Mapped[str | None] = mapped_column(String(64), unique=True)
     # Brew-day progress: steps done, timer starts and readings (see brew_day_checklist).
     brew_day: Mapped[dict | None] = mapped_column(JSON)
+    # The brewer's own verdict once it is packaged: 1-5 stars and a written review.
+    rating: Mapped[int | None] = mapped_column(Integer)
+    review: Mapped[str | None] = mapped_column(Text)
+    packaging: Mapped[str | None] = mapped_column(String(16))
 
 
 class Tasting(UuidTimestampMixin, Base):

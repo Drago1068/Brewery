@@ -5,13 +5,35 @@ import { useRouter } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api";
 import { loadGravityUnit, saveGravityUnit, type GravityUnit } from "@/lib/gravity";
-import { applyTheme, clientStorage, loadTheme, loadUnits, saveTheme, saveUnits, type Theme, type UnitSystem } from "@/lib/settings";
+import {
+  PALETTES,
+  TASTER_KEY,
+  applyPalette,
+  applyTextSize,
+  applyTheme,
+  clientStorage,
+  loadPalette,
+  loadTextSize,
+  loadTheme,
+  loadUnits,
+  savePalette,
+  saveTextSize,
+  saveTheme,
+  saveUnits,
+  type Palette,
+  type TextSize,
+  type Theme,
+  type UnitSystem,
+} from "@/lib/settings";
 
 /** Sections follow Brewfather's Settings: General (theme), Units, then account. Saved on this device. */
 export default function Settings() {
   const router = useRouter();
   // Read on the client; the page shows only after /auth/me answers, so the server render never differs.
   const [theme, setTheme] = useState<Theme>(() => loadTheme(clientStorage()));
+  const [palette, setPalette] = useState<Palette>(() => loadPalette(clientStorage()));
+  const [textSize, setTextSize] = useState<TextSize>(() => loadTextSize(clientStorage()));
+  const [taster, setTaster] = useState(() => clientStorage()?.getItem(TASTER_KEY) ?? "");
   const [units, setUnits] = useState<UnitSystem>(() => loadUnits(clientStorage()));
   const [gravity, setGravity] = useState<GravityUnit>(() => loadGravityUnit(clientStorage()));
   const [user, setUser] = useState<string>();
@@ -33,6 +55,20 @@ export default function Settings() {
     saveTheme(window.localStorage, next);
     applyTheme(document.documentElement, next);
     flash("Theme saved");
+  }
+
+  function choosePalette(next: Palette) {
+    setPalette(next);
+    savePalette(window.localStorage, next);
+    applyPalette(document.documentElement, next);
+    flash("Colors saved");
+  }
+
+  function chooseTextSize(next: TextSize) {
+    setTextSize(next);
+    saveTextSize(window.localStorage, next);
+    applyTextSize(document.documentElement, next);
+    flash("Text size saved");
   }
 
   async function signOut() {
@@ -65,6 +101,25 @@ export default function Settings() {
           </div>
         </div>
         <p className="small muted">Auto follows your phone or computer&apos;s dark mode.</p>
+        <div className="setting-row palette-row">
+          <span>Colors</span>
+          <div className="palettes" role="radiogroup" aria-label="Colors">
+            {PALETTES.map((item) => (
+              <label key={item.key} className={`palette-choice ${palette === item.key ? "on" : ""}`}>
+                <input type="radio" name="palette" value={item.key} checked={palette === item.key} onChange={() => choosePalette(item.key)} />
+                <span className="swatch" aria-hidden="true">{item.swatch.map((color) => <i key={color} style={{ background: color }} />)}</span>
+                <span><strong>{item.label}</strong><small>{item.note}</small></span>
+              </label>
+            ))}
+          </div>
+        </div>
+        <div className="setting-row">
+          <span>Text size</span>
+          <div className="choices" role="radiogroup" aria-label="Text size">
+            {choice("text", "normal", textSize, "Normal", chooseTextSize)}
+            {choice("text", "large", textSize, "Large", chooseTextSize)}
+          </div>
+        </div>
       </section>
 
       <section className="card compact-card settings-group" aria-labelledby="units-heading">
@@ -89,6 +144,12 @@ export default function Settings() {
       <section className="card compact-card settings-group" aria-labelledby="profile-heading">
         <h2 id="profile-heading" className="compact-title">Profile</h2>
         <div className="setting-row"><span>Signed in as</span><strong>{user}</strong></div>
+        <div className="setting-row">
+          <label htmlFor="taster-name">Taster name on new tastings</label>
+          <input id="taster-name" className="short-input" value={taster} maxLength={120} placeholder={user}
+            onChange={(event) => setTaster(event.target.value)}
+            onBlur={() => { window.localStorage.setItem(TASTER_KEY, taster.trim()); flash("Taster name saved"); }} />
+        </div>
         <div className="setting-row"><span>Session</span><button type="button" className="tool-button danger" onClick={signOut}>Sign out</button></div>
       </section>
 

@@ -14,6 +14,7 @@ from brewing_api.presentation.lab_schemas import (
     BatchCreate,
     BatchDetail,
     BatchResponse,
+    BatchUpdate,
     BrewDayUpdate,
     ReadingResponse,
     SensoryTargetInput,
@@ -64,12 +65,20 @@ def list_batches(db: Db, user: CurrentUser, recipe_version_id: uuid.UUID | None 
         if batches
         else {}
     )
+    summaries = service.tasting_summaries(db, [batch.id for batch in batches])
     out = []
     for batch in batches:
         item = BatchResponse.model_validate(batch)
         item.recipe_name, item.version_number = names.get(batch.recipe_version_id, (None, None))
+        for key, value in summaries.get(batch.id, {}).items():
+            setattr(item, key, value)
         out.append(item)
     return out
+
+
+@router.patch("/batches/{batch_id}", response_model=BatchResponse)
+def update_batch(batch_id: uuid.UUID, command: BatchUpdate, db: Db, user: CurrentUser):
+    return service.update_batch(db, user, batch_id, command)
 
 
 @router.get("/batches/{batch_id}", response_model=BatchDetail)

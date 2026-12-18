@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatVolume } from "@/lib/recipe";
 import { clientStorage, loadUnits } from "@/lib/settings";
-import type { FermentationSessionSummary } from "@/lib/fermentation";
 
 type Recipe = {
   id: string;
@@ -37,8 +36,6 @@ function fixed(value: string | null, places: number) {
 export default function Dashboard() {
   const router = useRouter();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [activeId, setActiveId] = useState<string>();
-  const [activeFermentationId, setActiveFermentationId] = useState<string>();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -48,19 +45,8 @@ export default function Dashboard() {
   const [sort, setSort] = useState<"recent" | "name">("recent");
 
   useEffect(() => {
-    Promise.all([
-      apiFetch<Recipe[]>("/recipes"),
-      apiFetch<{ id: string } | null>("/brew-sessions/active"),
-      apiFetch<FermentationSessionSummary[]>("/fermentation-sessions"),
-    ])
-      .then(([items, active, fermentations]) => {
-        setRecipes(items);
-        setActiveId(active?.id);
-        const open = fermentations.find(
-          (item) => item.status !== "CLOSED" && item.status !== "ABORTED",
-        );
-        setActiveFermentationId(open?.id);
-      })
+    apiFetch<Recipe[]>("/recipes")
+      .then(setRecipes)
       .catch((reason) => {
         if (reason instanceof ApiError && reason.status === 401) router.replace("/login");
         else setError("Could not load the brewing workspace.");
@@ -100,20 +86,6 @@ export default function Dashboard() {
   return (
     <div className="page-shell compact-page">
       {error && <div className="alert error" role="alert">{error}</div>}
-      {activeId && (
-        <section id="active-brew" className="active-banner">
-          <div><span className="pulse" /> Active brew session ready to resume</div>
-          <button className="secondary" onClick={() => router.push(`/brew/${activeId}`)}>Resume brew</button>
-        </section>
-      )}
-      {activeFermentationId && (
-        <section id="active-fermentation" className="active-banner">
-          <div><span className="pulse" /> Fermentation worksheet ready to resume</div>
-          <button className="secondary" onClick={() => router.push(`/ferment/${activeFermentationId}`)}>
-            Resume fermentation
-          </button>
-        </section>
-      )}
 
       <div className="list-head">
         <h1>Recipes <span className="muted">{shown.length === recipes.length ? recipes.length : `${shown.length} of ${recipes.length}`}</span></h1>

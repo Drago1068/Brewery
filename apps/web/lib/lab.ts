@@ -10,7 +10,51 @@ export type Batch = {
   fermenter_volume_liters: string | null;
   packaged_on: string | null;
   notes: string | null;
+  packaging?: Packaging | null;
+  rating?: number | null;
+  review?: string | null;
 };
+export type Packaging = "keg" | "bottle" | "can" | "other";
+export const PACKAGING: { key: Packaging; label: string }[] = [
+  { key: "keg", label: "Keg" },
+  { key: "bottle", label: "Bottles" },
+  { key: "can", label: "Cans" },
+  { key: "other", label: "Other" },
+];
+/** A batch as the list shows it: recipe name plus a summary of its tastings. */
+export type ListedBatch = Batch & {
+  recipe_name: string | null;
+  version_number: number | null;
+  tasting_count?: number;
+  average_score?: number | null;
+  best_score?: number | null;
+  last_tasted_on?: string | null;
+  awards?: string[];
+};
+export type BatchSort = "packaged" | "rating" | "score" | "name";
+
+/** Completed batches for the Batches screen, filtered by text and sorted (unrated last). */
+export function completedBatches(batches: ListedBatch[], query: string, sort: BatchSort): ListedBatch[] {
+  const needle = query.trim().toLowerCase();
+  const byNumber = (pick: (b: ListedBatch) => number | null | undefined) => (a: ListedBatch, b: ListedBatch) =>
+    (pick(b) ?? -1) - (pick(a) ?? -1);
+  const sorters: Record<BatchSort, (a: ListedBatch, b: ListedBatch) => number> = {
+    packaged: (a, b) => (b.packaged_on ?? "").localeCompare(a.packaged_on ?? ""),
+    rating: byNumber((b) => b.rating),
+    score: byNumber((b) => b.best_score),
+    name: (a, b) => (a.recipe_name ?? a.label).localeCompare(b.recipe_name ?? b.label),
+  };
+  return batches
+    .filter((batch) => !isActive(batch))
+    .filter((batch) => !needle || `${batch.label} ${batch.recipe_name ?? ""} ${batch.review ?? ""}`.toLowerCase().includes(needle))
+    .sort(sorters[sort]);
+}
+
+/** "★★★★☆" for a 1–5 rating. */
+export function stars(rating: number | null | undefined): string {
+  if (!rating) return "";
+  return "★".repeat(rating) + "☆".repeat(5 - rating);
+}
 export type TastingSource = "self" | "panel" | "competition";
 export type Section = "aroma" | "appearance" | "flavor" | "mouthfeel" | "overall";
 export type Tasting = {

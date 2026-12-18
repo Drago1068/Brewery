@@ -7,18 +7,15 @@ import { useRouter } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { FermentationSessionSummary } from "@/lib/fermentation";
 import { formatGravity, loadGravityUnit } from "@/lib/gravity";
-import { isActive, measuredResults, type Batch } from "@/lib/lab";
+import { isActive, measuredResults, type ListedBatch } from "@/lib/lab";
 import { formatVolume } from "@/lib/recipe";
 import { clientStorage, loadUnits } from "@/lib/settings";
-
-type ListedBatch = Batch & { recipe_name: string | null; version_number: number | null };
 
 export default function Brews() {
   const router = useRouter();
   const [batches, setBatches] = useState<ListedBatch[]>();
   const [activeBrewId, setActiveBrewId] = useState<string>();
   const [fermentationId, setFermentationId] = useState<string>();
-  const [showDone, setShowDone] = useState(false);
   const [error, setError] = useState("");
   const [gravity] = useState(() => loadGravityUnit(clientStorage()));
   const [units] = useState(() => loadUnits(clientStorage()));
@@ -42,8 +39,7 @@ export default function Brews() {
 
   if (!batches) return <div className="page-shell compact-page">{error ? <div className="alert error" role="alert">{error}</div> : <p className="muted">Loading brews…</p>}</div>;
   const active = batches.filter(isActive);
-  const done = batches.filter((batch) => !isActive(batch));
-  const shown = showDone ? done : active;
+  const done = batches.length - active.length;
 
   return (
     <div className="page-shell compact-page">
@@ -63,17 +59,11 @@ export default function Brews() {
           <button className="secondary" onClick={() => router.push(`/ferment/${fermentationId}`)}>Resume fermentation</button>
         </section>
       )}
-      <div className="tab-bar" role="tablist" aria-label="Brews">
-        <button type="button" role="tab" aria-selected={!showDone} className={showDone ? "" : "active"} onClick={() => setShowDone(false)}>Active ({active.length})</button>
-        <button type="button" role="tab" aria-selected={showDone} className={showDone ? "active" : ""} onClick={() => setShowDone(true)}>Packaged ({done.length})</button>
-      </div>
       <div className="recipe-table brew-table" role="table" aria-label="Batches">
-        {shown.length === 0 && (
-          <div className="empty-row">
-            {showDone ? "No packaged batches yet." : "No active batches. Open a recipe, go to its Batches tab and log a batch to start brew day."}
-          </div>
+        {active.length === 0 && (
+          <div className="empty-row">No active batches. Open a recipe, go to its Batches tab and log a batch to start brew day.</div>
         )}
-        {shown.map((batch) => {
+        {active.map((batch) => {
           const result = measuredResults(batch.og, batch.fg);
           return (
             <div className="brew-row" role="row" key={batch.id}>
@@ -84,11 +74,16 @@ export default function Brews() {
               <span className="num">{batch.brew_date ?? "No date"}</span>
               <span className="num">OG {formatGravity(batch.og, gravity)}{batch.fg ? ` · FG ${formatGravity(batch.fg, gravity)}` : ""}</span>
               <span className="num">{result ? `${result.abv.toFixed(1)}% ABV` : batch.fermenter_volume_liters ? formatVolume(batch.fermenter_volume_liters, units) : ""}</span>
-              {isActive(batch) && <Link className="tool-button" href={`/batches/${batch.id}/brew-day`}>Brew day</Link>}
+              <Link className="tool-button" href={`/batches/${batch.id}/brew-day`}>Brew day</Link>
             </div>
           );
         })}
       </div>
+      {done > 0 && (
+        <p className="muted">
+          Packaged batches move to <Link href="/batches">Batches</Link> ({done}), where you rate and review them.
+        </p>
+      )}
     </div>
   );
 }
