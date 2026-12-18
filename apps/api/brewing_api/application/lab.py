@@ -11,7 +11,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from brewing_api.application.errors import NotFoundError
+from brewing_api.application.errors import ConflictError, NotFoundError
 from brewing_api.application.events import audit
 from brewing_api.application.planned_vs_actual import planned_vs_actual
 from brewing_api.domain.identity.models import User
@@ -98,6 +98,26 @@ def update_batch(db: Session, user: User, batch_id: uuid.UUID, command) -> LabBa
     db.commit()
     db.refresh(batch)
     return batch
+
+
+def cancel_batch(db: Session, user: User, batch_id: uuid.UUID, reason: str | None) -> None:
+    """Cancel brew: removes a batch that was started but never finished (with its brew-day
+    progress and sensor readings). Packaged or tasted batches are kept; they are real results."""
+    batch = _owned_batch(db, user, batch_id)
+    if batch.packaged_on:
+        raise ConflictError("This batch is packaged, so it can't be cancelled.", "BATCH_PACKAGED")
+    if db.scalar(select(Tasting.id).where(Tasting.batch_id == batch.id).limit(1)):
+        raise ConflictError("This batch has tastings, so it can't be cancelled.", "BATCH_TASTED")
+    audit(
+        db,
+        user.id,
+        "LAB_BATCH_CANCELLED",
+        "LabBatch",
+        batch.id,
+        {"label": batch.label, "reason": (reason or "")[:500]},
+    )
+    db.delete(batch)
+    db.commit()
 
 
 def tasting_summaries(db: Session, batch_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict]:

@@ -209,3 +209,22 @@ def test_batch_list_summarises_tastings(authenticated_client, batch_id):
     assert listed["average_score"] == 39.0
     assert listed["last_tasted_on"] == "2026-12-05"
     assert listed["awards"] == ["2nd · Club Comp"]
+
+
+def test_cancel_brew_removes_an_unfinished_batch(authenticated_client, batch_id):
+    response = authenticated_client.delete(f"{LAB}/batches/{batch_id}?reason=Out%20of%20yeast")
+    assert response.status_code == 204, response.text
+    assert authenticated_client.get(f"{LAB}/batches/{batch_id}").status_code == 404
+
+
+@pytest.mark.parametrize("finish", ["packaged", "tasted"])
+def test_cancel_brew_keeps_finished_batches(authenticated_client, batch_id, finish):
+    if finish == "packaged":
+        authenticated_client.patch(f"{LAB}/batches/{batch_id}", json={"packaged_on": "2026-12-01"})
+    else:
+        authenticated_client.post(
+            f"{LAB}/batches/{batch_id}/tastings",
+            json=_sheet(tasted_on="2026-11-30", taster="Ivan"),
+        )
+    assert authenticated_client.delete(f"{LAB}/batches/{batch_id}").status_code == 409
+    assert authenticated_client.get(f"{LAB}/batches/{batch_id}").status_code == 200

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 
 import { apiFetch } from "@/lib/api";
 import { formatGravity, loadGravityUnit, type GravityUnit } from "@/lib/gravity";
 import { TASTER_KEY } from "@/lib/settings";
+import { CancelBrew } from "@/app/components/cancel-brew";
 import {
   SECTIONS,
   draftTotal,
@@ -34,6 +35,7 @@ function today() {
 
 export default function BatchPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const [detail, setDetail] = useState<BatchDetail>();
   const [offFlavors, setOffFlavors] = useState<string[]>([]);
   const [error, setError] = useState("");
@@ -119,6 +121,15 @@ export default function BatchPage() {
           </p>
           {detail.sensory_target?.summary && <p><strong>Target:</strong> {detail.sensory_target.summary}</p>}
           {!batch.packaged_on && <Link className="button-link" href={`/batches/${batch.id}/brew-day`}>Brew day checklist</Link>}
+          {!batch.packaged_on && detail.tastings.length === 0 && (
+            <CancelBrew
+              what="Removes this batch with its brew-day progress and Tilt readings. The recipe is not touched."
+              onConfirm={async (reason) => {
+                await apiFetch(`/lab/batches/${batch.id}?reason=${encodeURIComponent(reason)}`, { method: "DELETE" });
+                router.push("/brews");
+              }}
+            />
+          )}
         </div>
       </section>
 
