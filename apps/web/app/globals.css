@@ -452,3 +452,7 @@ a.stock-line:hover { background:var(--ok-bg); }
   .ion-grid input { padding:3px 4px; font-size:.85rem; }
 }
 .water-table strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* AI diagnosis draft in the recipe editor */
+.alert.ai-draft { background:var(--info-bg); color:var(--info-ink); border:1px solid var(--line); }
+.edit-row.ai-changed { background:var(--ok-bg); border-radius:8px; }
+.ai-tag { display:inline-block; margin-left:6px; border-radius:99px; padding:1px 6px; font-size:.65rem; font-weight:800; letter-spacing:.06em; background:var(--primary); color:var(--on-primary); vertical-align:middle; }
