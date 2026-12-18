@@ -350,3 +350,10 @@ a.batch-card:hover { border-color:var(--primary); }
 .review-summary p { margin:0 0 6px; }.review-text { white-space:pre-wrap; }
 .field-label { color:var(--muted); font-weight:700; font-size:.8rem; }.review-grid-cell { display:grid; gap:2px; }
 .batch-page .compact-hero { margin-bottom:16px; }.batch-page .compact-hero .lede { margin-bottom:8px; }
+
+/* Cancel brew (inline confirm) */
+.cancel-brew { display:grid; gap:8px; padding:12px; margin-bottom:12px; border:1px solid var(--bad-line); background:var(--bad-bg); color:var(--ink); border-radius:12px; max-width:560px; }
+.cancel-brew p { margin:0; }.cancel-brew label { display:grid; gap:4px; font-size:.8rem; font-weight:700; color:var(--muted); }
+.tool-button.danger-solid { background:var(--bad-ink); border-color:var(--bad-ink); color:#fff; }
+.brew-cancel-row { display:flex; justify-content:flex-end; margin:-16px 0 16px; }.brew-cancel-row .cancel-brew { width:100%; }
+.hero .cancel-brew-button,.hero .cancel-brew { margin-top:10px; }.hero .button-link + .cancel-brew-button { margin-left:8px; }

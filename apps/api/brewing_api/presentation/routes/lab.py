@@ -81,6 +81,12 @@ def update_batch(batch_id: uuid.UUID, command: BatchUpdate, db: Db, user: Curren
     return service.update_batch(db, user, batch_id, command)
 
 
+@router.delete("/batches/{batch_id}", status_code=204)
+def cancel_batch(batch_id: uuid.UUID, db: Db, user: CurrentUser, reason: str | None = None):
+    service.cancel_batch(db, user, batch_id, reason)
+    return Response(status_code=204)
+
+
 @router.get("/batches/{batch_id}", response_model=BatchDetail)
 def batch_detail(batch_id: uuid.UUID, db: Db, user: CurrentUser):
     return service.batch_detail(db, user, batch_id)

@@ -507,10 +507,9 @@ export async function assertBrewDayA11y(page: Page, options?: { mobile?: boolean
     await expect(reminders).toHaveAttribute("aria-live", "polite");
   }
   await expect(page.getByRole("status", { name: "Session status" })).toBeVisible();
-  const abort = page.getByRole("button", { name: "Abort session" });
-  if (await abort.isVisible().catch(() => false)) {
-    await expect(page.getByLabel("Abort reason")).toBeVisible();
-    await expect(abort).toBeDisabled();
+  const cancel = page.getByRole("button", { name: "Cancel brew" });
+  if (await cancel.isVisible().catch(() => false)) {
+    await expect(cancel).toBeEnabled();
   }
   const photo = page.getByLabel("Photo");
   if (await photo.isVisible().catch(() => false)) {
