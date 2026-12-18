@@ -29,6 +29,11 @@ export const NAV_ITEMS: Item[] = [
     icon: svg(<><path d="M6 3h12l-1.5 17a1.5 1.5 0 0 1-1.5 1.4H9a1.5 1.5 0 0 1-1.5-1.4z" /><path d="M6.6 9h10.8" /><path d="M12 13.5l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z" /></>),
   },
   {
+    href: "/stock", label: "Stock", short: "Stock",
+    match: (p) => p.startsWith("/stock"),
+    icon: svg(<><path d="M3 8l9-5 9 5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" /><path d="M8 20v-7h8v7M8 16h8" /></>),
+  },
+  {
     href: "/learn", label: "Academy", short: "Academy",
     match: (p) => p.startsWith("/learn"),
     icon: svg(<><path d="M2 9l10-5 10 5-10 5z" /><path d="M6 11v5c3 2 9 2 12 0v-5" /></>),
