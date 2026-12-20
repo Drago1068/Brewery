@@ -22,12 +22,13 @@ import { clientStorage, loadUnits } from "@/lib/settings";
 import { SrmSwatch } from "@/app/components/srm-swatch";
 
 import { AiReview } from "./ai-review";
+import { HistoryTab } from "./history";
 import { FermentTab, MashTab, WaterTab, YeastTab } from "./process-tabs";
 import { RecipeActions } from "./recipe-actions";
 import { StartBrew } from "./start-brew";
 import { TasteTarget } from "./taste-target";
 
-type Tab = "recipe" | "mash" | "ferment" | "water" | "yeast" | "checks" | "batches" | "target" | "ai";
+type Tab = "recipe" | "mash" | "ferment" | "water" | "yeast" | "checks" | "batches" | "history" | "target" | "ai";
 
 /** True on tablets in landscape and desktops, where ingredients sit beside the tabs. */
 function useWide(query = "(min-width: 1000px)") {
@@ -126,6 +127,7 @@ export default function RecipePage() {
     ["yeast", "Yeast"],
     ["checks", problems ? `Checks (${problems})` : "Checks"],
     ["batches", batches.length ? `Batches (${batches.length})` : "Batches"],
+    ["history", "History"],
     ["target", "Target"],
     ["ai", "AI review"],
   ];
@@ -198,6 +200,8 @@ export default function RecipePage() {
           )}
 
           {shown === "ai" && <AiReview versionId={id} />}
+
+          {shown === "history" && <HistoryTab recipeId={design.recipe_id} versionId={id} gravityUnit={gravityUnit} />}
 
           {shown === "target" && <TasteTarget versionId={id} />}
 

@@ -456,3 +456,27 @@ a.stock-line:hover { background:var(--ok-bg); }
 .alert.ai-draft { background:var(--info-bg); color:var(--info-ink); border:1px solid var(--line); }
 .edit-row.ai-changed { background:var(--ok-bg); border-radius:8px; }
 .ai-tag { display:inline-block; margin-left:6px; border-radius:99px; padding:1px 6px; font-size:.65rem; font-weight:800; letter-spacing:.06em; background:var(--primary); color:var(--on-primary); vertical-align:middle; }
+/* Best-batch compare and version history */
+.compare-pick { display:flex; flex-direction:column; gap:4px; font-size:.8rem; font-weight:700; min-width:0; }
+.compare-pick select { max-width:200px; }
+.best-note { background:var(--ok-bg); color:var(--ok-ink); border-radius:10px; padding:8px 12px; font-weight:700; }
+.compare-table { display:grid; gap:1px; background:var(--line); border:1px solid var(--line); border-radius:12px; overflow:hidden; margin:8px 0 12px; }
+.compare-row { display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:10px; background:var(--surface); padding:8px 12px; font-size:.86rem; align-items:center; }
+.compare-row>span:first-child { color:var(--muted); }
+.compare-row.compare-head { background:var(--surface-2); }
+.compare-row.differs>span:not(:first-child) { font-weight:800; }
+.change-list { margin:6px 0 0; padding-left:20px; font-size:.88rem; }
+.change-list li { margin:2px 0; }
+.version-history { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+.vh-item { min-width:0; overflow-wrap:anywhere; border:1px solid var(--line); border-radius:12px; padding:10px 12px; }
+.vh-item.current { border-color:var(--primary); }
+.vh-head { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+.vh-note { margin:4px 0; font-weight:600; }
+.vh-batches { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.batch-chip { border:1px solid var(--line); border-radius:99px; padding:3px 10px; font-size:.8rem; text-decoration:none; color:var(--ink); }
+.batch-chip.best { background:var(--ok-bg); border-color:var(--ok-ink); color:var(--ok-ink); font-weight:700; }
+/* Long version notes must not widen the page on phones */
+.recipe-actions { min-width:0; max-width:100%; grid-template-columns:minmax(0,1fr); }
+.recipe-head > * { min-width:0; }
+.recipe-toolbar select { max-width:100%; min-width:0; width:auto; text-overflow:ellipsis; }
+@media (max-width:600px) { .recipe-toolbar select { width:100%; } }
