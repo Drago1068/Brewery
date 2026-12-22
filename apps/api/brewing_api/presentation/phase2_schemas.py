@@ -334,6 +334,7 @@ class RecipeNewVersionRequest(BaseModel):
     ingredients: list[RecipeIngredientInput] = Field(min_length=1)
     equipment_profile_id: uuid.UUID | None = None
     target_mash_ph: Decimal | None = Field(default=None, ge=4, le=7)
+    apparent_attenuation: Decimal | None = Field(default=None, ge=Decimal("0.3"), le=1)
     mash_steps: list[MashStepInput] | None = Field(default=None, max_length=12)
     fermentation: FermentationInput | None = None
     carbonation: CarbonationInput | None = None
@@ -341,6 +342,16 @@ class RecipeNewVersionRequest(BaseModel):
     water: WaterInput | None = None
     # Set when this edit started from an AI batch diagnosis draft.
     diagnosis_id: uuid.UUID | None = None
+
+
+class RecipeCreateRequest(RecipeDesignCreate):
+    """New recipe from the recipe editor: the designer fields plus the process tabs."""
+
+    mash_steps: list[MashStepInput] | None = Field(default=None, max_length=12)
+    fermentation: FermentationInput | None = None
+    carbonation: CarbonationInput | None = None
+    yeast_starter: YeastStarterInput | None = None
+    water: WaterInput | None = None
 
 
 class RecipeVersionSummary(BaseModel):
@@ -354,6 +365,20 @@ class RecipeVersionSummary(BaseModel):
 class RecipeScaleRequest(BaseModel):
     target_batch_liters: Decimal = Field(gt=0)
     target_equipment_profile_id: uuid.UUID | None = None
+    change_note: str | None = Field(default=None, max_length=500)
+
+
+class RecipePreviewRequest(BaseModel):
+    """Unsaved editor state; answers with the numbers a save would store."""
+
+    equipment_profile_id: uuid.UUID
+    batch_size_liters: Decimal = Field(gt=0)
+    boil_duration_minutes: int = Field(default=60, ge=0, le=360)
+    apparent_attenuation: Decimal | None = Field(default=None, ge=Decimal("0.3"), le=1)
+    carbonation_volumes: Decimal | None = Field(default=None, ge=0, le=6)
+    style_name: str | None = Field(default=None, max_length=160)
+    source_version_id: uuid.UUID | None = None
+    ingredients: list[RecipeIngredientInput] = Field(default_factory=list, max_length=80)
 
 
 class AvailabilityLine(BaseModel):

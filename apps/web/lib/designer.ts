@@ -20,6 +20,8 @@ export type Ingredient = {
   name: string;
   category: string;
   canonical_unit: CanonicalUnit;
+  manufacturer?: string | null;
+  attributes?: Record<string, string | number | null>;
 };
 
 export type DraftLine = {

@@ -253,6 +253,8 @@ def save_new_version(db: Session, user: User, version_id: uuid.UUID, command) ->
             setattr(version, field, getattr(command, field))
     if "target_og" in command.model_fields_set:
         version.target_og = command.target_og
+    if getattr(command, "apparent_attenuation", None) is not None:
+        version.apparent_attenuation = command.apparent_attenuation
     db.add(version)
     db.flush()
     lines: list[RecipeIngredient] = []
