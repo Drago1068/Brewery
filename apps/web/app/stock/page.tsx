@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api";
 import { clientStorage, loadUnits } from "@/lib/settings";
-import { STOCK_TABS, formatPrice, formatStock, keySpecs, stockValue, visibleRows, type StockRow } from "@/lib/stock";
+import { STOCK_TABS, formatPrice, formatStock, keySpecs, lowStock, stockValue, visibleRows, type StockRow } from "@/lib/stock";
 import { InfoTip } from "@/app/components/info-tip";
+
+import { BeerSmithUpload } from "./beersmith-upload";
 
 const PAGE = 100;
 
@@ -21,6 +23,8 @@ export default function StockPage() {
   const [limit, setLimit] = useState(PAGE);
   const [error, setError] = useState("");
   const [units] = useState(() => loadUnits(clientStorage()));
+  const [note, setNote] = useState("");
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     apiFetch<StockRow[]>("/stock")
@@ -29,14 +33,16 @@ export default function StockPage() {
         if (reason instanceof ApiError && reason.status === 401) router.replace("/login");
         else setError("Could not load your inventory.");
       });
-  }, [router]);
+  }, [router, reload]);
 
   if (!rows) return <div className="page-shell compact-page">{error ? <div className="alert error" role="alert">{error}</div> : <p className="muted">Loading inventory…</p>}</div>;
 
+  const low = lowStock(rows);
+  const lowTab = tab === "low";
   const current = STOCK_TABS.find((item) => item.key === tab) ?? STOCK_TABS[0];
-  const inTab = (row: StockRow) => current.categories.includes(row.category);
+  const inTab = (row: StockRow) => (lowTab ? Boolean(row.low) : current.categories.includes(row.category));
   const counts = Object.fromEntries(STOCK_TABS.map((item) => [item.key, rows.filter((row) => item.categories.includes(row.category) && Number(row.on_hand) > 0).length]));
-  const shown = visibleRows(rows.filter(inTab), search, showAll);
+  const shown = lowTab ? (search ? visibleRows(low, search) : low) : visibleRows(rows.filter(inTab), search, showAll);
   const inStock = rows.filter((row) => Number(row.on_hand) > 0);
   const value = stockValue(inStock);
 
@@ -46,13 +52,23 @@ export default function StockPage() {
         <h1>
           Inventory <InfoTip topic="stock" label="inventory" /> <span className="muted">{inStock.length} in stock{value > 0 ? ` · worth $${value.toFixed(0)}` : ""}</span>
         </h1>
+        <BeerSmithUpload onDone={(message) => { setNote(message); setReload((n) => n + 1); }} />
       </div>
+      {note && <p className={note.startsWith("Import failed") ? "field-error" : "ok-text"} role="status">{note}</p>}
+      {low.length > 0 && !lowTab && (
+        <button type="button" className="low-banner" onClick={() => { setTab("low"); setLimit(PAGE); }}>
+          {low.length} {low.length === 1 ? "ingredient is" : "ingredients are"} at or below the alert level: {low.slice(0, 4).map((row) => row.name).join(", ")}{low.length > 4 ? "…" : ""}. Show them
+        </button>
+      )}
       <div className="tab-bar" role="tablist" aria-label="Ingredient types">
         {STOCK_TABS.map((item) => (
           <button key={item.key} type="button" role="tab" aria-selected={tab === item.key} className={tab === item.key ? "active" : ""} onClick={() => { setTab(item.key); setLimit(PAGE); }}>
             {item.label}{counts[item.key] ? ` ${counts[item.key]}` : ""}
           </button>
         ))}
+        <button type="button" role="tab" aria-selected={lowTab} className={lowTab ? "active" : ""} onClick={() => { setTab("low"); setLimit(PAGE); }}>
+          Low stock{low.length ? ` ${low.length}` : ""}
+        </button>
       </div>
       <div className="list-filters stock-filters">
         <input type="search" placeholder="Find by name or brand" value={search} onChange={(event) => { setSearch(event.target.value); setLimit(PAGE); }} aria-label="Find an ingredient" />
@@ -66,12 +82,12 @@ export default function StockPage() {
         </div>
         {shown.length === 0 && (
           <div className="empty-row">
-            {search ? "No ingredient by that name in this tab." : showAll ? "No ingredients of this type yet." : "Nothing of this type in stock. Tick Whole library to find an ingredient, open it, and tap Receive a lot."}
+            {lowTab ? "Nothing is low. Open an ingredient and tap Low-stock alert to set the amount that should warn you." : search ? "No ingredient by that name in this tab." : showAll ? "No ingredients of this type yet." : "Nothing of this type in stock. Tick Whole library to find an ingredient, open it, and tap Receive a lot."}
           </div>
         )}
         {shown.slice(0, limit).map((row) => (
           <Link key={row.ingredient_id} href={`/stock/${row.ingredient_id}`} className="stock-line">
-            <strong className="name">{row.name}</strong>
+            <strong className="name">{row.name}{row.low && <span className="low-badge">Low</span>}</strong>
             <span className="brand">{row.manufacturer ?? ""}</span>
             <span className="specs">{keySpecs(row, units)}</span>
             <span className={Number(row.on_hand) < 0 ? "num stock-amount low" : Number(row.on_hand) > 0 ? "num stock-amount" : "num muted"}>{formatStock(row.on_hand, row, units)}</span>

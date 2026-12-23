@@ -29,6 +29,7 @@ from brewing_api.platform.time import utc_now
 
 ZERO = Decimal("0")
 BATCH_REFERENCE = "LabBatch"
+REORDER_AT = "reorder_at"
 
 
 def _available(db: Session, user: User, ingredient_ids=None) -> dict[uuid.UUID, Decimal]:
@@ -215,7 +216,15 @@ def _row(ingredient: Ingredient, on_hand: Decimal, price: Decimal | None) -> dic
             k: attributes[k] for k in SPEC_KEYS.get(ingredient.category, ()) if attributes.get(k)
         },
         "price_per_unit": None if price is None else price.quantize(Decimal("0.000001")),
+        "reorder_at": attributes.get(REORDER_AT),
+        "low": is_low(attributes, on_hand),
     }
+
+
+def is_low(attributes: dict, on_hand: Decimal) -> bool:
+    """At or below the reorder level the brewer set (none set: never low)."""
+    level = attributes.get(REORDER_AT)
+    return level is not None and on_hand <= Decimal(str(level))
 
 
 def list_stock(db: Session, user: User) -> list[dict]:
@@ -343,6 +352,12 @@ def update_ingredient(db: Session, user: User, ingredient_id: uuid.UUID, command
         else:
             attributes.pop(key, None)
     ingredient.attributes = attributes
+    if "reorder_at" in command.model_fields_set:
+        if command.reorder_at is None:
+            attributes.pop(REORDER_AT, None)
+        else:
+            attributes[REORDER_AT] = format(command.reorder_at.normalize(), "f")
+        ingredient.attributes = attributes
     if "manufacturer" in command.model_fields_set:
         ingredient.manufacturer = (command.manufacturer or "").strip()[:180] or None
     if "notes" in command.model_fields_set:
@@ -440,19 +455,17 @@ def update_lot(db: Session, user: User, lot_id: uuid.UUID, command) -> dict:
     return ingredient_detail(db, user, lot.ingredient_id)
 
 
-def change_stock(db: Session, user: User, ingredient_id: uuid.UUID, command) -> dict:
-    """mode "count": set on hand to the amount counted; mode "add": add a purchase.
-    A count that is lower comes off the oldest lots first, so lots stay right."""
-    ingredient = _ingredient(db, user, ingredient_id)
-    current = _available(db, user, [ingredient.id])[ingredient.id]
-    if command.mode == "add":
-        kind, quantity, note = "PURCHASE", command.amount, command.note or "Bought"
-    else:
-        kind, quantity, note = "ADJUSTMENT", command.amount - current, command.note or "Counted"
-    if quantity == 0:
-        raise DomainError("Nothing to change: that is already the amount on hand")
-    if command.mode == "add" and quantity <= 0:
-        raise DomainError("Enter how much you bought")
+def adjust_on_hand(
+    db: Session,
+    user: User,
+    ingredient: Ingredient,
+    quantity: Decimal,
+    kind: str,
+    note: str,
+    reference_type: str = "StockPage",
+) -> None:
+    """Record a change of on-hand stock. Anything taken off comes from the oldest
+    lots first, so lots stay right. Does not commit."""
     parts: list[tuple[IngredientLot | None, Decimal]] = [(None, quantity)]
     if quantity < 0:
         parts = [(lot, -part) for lot, part in _take(_open_lots(db, user, ingredient), -quantity)]
@@ -468,11 +481,27 @@ def change_stock(db: Session, user: User, ingredient_id: uuid.UUID, command) -> 
                 transaction_type=kind,
                 quantity=part,
                 unit=ingredient.canonical_unit,
-                reference_type="StockPage",
+                reference_type=reference_type,
                 note=note,
             )
         )
     db.flush()
+
+
+def change_stock(db: Session, user: User, ingredient_id: uuid.UUID, command) -> dict:
+    """mode "count": set on hand to the amount counted; mode "add": add a purchase.
+    A count that is lower comes off the oldest lots first, so lots stay right."""
+    ingredient = _ingredient(db, user, ingredient_id)
+    current = _available(db, user, [ingredient.id])[ingredient.id]
+    if command.mode == "add":
+        kind, quantity, note = "PURCHASE", command.amount, command.note or "Bought"
+    else:
+        kind, quantity, note = "ADJUSTMENT", command.amount - current, command.note or "Counted"
+    if quantity == 0:
+        raise DomainError("Nothing to change: that is already the amount on hand")
+    if command.mode == "add" and quantity <= 0:
+        raise DomainError("Enter how much you bought")
+    adjust_on_hand(db, user, ingredient, quantity, kind, note)
     audit(db, user.id, "STOCK_CHANGED", "Ingredient", ingredient.id, {"mode": kind})
     db.commit()
     return _row(ingredient, current + quantity, _price(ingredient, _unit_prices(db, user)))

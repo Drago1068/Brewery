@@ -86,6 +86,7 @@ export default function IngredientPage() {
   const [units] = useState(() => loadUnits(clientStorage()));
   const [panel, setPanel] = useState<"count" | "receive" | "specs" | string>();
   const [count, setCount] = useState("");
+  const [alertAt, setAlertAt] = useState("");
   const [lotForm, setLotForm] = useState<LotForm>(emptyLot);
   const [brand, setBrand] = useState("");
   const [notes, setNotes] = useState("");
@@ -111,6 +112,7 @@ export default function IngredientPage() {
     if (!item) return;
     setFormError("");
     setPanel(next);
+    if (next === "alert") setAlertAt(item.reorder_at ? fromCanonical(item.reorder_at, item, units) : "");
     if (next === "count") setCount(Number(item.on_hand) > 0 ? fromCanonical(item.on_hand, item, units) : "");
     if (next === "receive") setLotForm({ ...emptyLot(), hop_alpha_acid_percent: isHop ? (item.specs?.alpha_acid_percent ?? "") : "" });
     if (next === "specs") {
@@ -167,6 +169,12 @@ export default function IngredientPage() {
   const saveLot = (event: FormEvent, lotId: string) => {
     event.preventDefault();
     run(() => apiFetch<IngredientDetail>(`/stock/lots/${lotId}`, { method: "PATCH", body: JSON.stringify(lotBody(lotForm)) }));
+  };
+
+  const saveAlert = (event: FormEvent, remove = false) => {
+    event.preventDefault();
+    const level = remove || !alertAt.trim() ? null : toCanonical(alertAt, item, units);
+    run(() => apiFetch<IngredientDetail>(`/stock/${id}`, { method: "PATCH", body: JSON.stringify({ reorder_at: level }) }));
   };
 
   const saveSpecs = (event: FormEvent) => {
@@ -260,13 +268,31 @@ export default function IngredientPage() {
         <div><span>In stock</span><strong className={Number(item.on_hand) < 0 ? "low" : ""}>{formatStock(item.on_hand, item, units)}</strong></div>
         <div><span>Price</span><strong>{formatPrice(item.price_per_unit, item, units) || "—"}</strong></div>
         <div><span>Lots open</span><strong>{openLots.length}</strong></div>
+        <div><span>Alert at<InfoTip topic="lowStock" label="low-stock alert" /></span><strong className={item.low ? "low" : ""}>{item.reorder_at ? formatStock(item.reorder_at, item, units) : "—"}</strong></div>
       </div>
 
       <div className="button-row stock-actions">
         <button type="button" className="tool-button primary-tool" onClick={() => open("receive")}>Receive a lot</button>
         <button type="button" className="tool-button" onClick={() => open("count")}>Count</button>
         <button type="button" className="tool-button" onClick={() => open("specs")}>Edit details</button>
+        <button type="button" className="tool-button" onClick={() => open("alert")}>Low-stock alert</button>
       </div>
+      {item.low && <p className="field-error" role="status">Low: {formatStock(item.on_hand, item, units)} left, alert at {formatStock(item.reorder_at ?? "0", item, units)}.</p>}
+
+      {panel === "alert" && (
+        <form className="card stock-form" onSubmit={saveAlert}>
+          <label className="stock-input">
+            <input autoFocus inputMode="decimal" value={alertAt} onChange={(event) => setAlertAt(event.target.value)} aria-label={`Warn at ${unit.label}`} />
+            <span>{unit.label}: warn when stock is at or below this</span>
+          </label>
+          <div className="button-row">
+            <button className="tool-button primary-tool" disabled={busy}>Save alert</button>
+            {item.reorder_at && <button type="button" className="tool-button" disabled={busy} onClick={(event) => saveAlert(event, true)}>Remove alert</button>}
+            <button type="button" className="tool-button" onClick={() => setPanel(undefined)}>Cancel</button>
+            {formError && <p className="field-error" role="alert">{formError}</p>}
+          </div>
+        </form>
+      )}
 
       {panel === "count" && (
         <form className="card stock-form" onSubmit={saveCount}>

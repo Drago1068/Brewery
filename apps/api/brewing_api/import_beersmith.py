@@ -83,6 +83,7 @@ def main(argv: list[str] | None = None) -> int:
         f"Inventory: {catalog.opening_lots} lots in stock, "
         f"worth ${catalog.inventory_value:.2f} at BeerSmith prices"
     )
+    print(f"Inventory amounts changed in BeerSmith, counted to match: {catalog.inventory_updated}")
     for warning in catalog.warnings:
         print(f"Note: {warning}")
     for skipped in report.recipes_skipped:

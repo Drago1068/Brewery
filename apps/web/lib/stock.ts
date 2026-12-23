@@ -10,6 +10,9 @@ export type StockRow = {
   manufacturer?: string | null;
   specs?: Record<string, string>;
   price_per_unit?: string | null;
+  /** Low-stock alert level in the ingredient's own unit. */
+  reorder_at?: string | null;
+  low?: boolean;
 };
 export type LotUse = { lot_code: string; amount: string };
 export type BatchStockLine = StockRow & { needed: string; short: string; taken: string; lots?: LotUse[] };
@@ -207,4 +210,34 @@ export function shoppingList(lines: BatchStockLine[], system: UnitSystem): strin
     .filter((line) => Number(line.short) > 0)
     .map((line) => `${formatStock(line.short, line, system)} ${line.name}`)
     .join("\n");
+}
+
+/** Ingredients at or below their low-stock alert level, lowest share first. */
+export function lowStock(rows: StockRow[]): StockRow[] {
+  return rows
+    .filter((row) => row.low)
+    .sort((a, b) => Number(a.on_hand) / (Number(a.reorder_at) || 1) - Number(b.on_hand) / (Number(b.reorder_at) || 1));
+}
+
+export type BeerSmithImportResult = {
+  files: string[];
+  ingredients_created: number;
+  ingredients_described: number;
+  opening_lots: number;
+  inventory_updated: number;
+  inventory_cleared?: number;
+  inventory_value: string;
+  warnings: string[];
+};
+
+/** One line on what a BeerSmith library import changed. */
+export function beerSmithSummary(result: BeerSmithImportResult): string {
+  const parts = [
+    `Read ${result.files.map((name) => name.replace(".bsmx", "")).join(", ")}`,
+    `${result.inventory_updated} amount${result.inventory_updated === 1 ? "" : "s"} updated from BeerSmith`,
+    `${result.opening_lots} new in stock`,
+  ];
+  if (result.inventory_cleared) parts.push(`${result.inventory_cleared} no longer in BeerSmith, set to zero`);
+  if (result.ingredients_created) parts.push(`${result.ingredients_created} new ingredient${result.ingredients_created === 1 ? "" : "s"}`);
+  return `${parts.join(" · ")}.`;
 }

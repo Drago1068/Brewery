@@ -219,3 +219,60 @@ def test_ingredient_details_and_specs(authenticated_client):
         r for r in authenticated_client.get(f"{API}/stock").json() if r["name"] == "Cascade"
     )
     assert listed["manufacturer"] == "Yakima Chief"
+
+
+def test_reorder_level_marks_low_stock(authenticated_client):
+    _equipment, _location, (_malt, hop, _yeast) = create_foundation(authenticated_client)
+    url = f"{API}/stock/{hop['id']}"
+    authenticated_client.post(url, json={"mode": "count", "amount": "100"})
+    body = authenticated_client.patch(url, json={"reorder_at": "200"}).json()
+    assert body["reorder_at"] == "200" and body["low"] is True
+    authenticated_client.post(url, json={"mode": "add", "amount": "500"})
+    row = next(r for r in authenticated_client.get(f"{API}/stock").json() if r["name"] == "Cascade")
+    assert row["low"] is False
+    cleared = authenticated_client.patch(url, json={"reorder_at": None}).json()
+    assert cleared["reorder_at"] is None and cleared["low"] is False
+    assert authenticated_client.patch(url, json={"reorder_at": "-1"}).status_code == 422
+
+
+def test_beersmith_library_upload_by_file_or_zip(authenticated_client):
+    import base64
+    import io
+    import zipfile
+
+    from test_beersmith_catalog import GRAIN, HOPS
+
+    def encoded(raw: bytes) -> str:
+        return base64.b64encode(raw).decode()
+
+    url = f"{API}/stock/beersmith-import"
+    first = authenticated_client.post(
+        url, json={"files": [{"name": "my grains.bsmx", "content_base64": encoded(GRAIN.encode())}]}
+    )
+    assert first.status_code == 200, first.text
+    assert first.json()["files"] == ["Grain.bsmx"]
+    assert first.json()["opening_lots"] == 1
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("BeerSmith3/Grain.bsmx", GRAIN.replace("800.0", "100.0"))
+        archive.writestr("BeerSmith3/Hops.bsmx", HOPS)
+    second = authenticated_client.post(
+        url, json={"files": [{"name": "backup.zip", "content_base64": encoded(buffer.getvalue())}]}
+    ).json()
+    assert second["files"] == ["Grain.bsmx", "Hops.bsmx"]
+    assert (second["inventory_updated"], second["opening_lots"]) == (1, 1)
+
+    junk = authenticated_client.post(
+        url, json={"files": [{"name": "notes.txt", "content_base64": encoded(b"hello")}]}
+    )
+    assert junk.status_code == 400
+    evil = authenticated_client.post(
+        url,
+        json={
+            "files": [
+                {"name": "x.bsmx", "content_base64": encoded(b'<!DOCTYPE x [<!ENTITY a "b">]>')}
+            ]
+        },
+    )
+    assert evil.status_code == 400

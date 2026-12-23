@@ -74,3 +74,17 @@ describe("stock", () => {
     expect(historySign({ kind: "ADJUSTMENT", quantity: "-5" })).toBe(-5);
   });
 });
+
+describe("low stock and BeerSmith import", () => {
+  it("lists low items, emptiest first", async () => {
+    const { lowStock } = await import("./stock");
+    const row = (name: string, on_hand: string, reorder_at: string | null, low: boolean) => ({ ingredient_id: name, name, category: "HOP", unit: "g" as const, on_hand, reorder_at, low });
+    expect(lowStock([row("a", "90", "100", true), row("b", "10", "100", true), row("c", "500", "100", false)]).map((r) => r.name)).toEqual(["b", "a"]);
+  });
+
+  it("summarises an import", async () => {
+    const { beerSmithSummary } = await import("./stock");
+    expect(beerSmithSummary({ files: ["Grain.bsmx", "Hops.bsmx"], ingredients_created: 1, ingredients_described: 0, opening_lots: 2, inventory_updated: 5, inventory_value: "0", warnings: [] }))
+      .toBe("Read Grain, Hops · 5 amounts updated from BeerSmith · 2 new in stock · 1 new ingredient.");
+  });
+});
