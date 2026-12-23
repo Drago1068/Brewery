@@ -26,6 +26,8 @@ class IngredientUpdate(BaseModel):
     manufacturer: str | None = Field(default=None, max_length=180)
     notes: str | None = Field(default=None, max_length=4000)
     specs: dict[str, str | None] = Field(default_factory=dict, max_length=20)
+    source: str | None = Field(default=None, max_length=180)
+    location: str | None = Field(default=None, max_length=160)
     # Low-stock alert level in the ingredient's own unit; null removes it.
     reorder_at: Decimal | None = Field(default=None, ge=0, le=Decimal("10000000"))
 
@@ -36,6 +38,7 @@ class LotReceive(BaseModel):
 
     amount: Decimal = Field(gt=0, le=Decimal("10000000"))
     supplier: str | None = Field(default=None, max_length=180)
+    location: str | None = Field(default=None, max_length=160)
     lot_code: str | None = Field(default=None, max_length=160)
     purchase_date: date | None = None
     cost: Decimal | None = Field(default=None, ge=0, le=Decimal("1000000"))
@@ -48,6 +51,7 @@ class LotReceive(BaseModel):
 
 class LotUpdate(BaseModel):
     supplier: str | None = Field(default=None, max_length=180)
+    location: str | None = Field(default=None, max_length=160)
     purchase_date: date | None = None
     cost: Decimal | None = Field(default=None, ge=0, le=Decimal("1000000"))
     best_by_date: date | None = None
@@ -55,6 +59,34 @@ class LotUpdate(BaseModel):
     yeast_manufactured_date: date | None = None
     yeast_expiration_date: date | None = None
     notes: str | None = Field(default=None, max_length=4000)
+
+
+class IngredientNew(BaseModel):
+    """A library ingredient; `lot` is what is already on the shelf."""
+
+    name: str = Field(min_length=1, max_length=180)
+    category: Literal["FERMENTABLE", "HOP", "YEAST", "MISCELLANEOUS", "WATER_ADDITION"]
+    unit: Literal["g", "L", "each"] | None = None
+    manufacturer: str | None = Field(default=None, max_length=180)
+    source: str | None = Field(default=None, max_length=180)
+    location: str | None = Field(default=None, max_length=160)
+    notes: str | None = Field(default=None, max_length=4000)
+    specs: dict[str, str | None] = Field(default_factory=dict, max_length=20)
+    lot: LotReceive | None = None
+
+
+class PurchaseLine(LotReceive):
+    ingredient_id: uuid.UUID
+
+
+class Purchase(BaseModel):
+    supplier: str | None = Field(default=None, max_length=180)
+    purchase_date: date | None = None
+    lines: list[PurchaseLine] = Field(min_length=1, max_length=100)
+
+
+class PlaceName(BaseModel):
+    name: str = Field(min_length=1, max_length=160)
 
 
 class UploadedFile(BaseModel):
@@ -76,6 +108,52 @@ def beersmith_import(command: BeerSmithUpload, db: Db, user: CurrentUser) -> dic
 @router.get("/stock")
 def list_stock(db: Db, user: CurrentUser) -> list[dict]:
     return service.list_stock(db, user)
+
+
+@router.get("/stock/options")
+def options(db: Db, user: CurrentUser) -> dict:
+    return service.options(db, user)
+
+
+@router.post("/stock/ingredients", status_code=201)
+def create_ingredient(command: IngredientNew, db: Db, user: CurrentUser) -> dict:
+    return service.create_ingredient(db, user, command)
+
+
+@router.post("/stock/purchases", status_code=201)
+def record_purchase(command: Purchase, db: Db, user: CurrentUser) -> dict:
+    return service.record_purchase(db, user, command)
+
+
+@router.get("/stock/places")
+def list_places(db: Db, user: CurrentUser) -> list[dict]:
+    return service.list_places(db, user)
+
+
+@router.post("/stock/places", status_code=201)
+def add_place(command: PlaceName, db: Db, user: CurrentUser) -> list[dict]:
+    return service.add_place(db, user, command.name)
+
+
+@router.patch("/stock/places/{place_id}")
+def rename_place(place_id: uuid.UUID, command: PlaceName, db: Db, user: CurrentUser) -> list[dict]:
+    return service.rename_place(db, user, place_id, command.name)
+
+
+@router.delete("/stock/places/{place_id}")
+def remove_place(place_id: uuid.UUID, db: Db, user: CurrentUser) -> list[dict]:
+    return service.remove_place(db, user, place_id)
+
+
+@router.get("/stock/brewable")
+def brewable_recipes(db: Db, user: CurrentUser) -> list[dict]:
+    """The brewer's recipes ranked by how little there is to buy."""
+    return service.brewable_recipes(db, user)
+
+
+@router.get("/recipe-versions/{version_id}/stock")
+def recipe_stock(version_id: uuid.UUID, db: Db, user: CurrentUser) -> dict:
+    return service.recipe_stock(db, user, version_id)
 
 
 @router.get("/stock/{ingredient_id}")

@@ -20,9 +20,15 @@ from sqlalchemy.orm import Session
 from brewing_api.application.errors import ConflictError, DomainError, NotFoundError
 from brewing_api.application.events import audit
 from brewing_api.application.lab import _owned_batch
+from brewing_api.application.recipe_rating import recipe_ratings
+from brewing_api.application.recipes import get_owned_version, list_owned_recipes
 from brewing_api.domain.identity.models import User
 from brewing_api.domain.ingredients.models import Ingredient, IngredientLot, Supplier
-from brewing_api.domain.inventory.models import InventoryReservation, InventoryTransaction
+from brewing_api.domain.inventory.models import (
+    InventoryLocation,
+    InventoryReservation,
+    InventoryTransaction,
+)
 from brewing_api.domain.lab.models import LabBatch
 from brewing_api.domain.recipes.models import RecipeIngredient
 from brewing_api.platform.time import utc_now
@@ -159,8 +165,8 @@ SPEC_KEYS = {
         "alcohol_tolerance_percent",
         "best_for",
     ),
-    "WATER_ADDITION": ("use_for",),
-    "MISCELLANEOUS": ("use_for",),
+    "WATER_ADDITION": ("type", "strength_percent", "use_for"),
+    "MISCELLANEOUS": ("type", "use_for"),
 }
 # Specs the recipe calculations read; they must stay numbers.
 NUMERIC_SPECS = {
@@ -179,7 +185,12 @@ NUMERIC_SPECS = {
     "min_temperature_c",
     "max_temperature_c",
     "alcohol_tolerance_percent",
+    "strength_percent",
 }
+# Pure sucrose gives 46 points per pound per gallon, so yield % converts to potential.
+SUCROSE_PPG = Decimal("46")
+# How each type is measured; other types let the brewer choose.
+FIXED_UNITS = {"FERMENTABLE": "g", "ADJUNCT": "g", "HOP": "g", "YEAST": "each"}
 
 
 def _unit_prices(db: Session, user: User) -> dict[uuid.UUID, Decimal]:
@@ -203,7 +214,71 @@ def _price(ingredient: Ingredient, prices: dict) -> Decimal | None:
     return Decimal(str(value)) if value else None
 
 
-def _row(ingredient: Ingredient, on_hand: Decimal, price: Decimal | None) -> dict:
+def _names(db: Session, user: User, model) -> dict[uuid.UUID, str]:
+    return {r.id: r.name for r in db.scalars(select(model).where(model.owner_id == user.id))}
+
+
+def _sources(db: Session, user: User) -> dict[uuid.UUID, str]:
+    """Where each ingredient is bought: the usual source, else the latest lot's supplier."""
+    rows = db.execute(
+        select(IngredientLot.ingredient_id, Supplier.name)
+        .join(Supplier, Supplier.id == IngredientLot.supplier_id)
+        .where(IngredientLot.owner_id == user.id)
+        .order_by(IngredientLot.purchase_date.asc().nulls_first(), IngredientLot.created_at)
+    )
+    sources = {ingredient_id: name for ingredient_id, name in rows}
+    usual = db.execute(
+        select(Ingredient.id, Supplier.name)
+        .join(Supplier, Supplier.id == Ingredient.supplier_id)
+        .where(Ingredient.owner_id == user.id)
+    )
+    sources.update({ingredient_id: name for ingredient_id, name in usual})
+    return sources
+
+
+def _places(db: Session, user: User, available: dict) -> dict[uuid.UUID, list[str]]:
+    """Storage places per ingredient. Lots without their own place, and stock outside
+    any lot, are in the ingredient's usual place."""
+    names = _names(db, user, InventoryLocation)
+    if not names:
+        return {}
+    usual = {
+        ingredient_id: location_id
+        for ingredient_id, location_id in db.execute(
+            select(Ingredient.id, Ingredient.location_id).where(Ingredient.owner_id == user.id)
+        )
+    }
+    elsewhere = db.execute(
+        select(
+            IngredientLot.ingredient_id,
+            IngredientLot.location_id,
+            func.sum(InventoryTransaction.quantity * _signed()),
+        )
+        .join(InventoryTransaction, InventoryTransaction.ingredient_lot_id == IngredientLot.id)
+        .where(IngredientLot.owner_id == user.id, IngredientLot.location_id.is_not(None))
+        .group_by(IngredientLot.ingredient_id, IngredientLot.location_id)
+    )
+    away: dict[uuid.UUID, dict] = defaultdict(dict)
+    for ingredient_id, location_id, amount in elsewhere:
+        if amount and amount > 0:
+            away[ingredient_id][location_id] = Decimal(amount)
+    result: dict[uuid.UUID, list[str]] = {}
+    for ingredient_id, location_id in usual.items():
+        others = away.get(ingredient_id, {})
+        places = set(others)
+        if location_id and (not others or available[ingredient_id] > sum(others.values(), ZERO)):
+            places.add(location_id)
+        result[ingredient_id] = sorted(names[p] for p in places if p in names)
+    return result
+
+
+def _row(
+    ingredient: Ingredient,
+    on_hand: Decimal,
+    price: Decimal | None,
+    source: str | None = None,
+    places: list[str] | None = None,
+) -> dict:
     attributes = ingredient.attributes or {}
     return {
         "ingredient_id": ingredient.id,
@@ -212,6 +287,8 @@ def _row(ingredient: Ingredient, on_hand: Decimal, price: Decimal | None) -> dic
         "unit": ingredient.canonical_unit,
         "on_hand": on_hand,
         "manufacturer": ingredient.manufacturer,
+        "source": source,
+        "locations": places or [],
         "specs": {
             k: attributes[k] for k in SPEC_KEYS.get(ingredient.category, ()) if attributes.get(k)
         },
@@ -236,7 +313,23 @@ def list_stock(db: Session, user: User) -> list[dict]:
         .where(Ingredient.owner_id == user.id)
         .order_by(Ingredient.category, Ingredient.name)
     )
-    return [_row(i, available[i.id], _price(i, prices)) for i in ingredients]
+    sources = _sources(db, user)
+    places = _places(db, user, available)
+    return [
+        _row(i, available[i.id], _price(i, prices), sources.get(i.id), places.get(i.id))
+        for i in ingredients
+    ]
+
+
+def _single_row(db: Session, user: User, ingredient: Ingredient) -> dict:
+    available = _available(db, user)
+    return _row(
+        ingredient,
+        available[ingredient.id],
+        _price(ingredient, _unit_prices(db, user)),
+        _sources(db, user).get(ingredient.id),
+        _places(db, user, available).get(ingredient.id),
+    )
 
 
 def _ingredient(db: Session, user: User, ingredient_id: uuid.UUID) -> Ingredient:
@@ -251,11 +344,9 @@ def _ingredient(db: Session, user: User, ingredient_id: uuid.UUID) -> Ingredient
 def ingredient_detail(db: Session, user: User, ingredient_id: uuid.UUID) -> dict:
     """One ingredient: description, specs, lots with what is left, and history."""
     ingredient = _ingredient(db, user, ingredient_id)
-    on_hand = _available(db, user, [ingredient.id])[ingredient.id]
     remaining = _lot_remaining(db, user, [ingredient.id])
-    suppliers = {
-        s.id: s.name for s in db.scalars(select(Supplier).where(Supplier.owner_id == user.id))
-    }
+    suppliers = _names(db, user, Supplier)
+    locations = _names(db, user, InventoryLocation)
     lots = list(
         db.scalars(
             select(IngredientLot)
@@ -283,7 +374,7 @@ def ingredient_detail(db: Session, user: User, ingredient_id: uuid.UUID) -> dict
             .limit(50)
         )
     )
-    row = _row(ingredient, on_hand, _price(ingredient, _unit_prices(db, user)))
+    row = _single_row(db, user, ingredient)
     row["specs"] = {
         k: v
         for k, v in (ingredient.attributes or {}).items()
@@ -292,13 +383,17 @@ def ingredient_detail(db: Session, user: User, ingredient_id: uuid.UUID) -> dict
     return {
         **row,
         "notes": ingredient.notes,
-        "suppliers": sorted(set(suppliers.values()), key=str.lower),
+        "suppliers": sorted(suppliers.values(), key=str.lower),
+        "all_locations": sorted(locations.values(), key=str.lower),
+        "usual_source": suppliers.get(ingredient.supplier_id),
+        "usual_location": locations.get(ingredient.location_id),
         "spec_keys": list(SPEC_KEYS.get(ingredient.category, ())),
         "lots": [
             {
                 "id": lot.id,
                 "lot_code": lot.lot_code,
                 "supplier": suppliers.get(lot.supplier_id),
+                "location": locations.get(lot.location_id or ingredient.location_id),
                 "purchase_date": lot.purchase_date,
                 "received_quantity": lot.received_quantity,
                 "remaining": remaining.get(lot.id, ZERO),
@@ -328,29 +423,102 @@ def ingredient_detail(db: Session, user: User, ingredient_id: uuid.UUID) -> dict
     }
 
 
-def update_ingredient(db: Session, user: User, ingredient_id: uuid.UUID, command) -> dict:
-    """Brand, description and specs. Specs merge into what is there; blank removes one."""
-    ingredient = _ingredient(db, user, ingredient_id)
-    allowed = set(SPEC_KEYS.get(ingredient.category, ()))
-    attributes = dict(ingredient.attributes or {})
-    for key, value in (command.specs or {}).items():
+def _apply_specs(category: str, attributes: dict, specs: dict) -> dict:
+    """Specs merged into what is there; blank removes one. Numbers are checked because
+    recipe calculations read them."""
+    allowed = set(SPEC_KEYS.get(category, ()))
+    attributes = dict(attributes)
+    for key, value in specs.items():
         if key not in allowed:
             raise DomainError(f"{key} is not a spec for this kind of ingredient", 422)
         value = (value or "").strip()
         if key in NUMERIC_SPECS and value:
+            label = key.replace("_", " ").replace("percent", "%")
             try:
                 number = Decimal(value)
             except ArithmeticError as exc:
-                raise DomainError(f"{key.replace('_', ' ')} must be a number", 422) from exc
-            if number < 0:
-                raise DomainError(f"{key.replace('_', ' ')} can't be negative", 422)
+                raise DomainError(f"{label} must be a number", 422) from exc
+            if not number.is_finite():
+                raise DomainError(f"{label} must be a number", 422)
+            if number < 0 and not key.endswith("_temperature_c"):
+                raise DomainError(f"{label} can't be negative", 422)
+            if key.endswith("_percent") and number > 100:
+                raise DomainError(f"{label} can't be over 100", 422)
+            if key == "potential_ppg" and not 1 <= number <= 60:
+                raise DomainError("potential must be between 1 and 60 ppg", 422)
             value = format(number.normalize(), "f")
         if value:
             attributes[key] = value[:200]
-        elif key in ("potential_ppg", "alpha_acid_percent"):
+        elif key in ("potential_ppg", "alpha_acid_percent") and key in attributes:
             raise DomainError("Recipes need this number, so it can't be blank", 422)
         else:
             attributes.pop(key, None)
+    return attributes
+
+
+def create_ingredient(db: Session, user: User, command) -> dict:
+    """A new library ingredient, with what is already on the shelf as its first lot."""
+    name = command.name.strip()
+    if not name:
+        raise DomainError("Give the ingredient a name", 422)
+    clash = db.scalar(
+        select(Ingredient).where(
+            Ingredient.owner_id == user.id, func.lower(Ingredient.name) == name.lower()
+        )
+    )
+    if clash is not None:
+        raise ConflictError(
+            f"{clash.name} is already in your library. If this one is from another maker, "
+            "put the brand in the name.",
+            "INGREDIENT_EXISTS",
+        )
+    unit = FIXED_UNITS.get(command.category, command.unit)
+    if unit is None:
+        raise DomainError("Choose how it is measured", 422)
+    attributes = _apply_specs(command.category, {}, command.specs)
+    if command.category == "FERMENTABLE" and "potential_ppg" not in attributes:
+        if "yield_percent" not in attributes:
+            raise DomainError("Enter the potential (ppg) or the yield %; recipes need one", 422)
+        potential = Decimal(attributes["yield_percent"]) * SUCROSE_PPG / 100
+        attributes = _apply_specs(
+            command.category, attributes, {"potential_ppg": str(potential.quantize(Decimal("0.1")))}
+        )
+    if command.category == "FERMENTABLE":
+        attributes.setdefault("color_lovibond", "0")
+    if command.category == "HOP" and "alpha_acid_percent" not in attributes:
+        raise DomainError("Enter the alpha acid %; recipes need it for IBU", 422)
+    supplier = _supplier(db, user, command.source)
+    location = _location(db, user, command.location)
+    ingredient = Ingredient(
+        owner_id=user.id,
+        name=name,
+        category=command.category,
+        manufacturer=(command.manufacturer or "").strip() or None,
+        canonical_unit=unit,
+        attributes=attributes,
+        notes=(command.notes or "").strip() or None,
+        supplier_id=supplier.id if supplier else None,
+        location_id=location.id if location else None,
+    )
+    db.add(ingredient)
+    db.flush()
+    audit(db, user.id, "INGREDIENT_CREATED", "Ingredient", ingredient.id)
+    if command.lot is not None:
+        lot = command.lot.model_copy(
+            update={
+                "supplier": command.lot.supplier or command.source,
+                "location": command.lot.location or command.location,
+            }
+        )
+        _add_lot(db, user, ingredient, lot)
+    db.commit()
+    return ingredient_detail(db, user, ingredient.id)
+
+
+def update_ingredient(db: Session, user: User, ingredient_id: uuid.UUID, command) -> dict:
+    """Brand, source, storage place, description and specs."""
+    ingredient = _ingredient(db, user, ingredient_id)
+    attributes = _apply_specs(ingredient.category, ingredient.attributes or {}, command.specs or {})
     ingredient.attributes = attributes
     if "reorder_at" in command.model_fields_set:
         if command.reorder_at is None:
@@ -360,6 +528,12 @@ def update_ingredient(db: Session, user: User, ingredient_id: uuid.UUID, command
         ingredient.attributes = attributes
     if "manufacturer" in command.model_fields_set:
         ingredient.manufacturer = (command.manufacturer or "").strip()[:180] or None
+    if "source" in command.model_fields_set:
+        supplier = _supplier(db, user, command.source)
+        ingredient.supplier_id = supplier.id if supplier else None
+    if "location" in command.model_fields_set:
+        location = _location(db, user, command.location)
+        ingredient.location_id = location.id if location else None
     if "notes" in command.model_fields_set:
         ingredient.notes = (command.notes or "").strip()[:4000] or None
     audit(db, user.id, "INGREDIENT_UPDATED", "Ingredient", ingredient.id)
@@ -367,36 +541,65 @@ def update_ingredient(db: Session, user: User, ingredient_id: uuid.UUID, command
     return ingredient_detail(db, user, ingredient.id)
 
 
-def _supplier(db: Session, user: User, name: str | None) -> Supplier | None:
-    name = (name or "").strip()[:180]
+def _by_name(db: Session, user: User, model, name: str | None, limit: int):
+    """The brewer's supplier or storage place by that name (any case), made if new."""
+    name = (name or "").strip()[:limit]
     if not name:
         return None
-    supplier = db.scalar(
-        select(Supplier).where(Supplier.owner_id == user.id, Supplier.name == name)
+    row = db.scalar(
+        select(model)
+        .where(model.owner_id == user.id, func.lower(model.name) == name.lower())
+        .order_by(model.created_at)
+        .limit(1)
     )
-    if supplier is None:
-        supplier = Supplier(owner_id=user.id, name=name)
-        db.add(supplier)
+    if row is None:
+        row = model(owner_id=user.id, name=name)
+        db.add(row)
         db.flush()
-    return supplier
+    return row
 
 
-def receive_lot(db: Session, user: User, ingredient_id: uuid.UUID, command) -> dict:
-    """A purchase as a lot: where from, what it cost, dates and quality notes."""
-    ingredient = _ingredient(db, user, ingredient_id)
+def _supplier(db: Session, user: User, name: str | None) -> Supplier | None:
+    return _by_name(db, user, Supplier, name, 180)
+
+
+def _location(db: Session, user: User, name: str | None) -> InventoryLocation | None:
+    return _by_name(db, user, InventoryLocation, name, 160)
+
+
+def _place_lot(ingredient: Ingredient, lot: IngredientLot, location) -> None:
+    """The first place used becomes the ingredient's usual place; a lot only keeps its
+    own when it is somewhere else, so moving the usual place moves the rest."""
+    if location is not None and ingredient.location_id is None:
+        ingredient.location_id = location.id
+    own = location is not None and location.id != ingredient.location_id
+    lot.location_id = location.id if own else None
+
+
+def _free_lot_code(db: Session, user: User, day: date) -> str:
+    stamp = day.isoformat()
+    used = set(
+        db.scalars(
+            select(IngredientLot.lot_code).where(
+                IngredientLot.owner_id == user.id, IngredientLot.lot_code.like(f"{stamp}%")
+            )
+        )
+    )
+    number = len(used) + 1
+    while f"{stamp}-{number}" in used:
+        number += 1
+    return f"{stamp}-{number}"
+
+
+def _add_lot(db: Session, user: User, ingredient: Ingredient, command) -> IngredientLot:
+    """One lot and its PURCHASE in the ledger. Does not commit."""
     if command.hop_alpha_acid_percent is not None and ingredient.category != "HOP":
         raise DomainError("Alpha acid is only for hops", 422)
     supplier = _supplier(db, user, command.supplier)
     code = (command.lot_code or "").strip()
     if not code:
-        stamp = (command.purchase_date or utc_now().date()).isoformat()
-        count = db.scalar(
-            select(func.count())
-            .select_from(IngredientLot)
-            .where(IngredientLot.owner_id == user.id, IngredientLot.lot_code.like(f"{stamp}%"))
-        )
-        code = f"{stamp}-{count + 1}"
-    if db.scalar(
+        code = _free_lot_code(db, user, command.purchase_date or utc_now().date())
+    elif db.scalar(
         select(IngredientLot.id).where(
             IngredientLot.owner_id == user.id, IngredientLot.lot_code == code
         )
@@ -417,6 +620,7 @@ def receive_lot(db: Session, user: User, ingredient_id: uuid.UUID, command) -> d
         yeast_expiration_date=command.yeast_expiration_date,
         notes=command.notes,
     )
+    _place_lot(ingredient, lot, _location(db, user, command.location))
     db.add(lot)
     db.flush()
     db.add(
@@ -433,8 +637,126 @@ def receive_lot(db: Session, user: User, ingredient_id: uuid.UUID, command) -> d
         )
     )
     audit(db, user.id, "INGREDIENT_LOT_RECEIVED", "IngredientLot", lot.id)
+    return lot
+
+
+def receive_lot(db: Session, user: User, ingredient_id: uuid.UUID, command) -> dict:
+    """A purchase as a lot: where from, what it cost, dates and quality notes."""
+    ingredient = _ingredient(db, user, ingredient_id)
+    _add_lot(db, user, ingredient, command)
     db.commit()
     return ingredient_detail(db, user, ingredient.id)
+
+
+def record_purchase(db: Session, user: User, command) -> dict:
+    """One shopping trip or order: every line becomes a lot, or none does."""
+    for line in command.lines:
+        ingredient = _ingredient(db, user, line.ingredient_id)
+        received = line.model_copy(
+            update={"supplier": command.supplier, "purchase_date": command.purchase_date}
+        )
+        try:
+            _add_lot(db, user, ingredient, received)
+        except DomainError as exc:
+            db.rollback()
+            raise DomainError(f"{ingredient.name}: {exc.message}", exc.status_code) from exc
+    db.commit()
+    return {
+        "lines": len(command.lines),
+        "total": sum((line.cost or ZERO for line in command.lines), ZERO),
+    }
+
+
+def options(db: Session, user: User) -> dict:
+    """Known sources and storage places, and the fields each ingredient type has."""
+    return {
+        "suppliers": sorted(_names(db, user, Supplier).values(), key=str.lower),
+        "locations": sorted(_names(db, user, InventoryLocation).values(), key=str.lower),
+        "spec_keys": {category: list(keys) for category, keys in SPEC_KEYS.items()},
+    }
+
+
+def list_places(db: Session, user: User) -> list[dict]:
+    """Storage places with how many in-stock ingredients are in each."""
+    available = _available(db, user)
+    counts: dict[str, int] = defaultdict(int)
+    for ingredient_id, names in _places(db, user, available).items():
+        if available[ingredient_id] > 0:
+            for name in names:
+                counts[name] += 1
+    places = db.scalars(
+        select(InventoryLocation)
+        .where(InventoryLocation.owner_id == user.id)
+        .order_by(func.lower(InventoryLocation.name))
+    )
+    return [{"id": p.id, "name": p.name, "in_stock": counts[p.name]} for p in places]
+
+
+def _owned_place(db: Session, user: User, place_id: uuid.UUID) -> InventoryLocation:
+    place = db.scalar(
+        select(InventoryLocation).where(
+            InventoryLocation.id == place_id, InventoryLocation.owner_id == user.id
+        )
+    )
+    if place is None:
+        raise NotFoundError("Storage place not found")
+    return place
+
+
+def _check_place_name(db: Session, user: User, name: str, other_than=None) -> str:
+    name = name.strip()
+    if not name:
+        raise DomainError("Give the place a name", 422)
+    clash = db.scalar(
+        select(InventoryLocation.id).where(
+            InventoryLocation.owner_id == user.id,
+            func.lower(InventoryLocation.name) == name.lower(),
+            InventoryLocation.id != (other_than or uuid.UUID(int=0)),
+        )
+    )
+    if clash is not None:
+        raise ConflictError(f"You already have a place called {name}")
+    return name
+
+
+def add_place(db: Session, user: User, name: str) -> list[dict]:
+    db.add(InventoryLocation(owner_id=user.id, name=_check_place_name(db, user, name)))
+    db.commit()
+    return list_places(db, user)
+
+
+def rename_place(db: Session, user: User, place_id: uuid.UUID, name: str) -> list[dict]:
+    place = _owned_place(db, user, place_id)
+    place.name = _check_place_name(db, user, name, place.id)
+    db.commit()
+    return list_places(db, user)
+
+
+def remove_place(db: Session, user: User, place_id: uuid.UUID) -> list[dict]:
+    """Stock kept there stays in stock, without a place."""
+    place = _owned_place(db, user, place_id)
+    moved = db.scalar(
+        select(InventoryTransaction.id)
+        .where(
+            (InventoryTransaction.location_id == place.id)
+            | (InventoryTransaction.destination_location_id == place.id)
+        )
+        .limit(1)
+    )
+    held = db.scalar(
+        select(InventoryReservation.id).where(InventoryReservation.location_id == place.id).limit(1)
+    )
+    if moved or held:
+        raise ConflictError("Stock history mentions this place, so rename it instead")
+    for model in (Ingredient, IngredientLot):
+        for row in db.scalars(
+            select(model).where(model.owner_id == user.id, model.location_id == place.id)
+        ):
+            row.location_id = None
+    db.flush()
+    db.delete(place)
+    db.commit()
+    return list_places(db, user)
 
 
 def update_lot(db: Session, user: User, lot_id: uuid.UUID, command) -> dict:
@@ -448,6 +770,9 @@ def update_lot(db: Session, user: User, lot_id: uuid.UUID, command) -> dict:
         if key == "supplier":
             supplier = _supplier(db, user, command.supplier)
             lot.supplier_id = supplier.id if supplier else None
+        elif key == "location":
+            ingredient = _ingredient(db, user, lot.ingredient_id)
+            _place_lot(ingredient, lot, _location(db, user, command.location))
         else:
             setattr(lot, key, getattr(command, key))
     audit(db, user.id, "INGREDIENT_LOT_UPDATED", "IngredientLot", lot.id)
@@ -504,7 +829,7 @@ def change_stock(db: Session, user: User, ingredient_id: uuid.UUID, command) -> 
     adjust_on_hand(db, user, ingredient, quantity, kind, note)
     audit(db, user.id, "STOCK_CHANGED", "Ingredient", ingredient.id, {"mode": kind})
     db.commit()
-    return _row(ingredient, current + quantity, _price(ingredient, _unit_prices(db, user)))
+    return _single_row(db, user, ingredient)
 
 
 def _batch_use(db: Session, user: User, batch_id: uuid.UUID) -> dict[tuple, Decimal]:
@@ -526,17 +851,87 @@ def _batch_use(db: Session, user: User, batch_id: uuid.UUID) -> dict[tuple, Deci
     return {(ingredient_id, lot_id): Decimal(total or 0) for ingredient_id, lot_id, total in rows}
 
 
+def _needs(db: Session, version_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[uuid.UUID, Decimal]]:
+    """Per recipe version, the total of each ingredient over all its additions."""
+    needs: dict = defaultdict(lambda: defaultdict(lambda: ZERO))
+    for version_id, ingredient_id, amount in db.execute(
+        select(
+            RecipeIngredient.recipe_version_id,
+            RecipeIngredient.ingredient_id,
+            RecipeIngredient.amount,
+        ).where(RecipeIngredient.recipe_version_id.in_(version_ids))
+    ):
+        needs[version_id][ingredient_id] += amount
+    return needs
+
+
+TYPE_ORDER = {"FERMENTABLE": 0, "ADJUNCT": 0, "HOP": 1, "YEAST": 2}
+
+
+def _need_lines(needed: dict, rows: dict[uuid.UUID, dict]) -> list[dict]:
+    """Needed against on hand, with what the missing part would cost at the last price."""
+    lines = []
+    for ingredient_id, amount in needed.items():
+        row = rows[ingredient_id]
+        short = max(ZERO, amount - max(row["on_hand"], ZERO))
+        price = row["price_per_unit"]
+        lines.append(
+            {
+                **row,
+                "needed": amount,
+                "short": short,
+                "buy_cost": None if price is None else (short * price).quantize(Decimal("0.01")),
+            }
+        )
+    lines.sort(key=lambda line: (TYPE_ORDER.get(line["category"], 3), -line["needed"]))
+    return lines
+
+
+def recipe_stock(db: Session, user: User, version_id: uuid.UUID) -> dict:
+    """What a recipe needs, what is on hand and what to buy, before any batch exists."""
+    version = get_owned_version(db, user, version_id)
+    rows = {row["ingredient_id"]: row for row in list_stock(db, user)}
+    return {"lines": _need_lines(_needs(db, [version.id])[version.id], rows)}
+
+
+def brewable_recipes(db: Session, user: User) -> list[dict]:
+    """The latest version of every recipe, fewest things to buy first, then best rated."""
+    recipes = list_owned_recipes(db, user)
+    needs = _needs(db, [version.id for _, version in recipes])
+    rows = {row["ingredient_id"]: row for row in list_stock(db, user)}
+    ratings = recipe_ratings(db, user)
+    result = []
+    for recipe, version in recipes:
+        if version.id not in needs:
+            continue
+        lines = _need_lines(needs[version.id], rows)
+        to_buy = [line for line in lines if line["short"] > 0]
+        calc = version.calculation_outputs or {}
+        rating = ratings.get(recipe.id)
+        result.append(
+            {
+                "version_id": version.id,
+                "name": recipe.name,
+                "style_name": version.style_name,
+                "batch_size_liters": version.batch_size_liters,
+                "color_srm": calc.get("color_srm_estimate"),
+                "abv_percent": calc.get("abv_percent_estimate"),
+                "rating": rating["stars"] if rating else None,
+                "ingredients": len(lines),
+                "to_buy": to_buy,
+                "buy_cost": sum((line["buy_cost"] or ZERO for line in to_buy), ZERO),
+                "unpriced": sum(1 for line in to_buy if line["buy_cost"] is None),
+            }
+        )
+    result.sort(key=lambda r: (len(r["to_buy"]), -(r["rating"] or 0), r["name"].lower()))
+    return result
+
+
 def batch_stock(db: Session, user: User, batch_id: uuid.UUID) -> dict:
     """What this batch's recipe needs against what is on hand: the shopping list,
     and once taken, which lots went into it."""
     batch = _owned_batch(db, user, batch_id)
-    needed: dict[uuid.UUID, Decimal] = defaultdict(lambda: ZERO)
-    for line in db.scalars(
-        select(RecipeIngredient).where(
-            RecipeIngredient.recipe_version_id == batch.recipe_version_id
-        )
-    ):
-        needed[line.ingredient_id] += line.amount
+    needed = _needs(db, [batch.recipe_version_id])[batch.recipe_version_id]
     ingredients = {
         i.id: i for i in db.scalars(select(Ingredient).where(Ingredient.id.in_(list(needed))))
     }
@@ -575,8 +970,7 @@ def batch_stock(db: Session, user: User, batch_id: uuid.UUID) -> dict:
                 "lots": [part for part in taken_lots if part["lot_code"]],
             }
         )
-    order = {"FERMENTABLE": 0, "HOP": 1, "YEAST": 2}
-    lines.sort(key=lambda line: (order.get(line["category"], 3), -line["needed"]))
+    lines.sort(key=lambda line: (TYPE_ORDER.get(line["category"], 3), -line["needed"]))
     return {"lines": lines, "taken": any(line["taken"] > 0 for line in lines)}
 
 

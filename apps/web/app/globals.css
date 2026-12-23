@@ -205,7 +205,7 @@ input:focus,select:focus { border-color:var(--primary); box-shadow:0 0 0 3px col
 .list-filters { display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
 .list-filters input { flex:1 1 220px; min-height:40px; }.list-filters select { flex:0 1 170px; width:auto; min-height:40px; }
 .recipe-table { display:grid; gap:1px; background:var(--line); border:1px solid var(--line); border-radius:12px; overflow:hidden; margin-bottom:14px; }
-.recipe-row { display:grid; grid-template-columns:minmax(10rem,2.4fr) minmax(7rem,1.6fr) repeat(5,minmax(3.4rem,.6fr)); gap:10px; align-items:center; background:var(--surface); padding:9px 12px; font-size:.9rem; }
+.recipe-row { display:grid; grid-template-columns:minmax(10rem,2.4fr) minmax(7rem,1.6fr) repeat(5,minmax(3.4rem,.6fr)) 7rem; gap:10px; align-items:center; background:var(--surface); padding:9px 12px; font-size:.9rem; }
 a.recipe-row:hover { background:var(--ok-bg); }
 .recipe-row-head { background:var(--surface-2); color:var(--muted); font-size:.74rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; padding:7px 12px; }
 .recipe-row .name small { color:var(--muted); font-weight:600; }.recipe-row .style { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -678,4 +678,39 @@ h1 .info-tip, h2 .info-tip { vertical-align:middle; }
   .bd-tabs { display:grid; grid-template-columns:repeat(4,1fr); overflow:visible; }.bd-tabs button { padding:0 4px; font-size:.85rem; }
   .bd-line .bd-timer { margin-left:0; width:100%; gap:4px; }.bd-timer .tool-button { padding:0 8px; min-width:40px; font-size:.85rem; }.bd-timer>strong { font-size:1.4rem; }
  .brew-day-page .bd-items { columns:1; }
+}
+
+/* Inventory planning: storage and source columns, purchases, what to buy, recipe stars */
+.stock-line { grid-template-columns:minmax(9rem,2fr) minmax(5rem,1fr) minmax(5rem,1fr) minmax(5rem,1fr) minmax(7rem,1.4fr) minmax(5rem,.8fr) minmax(4.5rem,.7fr); }
+.stock-line .source,.stock-line .place { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.stock-vitals { grid-template-columns:repeat(6,1fr); }
+.vitals .text-vital { font-size:.95rem; overflow-wrap:anywhere; }
+.lot-fields .wide { grid-column:1 / -1; }
+.lot-fields select { min-height:44px; }
+.plain-fieldset { border:0; padding:0; margin:0; min-width:0; }.plain-fieldset legend { font-weight:800; font-size:.9rem; padding:0; margin-bottom:6px; }
+.purchase-line { border:1px solid var(--line); border-radius:10px; padding:8px 10px; display:grid; gap:6px; }
+.purchase-name { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+.purchase-more summary { cursor:pointer; color:var(--primary); font-weight:700; font-size:.82rem; }.purchase-more .lot-fields { margin-top:6px; }
+.place-add { margin-bottom:10px; }.place-actions { display:flex; gap:16px; }.place-actions .link-button { min-height:32px; }
+.need-table { display:grid; gap:1px; background:var(--line); border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-bottom:8px; }
+.need-row { display:grid; grid-template-columns:minmax(0,1fr) 5.2rem 5.2rem 5.2rem; gap:8px; align-items:baseline; background:var(--surface); padding:7px 10px; font-size:.9rem; }
+.need-row small { display:block; font-weight:400; font-size:.76rem; }.need-row .num { text-align:right; font-variant-numeric:tabular-nums; }.need-row .buy { color:var(--ok-ink); font-weight:750; }
+.need-row.short .buy { color:var(--bad-ink); }
+.need-head { background:var(--surface-2); color:var(--muted); font-size:.74rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; }.need-head span:not(:first-child) { text-align:right; }
+.buy-strip { display:block; width:100%; min-height:0; text-align:left; margin:0 0 12px; padding:9px 12px; border-radius:10px; border:1px solid var(--warn-line); background:var(--warn-bg); color:var(--warn-ink); font-weight:500; font-size:.9rem; }
+.buy-strip strong { text-decoration:underline; white-space:nowrap; }.buy-strip.ok { border-color:transparent; background:var(--ok-bg); color:var(--ok-ink); font-weight:700; }
+.buy-line { margin:0; font-size:.88rem; }.buy-line.ok { color:var(--ok-ink); font-weight:750; }
+.recipe-stars { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; font-size:.95rem; }
+.star-track { position:relative; display:inline-block; color:var(--line); line-height:1; }.star-fill { position:absolute; inset:0 auto 0 0; overflow:hidden; color:var(--brand); }
+.star-number { font-size:.8rem; font-weight:700; color:var(--muted); font-variant-numeric:tabular-nums; }
+.recipe-rating { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:2px 0; font-size:.88rem; }
+@media (max-width:700px) {
+  .stock-line { grid-template-columns:1fr auto; }
+  .stock-line .place { grid-column:2; grid-row:3; font-size:.8rem; text-align:right; max-width:9rem; }
+  .stock-line .source { grid-column:1; grid-row:4; font-size:.8rem; }.stock-line .source:empty,.stock-line .place:empty { display:none; }.stock-line .source:not(:empty)::before { content:"From "; }
+  .stock-vitals { grid-template-columns:repeat(3,1fr); }
+  .need-row { grid-template-columns:minmax(0,1fr) 4.4rem 4.4rem 4.4rem; gap:6px; font-size:.85rem; }
+}
+@media (max-width:860px) {
+  .recipe-row .rating:empty { display:none; }.recipe-row.rated .name { grid-column:1/3; }.recipe-row .rating { grid-column:3/-1; grid-row:1; justify-self:end; }
 }
