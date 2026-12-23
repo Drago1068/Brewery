@@ -40,15 +40,13 @@ def sg_of(points: float | None) -> str | None:
 
 
 def pitched_at(batch: LabBatch, readings: list) -> datetime | None:
-    """When the yeast went in: ticked on brew day, else the first reading."""
+    """When the yeast went in: ticked on brew day, else the brew date or first reading."""
     ticked = ((batch.brew_day or {}).get("done") or {}).get("pitch")
     if ticked:
         return aware(datetime.fromisoformat(ticked))
-    if readings:
-        return aware(readings[0].taken_at)
-    if batch.brew_date:
-        return datetime.combine(batch.brew_date, time(12), UTC)
-    return None
+    first = aware(readings[0].taken_at) if readings else None
+    brewed = datetime.combine(batch.brew_date, time(12), UTC) if batch.brew_date else None
+    return min(first, brewed) if first and brewed else first or brewed
 
 
 def stage(batch: LabBatch, has_readings: bool) -> str:

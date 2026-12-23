@@ -127,6 +127,15 @@ def test_batch_moves_through_the_fermentation_menu(authenticated_client, batch):
     assert client.get(f"{LAB}/fermentations").json()["batches"] == []
 
 
+def test_a_first_reading_days_after_brewing_counts_as_fermenting(authenticated_client, batch):
+    client, url = authenticated_client, f"{LAB}/batches/{batch['id']}"
+    brewed = datetime.now(UTC) - timedelta(days=3)
+    client.patch(url, json={"brew_date": brewed.date().isoformat()})
+    client.post(f"{url}/readings", json={"gravity": "1.040"})
+    detail = client.get(f"{url}/fermentation").json()
+    assert (detail["status"], detail["warnings"]) == ("fermenting", [])
+
+
 def test_fermenter_is_kept_on_each_reading(authenticated_client, batch):
     client, url = authenticated_client, f"{LAB}/batches/{batch['id']}"
     client.post(f"{url}/readings", json={"gravity": "1.050"})
