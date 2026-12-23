@@ -26,6 +26,7 @@ import {
   type Theme,
   type UnitSystem,
 } from "@/lib/settings";
+import { InfoTip } from "@/app/components/info-tip";
 
 /** Sections follow Brewfather's Settings: General (theme), Units, then account. Saved on this device. */
 export default function Settings() {
@@ -124,7 +125,7 @@ export default function Settings() {
       </section>
 
       <section className="card compact-card settings-group" aria-labelledby="units-heading">
-        <h2 id="units-heading" className="compact-title">Units</h2>
+        <h2 id="units-heading" className="compact-title">Units <InfoTip topic="units" label="units" /></h2>
         <div className="setting-row">
           <span>Weights and volumes</span>
           <div className="choices" role="radiogroup" aria-label="Weights and volumes">
@@ -143,7 +144,7 @@ export default function Settings() {
       </section>
 
       <section className="card compact-card settings-group" aria-labelledby="brewing-heading">
-        <h2 id="brewing-heading" className="compact-title">Brewing</h2>
+        <h2 id="brewing-heading" className="compact-title">Brewing <InfoTip topic="brewingSettings" label="brewing defaults" /></h2>
         <div className="setting-row"><span>Equipment profiles (default for new recipes)</span><Link className="tool-button" href="/equipment">Equipment</Link></div>
         <div className="setting-row"><span>Refractometer, hydrometer, ABV and dilution</span><Link className="tool-button" href="/tools">Tools</Link></div>
       </section>

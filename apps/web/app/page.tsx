@@ -9,6 +9,7 @@ import { BeerXmlImport, ImportNote, type ImportOutcome } from "@/app/components/
 import { formatVolume } from "@/lib/recipe";
 import { SrmSwatch } from "@/app/components/srm-swatch";
 import { clientStorage, loadUnits } from "@/lib/settings";
+import { InfoTip } from "@/app/components/info-tip";
 
 type Recipe = {
   id: string;
@@ -91,7 +92,7 @@ export default function Dashboard() {
       {error && <div className="alert error" role="alert">{error}</div>}
 
       <div className="list-head">
-        <h1>Recipes <span className="muted">{shown.length === recipes.length ? recipes.length : `${shown.length} of ${recipes.length}`}</span></h1>
+        <h1>Recipes <InfoTip topic="recipes" label="recipes" /> <span className="muted">{shown.length === recipes.length ? recipes.length : `${shown.length} of ${recipes.length}`}</span></h1>
         <div className="list-actions">
           <Link className="tool-button" href="/tools">Tools</Link>
           <BeerXmlImport onDone={(outcome) => { setImported(outcome); if (outcome.result) apiFetch<Recipe[]>("/recipes").then(setRecipes).catch(() => undefined); }} />

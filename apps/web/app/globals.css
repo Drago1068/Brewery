@@ -562,7 +562,7 @@ a.stock-line:hover { background:var(--ok-bg); }
 .list-head .tool-button { width:auto; }
 /* Info buttons */
 .info-tip { position:relative; display:inline-flex; vertical-align:middle; margin-left:5px; text-transform:none; letter-spacing:0; }
-.info-button { width:18px; height:18px; min-height:18px; padding:0; border-radius:50%; border:1.5px solid var(--muted); background:transparent; color:var(--muted); font:italic 800 11px/1 Georgia,serif; display:inline-grid; place-items:center; cursor:pointer; }
+.info-button { width:18px; height:18px; min-height:18px; padding:0; border-radius:50%; border:1.5px solid var(--primary); background:color-mix(in srgb, var(--primary) 14%, transparent); color:var(--primary); font:italic 800 11px/1 Georgia,serif; display:inline-grid; place-items:center; cursor:pointer; }
 .info-button:hover,.info-button[aria-expanded="true"] { border-color:var(--primary); color:var(--primary); }
 .info-pop { position:absolute; z-index:30; top:24px; left:-8px; width:min(280px,80vw); background:var(--surface); color:var(--ink); border:1px solid var(--line); box-shadow:var(--shadow); border-radius:10px; padding:8px 10px; font-weight:400; font-size:.82rem; line-height:1.35; font-family:inherit; font-style:normal; letter-spacing:0; text-transform:none; white-space:normal; text-align:left; }
 @media (max-width:600px) { .info-pop { position:fixed; left:12px; right:12px; top:auto; bottom:90px; width:auto; } }
@@ -581,3 +581,11 @@ details>summary .info-tip { margin-left:6px; }
 .live-metric .info-tip { display:inline-flex; margin-left:4px; }
 .live-metric .info-pop { display:block; white-space:normal; text-transform:none; letter-spacing:0; font-size:.82rem; font-weight:400; color:var(--ink); }
 .edit-header .info-pop { text-transform:none; letter-spacing:0; font-weight:400; color:var(--ink); }
+/* Info buttons on the saved recipe page */
+.vitals { overflow:visible; }
+.vitals>:first-child { border-radius:11px 0 0 11px; }
+.vitals>:last-child { border-radius:0 11px 11px 0; }
+.vitals span.info-tip { display:inline-flex; margin-left:4px; }
+.vitals .info-pop { display:block; font-size:.82rem; font-weight:400; color:var(--ink); text-transform:none; letter-spacing:0; }
+.process-grid dt .info-tip, dt .info-tip { margin-left:4px; }
+h1 .info-tip, h2 .info-tip { vertical-align:middle; }

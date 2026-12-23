@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 
 import { ApiError, apiFetch } from "@/lib/api";
 import type { BatchDiagnosis } from "@/lib/diagnosis";
+import { InfoTip } from "@/app/components/info-tip";
 
 const TOPIC: Record<string, string> = {
   efficiency: "Efficiency", volume: "Volume", attenuation: "Attenuation", fermentation: "Fermentation",
@@ -43,7 +44,7 @@ export function DiagnosisCard({ batchId, versionId }: { batchId: string; version
   return (
     <section className="card" aria-labelledby="diagnosis-heading">
       <div className="section-heading">
-        <div><div className="eyebrow">AI · what happened and what to change</div><h2 id="diagnosis-heading">Diagnosis</h2></div>
+        <div><div className="eyebrow">AI · what happened and what to change</div><h2 id="diagnosis-heading">Diagnosis <InfoTip topic="diagnosis" label="diagnosis" /></h2></div>
         <button className="secondary dark" onClick={ask} disabled={busy}>{busy ? "Diagnosing… (up to a minute)" : latest ? "Diagnose again" : "Diagnose this batch"}</button>
       </div>
       {error && <p className="field-error" role="alert">{error}</p>}

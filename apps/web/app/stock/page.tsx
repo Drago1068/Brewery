@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { clientStorage, loadUnits } from "@/lib/settings";
 import { STOCK_TABS, formatPrice, formatStock, keySpecs, stockValue, visibleRows, type StockRow } from "@/lib/stock";
+import { InfoTip } from "@/app/components/info-tip";
 
 const PAGE = 100;
 
@@ -43,7 +44,7 @@ export default function StockPage() {
     <div className="page-shell compact-page stock-page">
       <div className="list-head">
         <h1>
-          Inventory <span className="muted">{inStock.length} in stock{value > 0 ? ` · worth $${value.toFixed(0)}` : ""}</span>
+          Inventory <InfoTip topic="stock" label="inventory" /> <span className="muted">{inStock.length} in stock{value > 0 ? ` · worth $${value.toFixed(0)}` : ""}</span>
         </h1>
       </div>
       <div className="tab-bar" role="tablist" aria-label="Ingredient types">

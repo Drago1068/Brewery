@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { formatGravity, type GravityUnit } from "@/lib/gravity";
 import { cToF, chartPoints, measuredResults, readingTrend, type Reading } from "@/lib/lab";
+import { InfoTip } from "@/app/components/info-tip";
 
 const W = 600;
 const H = 160;
@@ -51,7 +52,7 @@ export function TiltCard({ batchId, og, gravityUnit }: { batchId: string; og: st
   return (
     <section className="card" aria-labelledby="tilt-heading">
       <div className="section-heading">
-        <div><div className="eyebrow">Fermentation</div><h2 id="tilt-heading">Tilt readings</h2></div>
+        <div><div className="eyebrow">Fermentation</div><h2 id="tilt-heading">Tilt readings <InfoTip topic="tilt" label="Tilt readings" /></h2></div>
         {!link && <button className="secondary dark" onClick={() => showLink()}>{readings.length ? "Show logging link" : "Connect a Tilt"}</button>}
       </div>
       {error && <p className="field-error" role="alert">{error}</p>}

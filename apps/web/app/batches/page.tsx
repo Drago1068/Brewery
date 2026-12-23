@@ -8,6 +8,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { formatGravity, loadGravityUnit } from "@/lib/gravity";
 import { PACKAGING, completedBatches, measuredResults, stars, type BatchSort, type ListedBatch } from "@/lib/lab";
 import { clientStorage } from "@/lib/settings";
+import { InfoTip } from "@/app/components/info-tip";
 
 /** Completed (packaged) batches with rating, scores and review, like Brewfather's "Completed" list. */
 export default function Batches() {
@@ -34,7 +35,7 @@ export default function Batches() {
   return (
     <div className="page-shell compact-page">
       <div className="list-head">
-        <h1>Batches <span className="muted">{shown.length === all.length ? all.length : `${shown.length} of ${all.length}`}</span></h1>
+        <h1>Batches <InfoTip topic="batchList" label="batches" /> <span className="muted">{shown.length === all.length ? all.length : `${shown.length} of ${all.length}`}</span></h1>
         <Link className="tool-button" href="/brews">Active brews</Link>
       </div>
       <div className="list-filters">

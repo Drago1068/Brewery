@@ -27,6 +27,7 @@ import { DiagnosisCard } from "./diagnosis";
 import { PlannedVsActualCard } from "./planned-vs-actual";
 import { ReviewCard } from "./review";
 import { TiltCard } from "./tilt";
+import { InfoTip } from "@/app/components/info-tip";
 
 const SOURCE_LABELS: Record<TastingSource, string> = { self: "My tasting", panel: "Panel", competition: "Competition" };
 
@@ -148,7 +149,7 @@ export default function BatchPage() {
       {(batch.og || batch.packaged_on || detail.tastings.length > 0) && <DiagnosisCard batchId={batch.id} versionId={batch.recipe_version_id} />}
 
       <section className="card" aria-labelledby="tastings-heading">
-        <div className="section-heading"><div><div className="eyebrow">Lab</div><h2 id="tastings-heading">Tastings</h2></div></div>
+        <div className="section-heading"><div><div className="eyebrow">Lab</div><h2 id="tastings-heading">Tastings <InfoTip topic="tastings" label="tastings" /></h2></div></div>
         {detail.tastings.length === 0 && <p className="muted">No tastings yet.</p>}
         <ul className="check-list">
           {detail.tastings.map((tasting) => (
@@ -168,7 +169,7 @@ export default function BatchPage() {
 
       <section className="card" aria-labelledby="new-tasting-heading">
         <div className="section-heading">
-          <div><div className="eyebrow">Scoresheet</div><h2 id="new-tasting-heading">Add a tasting</h2></div>
+          <div><div className="eyebrow">Scoresheet</div><h2 id="new-tasting-heading">Add a tasting <InfoTip topic="addTasting" label="add a tasting" /></h2></div>
           <span className="version-pill">{total ?? "-"}/50</span>
         </div>
         <form className="tasting-form" onSubmit={save}>

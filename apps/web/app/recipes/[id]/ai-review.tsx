@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { ApiError, apiFetch } from "@/lib/api";
+import { InfoTip } from "@/app/components/info-tip";
 
 type Suggestion = { area: string; change: string; why: string; confidence: "low" | "medium" | "high" };
 type Review = {
@@ -41,7 +42,7 @@ export function AiReview({ versionId }: { versionId: string }) {
   return (
     <section className="card" aria-labelledby="ai-review-heading">
       <div className="section-heading">
-        <div><div className="eyebrow">Advice only · never edits the recipe</div><h2 id="ai-review-heading">AI review</h2></div>
+        <div><div className="eyebrow">Advice only · never edits the recipe</div><h2 id="ai-review-heading">AI review <InfoTip topic="aiReview" label="AI review" /></h2></div>
         <button className="secondary dark" onClick={ask} disabled={busy}>{busy ? "Reviewing… (up to a minute)" : latest ? "Review again" : "Ask for a review"}</button>
       </div>
       {error && <p className="field-error" role="alert">{error}</p>}

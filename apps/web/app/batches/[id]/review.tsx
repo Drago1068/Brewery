@@ -6,6 +6,7 @@ import { FormEvent, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { formatGravity, sgToPlato, type GravityUnit } from "@/lib/gravity";
 import { PACKAGING, parseGravity, stars, type Batch, type Packaging } from "@/lib/lab";
+import { InfoTip } from "@/app/components/info-tip";
 
 function today() {
   const now = new Date();
@@ -58,7 +59,7 @@ export function ReviewCard({ batch, gravityUnit, onSaved }: { batch: Batch; grav
   return (
     <section className="card" aria-labelledby="review-heading">
       <div className="section-heading">
-        <div><div className="eyebrow">{batch.packaged_on ? "Completed" : "When it is kegged or bottled"}</div><h2 id="review-heading">Package &amp; review</h2></div>
+        <div><div className="eyebrow">{batch.packaged_on ? "Completed" : "When it is kegged or bottled"}</div><h2 id="review-heading">Package &amp; review <InfoTip topic="review" label="package and review" /></h2></div>
         {!editing && <button type="button" className="tool-button" onClick={() => setEditing(true)}>{batch.packaged_on ? "Edit" : "Package & review"}</button>}
       </div>
       {!editing && !batch.packaged_on ? (

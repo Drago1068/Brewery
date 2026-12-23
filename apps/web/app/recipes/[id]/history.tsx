@@ -7,6 +7,7 @@ import { apiFetch } from "@/lib/api";
 import type { Change } from "@/lib/compare";
 import { formatGravity, type GravityUnit } from "@/lib/gravity";
 import { stars } from "@/lib/lab";
+import { InfoTip } from "@/app/components/info-tip";
 
 type HistoryBatch = { batch_id: string; label: string; brew_date: string | null; og: string | null; fg: string | null; rating: number | null; best_score: number | null; is_best: boolean };
 type HistoryVersion = {
@@ -40,6 +41,7 @@ export function HistoryTab({ recipeId, versionId, gravityUnit }: { recipeId: str
   if (!versions) return <section className="card compact-card"><p className="muted">Loading history…</p></section>;
   return (
     <section className="card compact-card" aria-label="Version history">
+      <h3 className="process-heading">Versions <InfoTip topic="history" label="history" /></h3>
       <ol className="version-history">
         {versions.map((version) => (
           <li key={version.version_id} className={version.version_id === versionId ? "vh-item current" : "vh-item"}>

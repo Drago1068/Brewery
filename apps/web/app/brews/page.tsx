@@ -10,6 +10,7 @@ import { formatGravity, loadGravityUnit } from "@/lib/gravity";
 import { isActive, measuredResults, type ListedBatch } from "@/lib/lab";
 import { formatVolume } from "@/lib/recipe";
 import { clientStorage, loadUnits } from "@/lib/settings";
+import { InfoTip } from "@/app/components/info-tip";
 
 export default function Brews() {
   const router = useRouter();
@@ -44,7 +45,7 @@ export default function Brews() {
   return (
     <div className="page-shell compact-page">
       <div className="list-head">
-        <h1>Active Brews <span className="muted">{active.length}</span></h1>
+        <h1>Active Brews <InfoTip topic="activeBrews" label="active brews" /> <span className="muted">{active.length}</span></h1>
         <Link className="tool-button primary-tool" href="/">Brew a recipe</Link>
       </div>
       {activeBrewId && (

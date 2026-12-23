@@ -19,6 +19,7 @@ import {
 
 import { clientStorage, loadUnits } from "@/lib/settings";
 
+import { InfoTip } from "@/app/components/info-tip";
 import { SrmSwatch } from "@/app/components/srm-swatch";
 
 import { AiReview } from "./ai-review";
@@ -137,7 +138,7 @@ export default function RecipePage() {
     : null;
   const ingredients = (
     <section className="card compact-card" aria-labelledby="ingredients-heading">
-      <h2 id="ingredients-heading" className="compact-title">Ingredients</h2>
+      <h2 id="ingredients-heading" className="compact-title">Ingredients <InfoTip topic="ingredients" label="ingredients" /></h2>
       <div className="ingredient-list">
         {ingredientRows(design.ingredients, catalog, units).map((row) => (
           <div key={row.key}><span className="amt">{row.amount}</span><strong>{row.name}</strong><span className="use">{row.use}</span></div>
@@ -160,13 +161,13 @@ export default function RecipePage() {
       </header>
 
       <div className="vitals" aria-label="Recipe numbers">
-        <div><span>OG</span><strong>{formatGravity(calc.og, gravityUnit)}</strong></div>
-        <div><span>FG</span><strong>{formatGravity(calc.fg_estimate, gravityUnit)}</strong></div>
-        <div><span>ABV</span><strong>{estimate(calc.abv_percent_estimate, 1)}%</strong></div>
-        <div><span>IBU</span><strong>{estimate(calc.ibu_estimate, 0)}</strong></div>
-        <div><span>SRM</span><strong className="srm-vital"><SrmSwatch srm={calc.color_srm_estimate} />{estimate(calc.color_srm_estimate, 1)}</strong></div>
-        <div><span>Water</span><strong>{formatVolume(calc.total_liquor_liters, units)}</strong></div>
-        <label className="unit-toggle"><span>Gravity</span><select aria-label="Gravity unit" value={gravityUnit} onChange={(event) => chooseGravityUnit(event.target.value as GravityUnit)}><option value="sg">SG</option><option value="plato">°P</option></select></label>
+        <div><span>OG<InfoTip topic="og" label="OG" /></span><strong>{formatGravity(calc.og, gravityUnit)}</strong></div>
+        <div><span>FG<InfoTip topic="fg" label="FG" /></span><strong>{formatGravity(calc.fg_estimate, gravityUnit)}</strong></div>
+        <div><span>ABV<InfoTip topic="abv" label="ABV" /></span><strong>{estimate(calc.abv_percent_estimate, 1)}%</strong></div>
+        <div><span>IBU<InfoTip topic="ibu" label="IBU" /></span><strong>{estimate(calc.ibu_estimate, 0)}</strong></div>
+        <div><span>SRM<InfoTip topic="srm" label="SRM" /></span><strong className="srm-vital"><SrmSwatch srm={calc.color_srm_estimate} />{estimate(calc.color_srm_estimate, 1)}</strong></div>
+        <div><span>Water<InfoTip topic="waterTotal" label="Water" /></span><strong>{formatVolume(calc.total_liquor_liters, units)}</strong></div>
+        <label className="unit-toggle"><span>Gravity<InfoTip topic="gravityUnit" label="gravity unit" /></span><select aria-label="Gravity unit" value={gravityUnit} onChange={(event) => chooseGravityUnit(event.target.value as GravityUnit)}><option value="sg">SG</option><option value="plato">°P</option></select></label>
       </div>
 
       <div className="recipe-layout">
@@ -187,6 +188,7 @@ export default function RecipePage() {
 
           {shown === "checks" && (
             <section className="card compact-card" aria-label="Recipe checks">
+              <h3 className="process-heading">Style checks <InfoTip topic="checks" label="checks" /></h3>
               {checks.style && <p className="muted style-source">{checks.style.guide} {checks.style.code} {checks.style.name}{checks.style.source === "built-in" ? " · built-in BJCP ranges" : " · your imported style"}</p>}
               <ul className="check-list">
                 {sortFindings(checks.findings).map((finding) => (
@@ -207,6 +209,7 @@ export default function RecipePage() {
 
           {shown === "batches" && (
             <section className="card compact-card" aria-label="Batches">
+              <h3 className="process-heading">Batches <InfoTip topic="batches" label="batches" /></h3>
               {batches.length > 0 && <div className="availability-table batch-table">
                 {batches.map((batch) => {
                   const result = measuredResults(batch.og, batch.fg);
