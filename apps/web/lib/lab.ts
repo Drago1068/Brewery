@@ -219,6 +219,8 @@ export type Reading = {
   taken_at: string;
   gravity: string | null;
   temperature_c: string | null;
+  /** "tilt", or "manual" when typed in by hand. */
+  source?: string;
   device: string | null;
 };
 

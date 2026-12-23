@@ -110,3 +110,32 @@ def list_readings(db: Session, user: User, batch_id: uuid.UUID) -> list[LabReadi
             select(LabReading).where(LabReading.batch_id == batch_id).order_by(LabReading.taken_at)
         )
     )
+
+
+def add_reading(db: Session, user: User, batch_id: uuid.UUID, command) -> LabReading:
+    """A gravity and/or temperature the brewer took by hand, next to any Tilt ones."""
+    batch = _owned_batch(db, user, batch_id)
+    if command.gravity is None and command.temperature_c is None:
+        raise DomainError("Enter a gravity or a temperature", 422)
+    reading = LabReading(
+        owner_id=user.id,
+        batch_id=batch.id,
+        source="manual",
+        device="By hand",
+        taken_at=utc_now(),
+        raw={},
+        **command.model_dump(),
+    )
+    db.add(reading)
+    db.commit()
+    return reading
+
+
+def delete_reading(db: Session, user: User, batch_id: uuid.UUID, reading_id: uuid.UUID) -> None:
+    """Remove a mistyped reading. Device readings stay as they were sent."""
+    _owned_batch(db, user, batch_id)
+    reading = db.get(LabReading, reading_id)
+    if reading is None or reading.batch_id != batch_id or reading.source != "manual":
+        raise NotFoundError("Reading not found")
+    db.delete(reading)
+    db.commit()

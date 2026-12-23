@@ -2,9 +2,10 @@
 
 The steps are derived from the recipe each time (never stored), so they always
 match the version being brewed. What the brewer does on the day is kept on the
-batch as one small JSON record: which steps are done, when each timer started,
-and the readings taken. OG and fermenter volume are also written to the batch
-columns so planned vs actual picks them up.
+batch as one small JSON record: which steps are done, when each timer started
+(and was paused), timers the brewer added, the readings taken and notes. OG, FG
+and fermenter volume are also written to the batch columns so planned vs actual
+picks them up.
 """
 
 from __future__ import annotations
@@ -34,16 +35,28 @@ from brewing_api.platform.time import utc_now
 # Readings the brewer can type in, with the range that makes sense for each.
 # Gravities are specific gravity and volumes liters; the phone converts.
 ENTRIES = {
-    "mash_temperature_c": (Decimal("40"), Decimal("80")),
+    "strike_temperature_c": (Decimal("30"), Decimal("100")),
+    "mash_temperature_c": (Decimal("30"), Decimal("85")),
     "mash_ph": (Decimal("4.0"), Decimal("7.0")),
+    "mash_gravity": (Decimal("0.990"), Decimal("1.200")),
     "preboil_volume_liters": (Decimal("0.5"), Decimal("4000")),
     "preboil_gravity": (Decimal("0.990"), Decimal("1.200")),
+    "postboil_volume_liters": (Decimal("0.5"), Decimal("4000")),
     "og": (Decimal("0.990"), Decimal("1.200")),
+    "fg": (Decimal("0.980"), Decimal("1.200")),
     "fermenter_volume_liters": (Decimal("0.5"), Decimal("4000")),
     "pitch_temperature_c": (Decimal("0"), Decimal("40")),
 }
 # Entries that are also batch columns (read by planned vs actual and the batch page).
-BATCH_COLUMNS = {"og": "og", "fermenter_volume_liters": "fermenter_volume_liters"}
+BATCH_COLUMNS = {
+    "og": "og",
+    "fg": "fg",
+    "fermenter_volume_liters": "fermenter_volume_liters",
+}
+# Keyed parts of the record; each key is set or cleared on its own.
+SECTIONS = ("done", "timers", "paused", "entries", "readings", "extra", "notes")
+MAX_KEYS = 300
+MASH_OUT_C = Decimal("75.6")  # 168 F
 
 
 def _s(value) -> str | None:
@@ -60,6 +73,23 @@ def _item(line: RecipeIngredient, ingredient: Ingredient | None) -> dict:
         "minutes": line.timing_minutes,
         "whirlpool_temperature_c": _s(line.whirlpool_temperature_c),
     }
+
+
+def _is_mash_out(name: str, temperature) -> bool:
+    squeezed = name.lower().replace(" ", "").replace("-", "")
+    return "mashout" in squeezed or (temperature is not None and temperature >= 74)
+
+
+def main_rest_key(steps: list[dict]) -> str:
+    """The rest that makes the sugar: the longest one at saccharification
+    temperature. Its average is the batch's mash temperature."""
+    rests = [s for s in steps if s["key"].startswith("mash-rest-")]
+    converting = [
+        s for s in rests if s.get("temperature_c") and 60 <= Decimal(s["temperature_c"]) < 74
+    ]
+    if not converting:
+        return "mash-rest-0"
+    return max(converting, key=lambda s: s.get("timer_minutes") or 0)["key"]
 
 
 def build_steps(
@@ -89,6 +119,7 @@ def build_steps(
         volume_liters=outputs.get("strike_liters"),
         temperature_c=outputs.get("strike_temperature_c"),
         items=salts,
+        measure=["strike_temperature_c"],
     )
     grains = [i for i in mash_items if i["category"] != "WATER_ADDITION"]
     add("mash-in", "mash", "Mash in", items=grains)
@@ -104,7 +135,7 @@ def build_steps(
             "Mash rest",
             timer_minutes=version.planned_mash_duration_minutes,
             temperature_c=_s(target),
-            measure=["mash_temperature_c", "mash_ph"],
+            measure=["mash_ph", "mash_gravity"],
         )
     for index, step in enumerate(mash_steps):
         add(
@@ -113,7 +144,16 @@ def build_steps(
             step.name,
             timer_minutes=step.duration_minutes,
             temperature_c=_s(step.temperature_c),
-            measure=["mash_temperature_c", "mash_ph"] if index == 0 else [],
+            measure=["mash_ph", "mash_gravity"] if index == 0 else [],
+        )
+    if not any(_is_mash_out(step.name, step.temperature_c) for step in mash_steps):
+        add(
+            "mash-out",
+            "mash",
+            "Mash out",
+            timer_minutes=10,
+            temperature_c=str(MASH_OUT_C),
+            optional=True,
         )
 
     add(
@@ -143,7 +183,14 @@ def build_steps(
         )
 
     whirlpool = by_stage.get("WHIRLPOOL", [])
-    add("flameout", "chill", "Flameout" + (" and whirlpool" if whirlpool else ""), items=whirlpool)
+    add(
+        "flameout",
+        "chill",
+        "Flameout" + (" and whirlpool" if whirlpool else ""),
+        items=whirlpool,
+        timer_minutes=max((i["minutes"] or 0 for i in whirlpool), default=0) or None,
+        measure=["postboil_volume_liters"],
+    )
     add(
         "chill",
         "chill",
@@ -167,7 +214,10 @@ def build_steps(
 def _planned(version: RecipeVersion) -> dict:
     outputs = version.calculation_outputs or {}
     return {
+        "strike_liters": outputs.get("strike_liters"),
+        "strike_temperature_c": outputs.get("strike_temperature_c"),
         "preboil_volume_liters": outputs.get("pre_boil_liters"),
+        "postboil_volume_liters": outputs.get("post_boil_liters"),
         "fermenter_volume_liters": outputs.get("batch_liters") or _s(version.batch_size_liters),
         "mash_ph": _s(version.target_mash_ph),
         "boil_minutes": version.boil_duration_minutes or 60,
@@ -176,15 +226,20 @@ def _planned(version: RecipeVersion) -> dict:
 
 def _progress(batch) -> dict:
     record = copy.deepcopy(batch.brew_day or {})
-    for key in ("done", "timers", "entries"):
+    for key in SECTIONS:
         record.setdefault(key, {})
+    # OG, FG and volume can also be typed on the batch page; the columns win.
+    for key, column in BATCH_COLUMNS.items():
+        value = getattr(batch, column)
+        if value is None:
+            record["entries"].pop(key, None)
+        else:
+            record["entries"][key] = str(value)
     return record
 
 
-def checklist(db: Session, user: User, batch_id: uuid.UUID) -> dict:
-    batch = _owned_batch(db, user, batch_id)
+def _steps(db: Session, batch) -> list[dict]:
     version = db.get(RecipeVersion, batch.recipe_version_id)
-    recipe = db.get(Recipe, version.recipe_id)
     process_steps = list(
         db.scalars(
             select(RecipeProcessStep)
@@ -200,16 +255,49 @@ def checklist(db: Session, user: User, batch_id: uuid.UUID) -> dict:
             .order_by(RecipeIngredient.amount.desc())
         ).tuples()
     )
+    return build_steps(version, process_steps, lines)
+
+
+def checklist(db: Session, user: User, batch_id: uuid.UUID) -> dict:
+    batch = _owned_batch(db, user, batch_id)
+    version = db.get(RecipeVersion, batch.recipe_version_id)
+    recipe = db.get(Recipe, version.recipe_id)
     return {
         "batch_id": batch.id,
+        "recipe_version_id": version.id,
         "label": batch.label,
         "recipe_name": recipe.name,
         "version_number": version.version_number,
-        "steps": build_steps(version, process_steps, lines),
+        "steps": _steps(db, batch),
         "planned": _planned(version),
         "progress": _progress(batch),
         "planned_vs_actual": planned_vs_actual(version, batch),
     }
+
+
+def _entry(batch, key: str, value: Decimal | None) -> str | None:
+    if key not in ENTRIES:
+        raise DomainError(f"Unknown reading: {key}", 422)
+    if value is not None:
+        low, high = ENTRIES[key]
+        if not low <= value <= high:
+            raise DomainError(f"{key} should be between {low} and {high}", 422)
+    if key in BATCH_COLUMNS:
+        setattr(batch, BATCH_COLUMNS[key], value)
+    return None if value is None else str(value)
+
+
+def _mash_average(record: dict, rest_key: str) -> None:
+    """The mash temperature the rest of the app uses is the average of the
+    readings taken during the main rest."""
+    taken = [
+        Decimal(r["temperature_c"]) for r in record["readings"].values() if r["step"] == rest_key
+    ]
+    if taken:
+        average = (sum(taken) / len(taken)).quantize(Decimal("0.01"))
+        record["entries"]["mash_temperature_c"] = str(average)
+    else:
+        record["entries"].pop("mash_temperature_c", None)
 
 
 def update(db: Session, user: User, batch_id: uuid.UUID, command) -> dict:
@@ -217,24 +305,28 @@ def update(db: Session, user: User, batch_id: uuid.UUID, command) -> dict:
     unticking a step or stopping a timer is the same call."""
     batch = _owned_batch(db, user, batch_id)
     record = _progress(batch)
-    for section in ("done", "timers", "entries"):
+    for section in SECTIONS:
         for key, value in (getattr(command, section) or {}).items():
             if section == "entries":
-                if key not in ENTRIES:
-                    raise DomainError(f"Unknown reading: {key}", 422)
-                if value is not None:
-                    low, high = ENTRIES[key]
-                    if not low <= value <= high:
-                        raise DomainError(f"{key} should be between {low} and {high}", 422)
-                    value = str(value)
-                if key in BATCH_COLUMNS:
-                    setattr(batch, BATCH_COLUMNS[key], None if value is None else Decimal(value))
-            elif value is not None:
+                value = _entry(batch, key, value)
+            elif isinstance(value, datetime):
                 value = value.isoformat()
+            elif value is not None:
+                value = value.model_dump(mode="json")
             if value is None:
                 record[section].pop(key, None)
             else:
                 record[section][key] = value
+        if len(record[section]) > MAX_KEYS:
+            raise DomainError(f"Too many {section} on this brew day", 422)
+    # A stopped timer can't be paused, and a removed timer can't be running.
+    for key in command.extra:
+        if key not in record["extra"]:
+            record["timers"].pop(key, None)
+            record["done"].pop(key, None)
+    record["paused"] = {k: v for k, v in record["paused"].items() if k in record["timers"]}
+    if command.readings:
+        _mash_average(record, main_rest_key(_steps(db, batch)))
     if batch.brew_date is None and record["done"]:
         # The phone sends its local date: brewing runs past midnight UTC in the US.
         batch.brew_date = command.today or utc_now().date()
@@ -250,6 +342,11 @@ GRAMS_PER_LB = Decimal("453.59237")
 
 def _amount(item: dict) -> str:
     value = Decimal(item["amount"])
+    # Salts and acids are weighed and measured small.
+    if item["unit"] == "g" and item["category"] == "WATER_ADDITION":
+        return f"{value:.1f} g"
+    if item["unit"] == "L" and value < Decimal("0.5"):
+        return f"{value * 1000:.0f} mL"
     if item["unit"] == "g":
         if value >= GRAMS_PER_LB:
             return f"{value / GRAMS_PER_LB:.2f} lb"
@@ -268,8 +365,15 @@ def alarm_events(
 ) -> list[tuple[str, datetime, str]]:
     """(uid key, when, title) for every alarm still ahead: running timers ending,
     and boil additions coming due once the boil timer has started."""
-    timers = progress.get("timers", {})
+    paused = progress.get("paused", {})
+    # A paused timer has no end time until it is resumed.
+    timers = {k: v for k, v in progress.get("timers", {}).items() if k not in paused}
     done = progress.get("done", {})
+    extra = [
+        {"key": key, "phase": "extra", "title": timer["name"], "timer_minutes": timer["minutes"]}
+        for key, timer in progress.get("extra", {}).items()
+    ]
+    steps = [*steps, *extra]
     events = []
     boil = next((s for s in steps if s.get("is_boil")), None)
     for step in steps:

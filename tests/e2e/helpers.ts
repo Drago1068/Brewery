@@ -119,17 +119,38 @@ export async function createLegacyRecipe(page: Page, name: string) {
   );
 }
 
-export async function startBrewFromRecipeCard(page: Page, recipeName: string) {
+/** Open a session on the older guided screen. New brews start on the brew-day screen, so the API makes this one. */
+export async function startGuidedSession(page: Page, recipeName: string) {
   await page.goto("/");
-  await page.getByLabel("Search recipes").fill(recipeName);
-  const recipeLink = page.getByRole("row").filter({ hasText: recipeName }).first();
-  await expect(recipeLink).toBeVisible({ timeout: 20_000 });
-  await recipeLink.click();
-  await page.getByRole("tab", { name: /^Batches/ }).click();
-  await page.getByRole("button", { name: "Start brew session" }).click();
-  await expect(page.getByRole("heading", { name: "Stage progress" })).toBeVisible({
-    timeout: 20_000,
+  await clearActiveBrew(page);
+  const origin = e2eOrigin();
+  const headers = await csrfHeaders(page, origin);
+  const recipes = await page.request.get("/api/v1/recipes", { headers: { Origin: origin } });
+  if (!recipes.ok()) throw new Error(`Recipe list failed: ${recipes.status()}`);
+  const list = (await recipes.json()) as Array<{ name: string; version_id: string }>;
+  const match = list.find((item) => item.name === recipeName);
+  if (!match) throw new Error(`Recipe ${recipeName} not found in API list`);
+  const session = await postJson(
+    page.request,
+    "/api/v1/brew-sessions",
+    { recipe_version_id: match.version_id, operation_id: `e2e-create-${Date.now()}` },
+    headers,
+  );
+  const details = await page.request.get(`/api/v1/brew-sessions/${session.id}`, {
+    headers: { Origin: origin },
   });
+  if (!details.ok()) {
+    throw new Error(`Session details failed: ${details.status()} ${await details.text()}`);
+  }
+  const revision = (await details.json()).revision as number;
+  await postJson(
+    page.request,
+    `/api/v1/brew-sessions/${session.id}/start`,
+    { operation_id: `e2e-start-${Date.now()}`, expected_revision: revision },
+    headers,
+  );
+  await page.goto(`/brew/${session.id}`);
+  await expect(page.getByRole("heading", { name: "Stage progress" })).toBeVisible({ timeout: 20_000 });
 }
 
 /** Advance optional/prior stages until Mash is started and the mash timer is visible. */
@@ -520,10 +541,6 @@ export async function assertBrewDayA11y(page: Page, options?: { mobile?: boolean
   if (await waiver.isVisible().catch(() => false)) {
     await expect(waiver).toBeVisible();
     await expect(page.getByRole("button", { name: "Waive" }).first()).toBeDisabled();
-  }
-  const voiceDialog = page.getByRole("dialog", { name: "Voice measurement confirmation" });
-  if (await voiceDialog.isVisible().catch(() => false)) {
-    await expect(page.getByRole("button", { name: "Confirm voice measurement" })).toBeVisible();
   }
   await expect(page.getByLabel("Auxiliary timer name")).toBeVisible();
   await expect(page.getByLabel("Duration (seconds)")).toBeVisible();

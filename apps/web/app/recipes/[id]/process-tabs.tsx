@@ -25,7 +25,7 @@ import {
 import { formatVolume } from "@/lib/recipe";
 import type { UnitSystem } from "@/lib/settings";
 
-type Props = { process: Process; calc: Record<string, string>; batchLiters: number; editHref: string; units: UnitSystem };
+type Props = { process: Process; calc: Record<string, string>; batchLiters: number; editHref: string; units: UnitSystem; temps?: UnitSystem };
 
 const LITERS_PER_GAL = 3.785411784;
 const num = (value: unknown) => (value === null || value === undefined || value === "" ? NaN : Number(value));
@@ -66,7 +66,7 @@ export function MashTab({ process, calc, editHref, units }: Props) {
   );
 }
 
-export function FermentTab({ process, batchLiters, editHref, units }: Props) {
+export function FermentTab({ process, batchLiters, editHref, units, temps = units }: Props) {
   const fermentation = process.fermentation;
   const carbonation = process.carbonation ?? { ...DEFAULT_CARBONATION, volumes: process.target_carbonation_volumes ?? DEFAULT_CARBONATION.volumes };
   const volumes = num(carbonation.volumes);
@@ -83,7 +83,7 @@ export function FermentTab({ process, batchLiters, editHref, units }: Props) {
           {fermentation.steps.map((step, index) => (
             <div role="row" key={`${step.name}-${index}`}>
               <strong>{step.name}</strong>
-              <span>{formatTemp(step.temperature_c, units)}{step.end_temperature_c ? ` → ${formatTemp(step.end_temperature_c, units)}` : ""}</span>
+              <span>{formatTemp(step.temperature_c, temps)}{step.end_temperature_c ? ` → ${formatTemp(step.end_temperature_c, temps)}` : ""}</span>
               <span>{Number(step.days)} days</span>
             </div>
           ))}
@@ -97,12 +97,12 @@ export function FermentTab({ process, batchLiters, editHref, units }: Props) {
         <div><dt>Target</dt><dd>{Number.isFinite(volumes) ? `${volumes.toFixed(1)} vols CO₂` : "–"}</dd></div>
         {carbonation.method === "keg" ? (
           <>
-            <div><dt>Beer temperature</dt><dd>{formatTemp(carbonation.temperature_c, units)}</dd></div>
+            <div><dt>Beer temperature</dt><dd>{formatTemp(carbonation.temperature_c, temps)}</dd></div>
             <div><dt>Regulator<InfoTip topic="regulator" label="regulator" /></dt><dd>{Number.isFinite(volumes) ? `${kegPsi(volumes, tempF).toFixed(1)} psi` : "–"}</dd></div>
           </>
         ) : (
           <>
-            <div><dt>Warmest beer temp</dt><dd>{formatTemp(carbonation.temperature_c, units)}</dd></div>
+            <div><dt>Warmest beer temp</dt><dd>{formatTemp(carbonation.temperature_c, temps)}</dd></div>
             <div><dt>{primer.label}<InfoTip topic="priming" label="priming sugar" /></dt><dd>{Number.isFinite(volumes) && batchLiters ? grams(primingGrams(batchLiters, volumes, tempF, primer.key), units) : "–"}</dd></div>
           </>
         )}

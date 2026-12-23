@@ -10,7 +10,7 @@ import {
   recordMashPh,
   seconds,
   signIn,
-  startBrewFromRecipeCard,
+  startGuidedSession,
 } from "./helpers";
 
 test("complete Phase 1A workflow and recover the Mash timer after refresh", async ({ page }) => {
@@ -18,7 +18,7 @@ test("complete Phase 1A workflow and recover the Mash timer after refresh", asyn
   await signIn(page);
   await clearActiveBrew(page);
   await createLegacyRecipe(page, recipeName);
-  await startBrewFromRecipeCard(page, recipeName);
+  await startGuidedSession(page, recipeName);
   await reachAndStartMash(page);
   await assertBrewDayA11y(page);
 

@@ -157,6 +157,7 @@ export default function RecipePage() {
             {design.process?.equipment ? <> · <Link href="/equipment">{design.process.equipment.name}</Link></> : null}
           </p>
         </div>
+        <StartBrew versionId={id} batches={batches} />
         <RecipeActions recipeId={design.recipe_id} versionId={id} name={design.name} equipmentId={design.equipment_profile_id} />
       </header>
 
@@ -233,7 +234,6 @@ export default function RecipePage() {
                 {batchError && <p className="field-error full" role="alert">{batchError}</p>}
                 <button className="primary" disabled={busy}>Log batch</button>
               </form>
-              <StartBrew versionId={id} />
             </section>
           )}
         </div>

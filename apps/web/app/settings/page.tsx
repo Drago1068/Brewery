@@ -15,9 +15,11 @@ import {
   clientStorage,
   loadPalette,
   loadTextSize,
+  loadTempUnit,
   loadTheme,
   loadUnits,
   savePalette,
+  saveTempUnit,
   saveTextSize,
   saveTheme,
   saveUnits,
@@ -37,6 +39,7 @@ export default function Settings() {
   const [textSize, setTextSize] = useState<TextSize>(() => loadTextSize(clientStorage()));
   const [taster, setTaster] = useState(() => clientStorage()?.getItem(TASTER_KEY) ?? "");
   const [units, setUnits] = useState<UnitSystem>(() => loadUnits(clientStorage()));
+  const [temps, setTemps] = useState<UnitSystem>(() => loadTempUnit(clientStorage()));
   const [gravity, setGravity] = useState<GravityUnit>(() => loadGravityUnit(clientStorage()));
   const [user, setUser] = useState<string>();
   const [saved, setSaved] = useState("");
@@ -140,7 +143,14 @@ export default function Settings() {
             {choice("gravity", "plato", gravity, "°Plato", (value) => { setGravity(value); saveGravityUnit(window.localStorage, value); flash("Gravity saved"); })}
           </div>
         </div>
-        <p className="small muted">Used on the recipe list, recipe pages, recipe editing and Active Brews. Recipe Mash, Ferment and Yeast tabs show °C with Metric; brew-day pages still use °F.</p>
+        <div className="setting-row">
+          <span>Brew-day temperature</span>
+          <div className="choices" role="radiogroup" aria-label="Brew-day temperature">
+            {choice("temps", "us", temps, "°F", (value) => { setTemps(value); saveTempUnit(window.localStorage, value); flash("Temperature saved"); })}
+            {choice("temps", "metric", temps, "°C", (value) => { setTemps(value); saveTempUnit(window.localStorage, value); flash("Temperature saved"); })}
+          </div>
+        </div>
+        <p className="small muted">Recipe pages show °C with Metric and °F with US. The brew-day screen has its own °F/°C and SG/°P switches at the top.</p>
       </section>
 
       <section className="card compact-card settings-group" aria-labelledby="brewing-heading">

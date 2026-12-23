@@ -5,7 +5,7 @@ import {
   createLegacyRecipe,
   reachAndStartMash,
   signIn,
-  startBrewFromRecipeCard,
+  startGuidedSession,
 } from "./helpers";
 
 /**
@@ -24,7 +24,7 @@ test("browser performance sampler records navigation and recovery samples", asyn
   await signIn(pageA);
   await clearActiveBrew(pageA);
   await createLegacyRecipe(pageA, recipeName);
-  await startBrewFromRecipeCard(pageA, recipeName);
+  await startGuidedSession(pageA, recipeName);
   await reachAndStartMash(pageA);
   await expect(pageA.getByTestId("mash-timer")).toBeVisible();
 
