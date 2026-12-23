@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { BeerXmlImport, ImportNote, type ImportOutcome } from "@/app/components/beerxml-import";
 import { formatVolume } from "@/lib/recipe";
+import { RecipeStars } from "@/app/components/recipe-stars";
 import { SrmSwatch } from "@/app/components/srm-swatch";
 import { clientStorage, loadUnits } from "@/lib/settings";
 import { InfoTip } from "@/app/components/info-tip";
@@ -29,7 +30,10 @@ type Recipe = {
   version_count: number;
   updated_at: string | null;
   folder: string | null;
+  rating?: number | null;
 };
+
+type Sort = "recent" | "name" | "rating";
 
 function fixed(value: string | null, places: number) {
   const number = Number(value);
@@ -45,7 +49,7 @@ export default function Dashboard() {
   const [query, setQuery] = useState("");
   const [folder, setFolder] = useState("");
   const [units] = useState(() => loadUnits(clientStorage()));
-  const [sort, setSort] = useState<"recent" | "name">("recent");
+  const [sort, setSort] = useState<Sort>("recent");
   const [imported, setImported] = useState<ImportOutcome>();
 
   useEffect(() => {
@@ -85,7 +89,7 @@ export default function Dashboard() {
   const shown = recipes
     .filter((recipe) => !folder || recipe.folder === folder)
     .filter((recipe) => !needle || `${recipe.name} ${recipe.style_name ?? ""}`.toLowerCase().includes(needle))
-    .sort((a, b) => (sort === "name" ? a.name.localeCompare(b.name) : (b.updated_at ?? "").localeCompare(a.updated_at ?? "")));
+    .sort((a, b) => (sort === "rating" && (a.rating ?? 0) !== (b.rating ?? 0) ? (b.rating ?? 0) - (a.rating ?? 0) : sort === "name" ? a.name.localeCompare(b.name) : (b.updated_at ?? "").localeCompare(a.updated_at ?? "")));
 
   return (
     <div className="page-shell compact-page">
@@ -94,6 +98,7 @@ export default function Dashboard() {
       <div className="list-head">
         <h1>Recipes <InfoTip topic="recipes" label="recipes" /> <span className="muted">{shown.length === recipes.length ? recipes.length : `${shown.length} of ${recipes.length}`}</span></h1>
         <div className="list-actions">
+          <Link className="tool-button" href="/recipes/from-stock">What can I brew?</Link>
           <Link className="tool-button" href="/tools">Tools</Link>
           <BeerXmlImport onDone={(outcome) => { setImported(outcome); if (outcome.result) apiFetch<Recipe[]>("/recipes").then(setRecipes).catch(() => undefined); }} />
           <Link className="tool-button primary-tool" href="/recipes/new">New recipe</Link>
@@ -108,19 +113,20 @@ export default function Dashboard() {
             {folders.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
         )}
-        <select aria-label="Sort" value={sort} onChange={(event) => setSort(event.target.value as "recent" | "name")}>
+        <select aria-label="Sort" value={sort} onChange={(event) => setSort(event.target.value as Sort)}>
           <option value="recent">Newest first</option>
           <option value="name">Name A–Z</option>
+          <option value="rating">Best rated</option>
         </select>
       </div>
 
       <div className="recipe-table" role="table" aria-label="Recipes">
         <div className="recipe-row recipe-row-head" role="row">
-          <span>Name</span><span>Style</span><span>Size</span><span>OG</span><span>IBU</span><span>SRM</span><span>ABV</span>
+          <span>Name</span><span>Style</span><span>Size</span><span>OG</span><span>IBU</span><span>SRM</span><span>ABV</span><span>Rating</span>
         </div>
         {shown.length === 0 && <div className="empty-row">{recipes.length ? "No recipe matches." : "No recipes yet. Use New recipe, or import from BeerSmith."}</div>}
         {shown.map((recipe) => (
-          <Link className="recipe-row" role="row" key={recipe.id} href={`/recipes/${recipe.version_id}`}>
+          <Link className={recipe.rating ? "recipe-row rated" : "recipe-row"} role="row" key={recipe.id} href={`/recipes/${recipe.version_id}`}>
             <strong className="name">{recipe.name} <small>v{recipe.version_number}</small></strong>
             <span className="style">{recipe.style_name ?? ""}</span>
             <span className="num">{formatVolume(recipe.batch_size_liters, units)}</span>
@@ -128,6 +134,7 @@ export default function Dashboard() {
             <span className="num">{fixed(recipe.ibu, 0)}<em> IBU</em></span>
             <span className="num srm-cell"><SrmSwatch srm={recipe.color_srm} size={16} />{fixed(recipe.color_srm, 1)}<em> SRM</em></span>
             <span className="num">{recipe.abv_percent ? `${Number(recipe.abv_percent).toFixed(1)}%` : "–"}</span>
+            <span className="rating">{recipe.rating ? <RecipeStars rating={recipe.rating} /> : null}</span>
           </Link>
         ))}
       </div>

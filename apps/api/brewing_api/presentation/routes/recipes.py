@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 
 from brewing_api.application import recipe_actions as actions
 from brewing_api.application import recipes as service
+from brewing_api.application.recipe_rating import recipe_rating, recipe_ratings
 from brewing_api.domain.recipes.models import RecipeVersion
 from brewing_api.presentation.dependencies import CurrentUser, Db
 from brewing_api.presentation.phase2_schemas import (
@@ -18,7 +19,9 @@ router = APIRouter(prefix="/recipes", tags=["recipes"])
 versions_router = APIRouter(prefix="/recipe-versions", tags=["recipes"])
 
 
-def serialize(recipe: object, version: object, version_count: int = 1) -> RecipeResponse:
+def serialize(
+    recipe: object, version: object, version_count: int = 1, rating: dict | None = None
+) -> RecipeResponse:
     calc = version.calculation_outputs or {}
     source = version.source_record or {}
     og = calc.get("og") or (str(version.target_og) if version.target_og else None)
@@ -44,6 +47,8 @@ def serialize(recipe: object, version: object, version_count: int = 1) -> Recipe
         version_count=version_count,
         updated_at=version.created_at,
         folder=source.get("folder"),
+        rating=rating["stars"] if rating else None,
+        rated_batches=len(rating["batches"]) if rating else 0,
     )
 
 
@@ -67,7 +72,17 @@ def list_recipes(db: Db, user: CurrentUser) -> list[RecipeResponse]:
         if rows
         else {}
     )
-    return [serialize(recipe, version, counts.get(recipe.id, 1)) for recipe, version in rows]
+    ratings = recipe_ratings(db, user)
+    return [
+        serialize(recipe, version, counts.get(recipe.id, 1), ratings.get(recipe.id))
+        for recipe, version in rows
+    ]
+
+
+@router.get("/{recipe_id}/rating")
+def rating(recipe_id: uuid.UUID, db: Db, user: CurrentUser) -> dict:
+    """The recipe's stars and the batches they come from."""
+    return recipe_rating(db, user, recipe_id)
 
 
 @router.get("/{recipe_id}/versions", response_model=list[RecipeVersionSummary])

@@ -7,6 +7,7 @@ import { useParams } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import type { Ingredient } from "@/lib/designer";
 import { measuredResults, parseGravity, type Batch } from "@/lib/lab";
+import type { NeedLine } from "@/lib/stock";
 import { formatGravity, loadGravityUnit, saveGravityUnit, type GravityUnit } from "@/lib/gravity";
 import {
   formatVolume,
@@ -20,6 +21,7 @@ import {
 import { clientStorage, loadUnits } from "@/lib/settings";
 
 import { InfoTip } from "@/app/components/info-tip";
+import { RecipeStars } from "@/app/components/recipe-stars";
 import { SrmSwatch } from "@/app/components/srm-swatch";
 
 import { AiReview } from "./ai-review";
@@ -28,8 +30,11 @@ import { FermentTab, MashTab, WaterTab, YeastTab } from "./process-tabs";
 import { RecipeActions } from "./recipe-actions";
 import { StartBrew } from "./start-brew";
 import { TasteTarget } from "./taste-target";
+import { BuyStrip, ToBuyTab } from "./to-buy";
 
-type Tab = "recipe" | "mash" | "ferment" | "water" | "yeast" | "checks" | "batches" | "history" | "target" | "ai";
+type Tab = "recipe" | "buy" | "mash" | "ferment" | "water" | "yeast" | "checks" | "batches" | "history" | "target" | "ai";
+
+type RecipeRating = { stars: number | null; batches: { batch_id: string; label: string; version_number: number; stars: number }[] };
 
 /** True on tablets in landscape and desktops, where ingredients sit beside the tabs. */
 function useWide(query = "(min-width: 1000px)") {
@@ -55,6 +60,8 @@ export default function RecipePage() {
   const [checks, setChecks] = useState<Checks>();
   const [catalog, setCatalog] = useState<Ingredient[]>([]);
   const [batches, setBatches] = useState<Batch[]>([]);
+  const [needs, setNeeds] = useState<NeedLine[]>();
+  const [rating, setRating] = useState<RecipeRating>();
   const [error, setError] = useState("");
   const [batchError, setBatchError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -78,8 +85,10 @@ export default function RecipePage() {
         setDesign(loadedDesign);
         setChecks(loadedChecks);
         setCatalog(loadedCatalog);
+        apiFetch<RecipeRating>(`/recipes/${loadedDesign.recipe_id}/rating`).then(setRating).catch(() => undefined);
       })
       .catch((cause: Error) => setError(cause.message));
+    apiFetch<{ lines: NeedLine[] }>(`/recipe-versions/${id}/stock`).then((body) => setNeeds(body.lines)).catch(() => undefined);
   }, [id]);
 
   function chooseGravityUnit(unit: GravityUnit) {
@@ -120,8 +129,10 @@ export default function RecipePage() {
 
   const calc = design.calculations;
   const problems = checks.summary.high + checks.summary.low + checks.summary.missing;
+  const missing = needs?.filter((line) => Number(line.short) > 0).length ?? 0;
   const tabs: [Tab, string][] = [
     ...(wide ? [] : [["recipe", "Recipe"] as [Tab, string]]),
+    ["buy", missing ? `To buy (${missing})` : "Inventory"],
     ["mash", "Mash"],
     ["ferment", "Ferment"],
     ["water", "Water"],
@@ -152,6 +163,12 @@ export default function RecipePage() {
         <div className="recipe-title">
           <div className="eyebrow"><Link href="/">Recipes</Link></div>
           <h1>{design.name}</h1>
+          {rating && (
+            <p className="recipe-rating">
+              {rating.stars ? <><RecipeStars rating={rating.stars} /> <span className="muted">from {rating.batches.length} batch{rating.batches.length === 1 ? "" : "es"}</span></> : <span className="muted">Not rated yet: rate or taste a batch</span>}
+              <InfoTip topic="recipeStars" label="recipe stars" />
+            </p>
+          )}
           <p className="muted">
             {checks.style ? `${checks.style.code} ${checks.style.name}` : "No style matched"} · {design.batch_size_liters ? formatVolume(design.batch_size_liters, units) : "no batch size"}
             {design.process?.equipment ? <> · <Link href="/equipment">{design.process.equipment.name}</Link></> : null}
@@ -171,6 +188,8 @@ export default function RecipePage() {
         <label className="unit-toggle"><span>Gravity<InfoTip topic="gravityUnit" label="gravity unit" /></span><select aria-label="Gravity unit" value={gravityUnit} onChange={(event) => chooseGravityUnit(event.target.value as GravityUnit)}><option value="sg">SG</option><option value="plato">°P</option></select></label>
       </div>
 
+      {needs && needs.length > 0 && <BuyStrip lines={needs} units={units} onOpen={() => setTab("buy")} />}
+
       <div className="recipe-layout">
         {wide && ingredients}
         <div className="recipe-panel">
@@ -181,6 +200,8 @@ export default function RecipePage() {
           </div>
 
           {shown === "recipe" && ingredients}
+
+          {shown === "buy" && <ToBuyTab lines={needs} units={units} versionId={id} />}
 
           {processProps && shown === "mash" && <MashTab {...processProps} />}
           {processProps && shown === "ferment" && <FermentTab {...processProps} />}
