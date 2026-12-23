@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  experimental: {
+    // BeerSmith backups are uploaded through the /api proxy (base64, files up to 25 MB).
+    proxyClientMaxBodySize: "40mb",
+  },
   async rewrites() {
     return [
       {
