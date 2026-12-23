@@ -1,11 +1,16 @@
+from hashlib import sha256
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Response
+from fastapi import APIRouter, Cookie, Depends, Request, Response
 
 from brewing_api.application import auth as auth_service
+from brewing_api.application.errors import DomainError, NotFoundError
 from brewing_api.application.events import audit
 from brewing_api.presentation.dependencies import AppSettings, CurrentUser, Db
-from brewing_api.presentation.schemas import LoginRequest, UserResponse
+from brewing_api.presentation.schemas import LoginRequest, ProfileUpdate, UserResponse
+
+PNG = b"\x89PNG\r\n\x1a\n"
+MAX_LOGO_BYTES = 500_000
 
 router = APIRouter(prefix="/auth", tags=["identity"])
 
@@ -48,8 +53,6 @@ def csrf(
         )
     )
     if session is None:
-        from brewing_api.application.errors import DomainError
-
         raise DomainError("Authentication required", 401)
     token = generate_csrf_token()
     session.csrf_token_hash = csrf_digest(token, settings.session_secret)
@@ -73,4 +76,55 @@ def logout(
 
 @router.get("/me", response_model=UserResponse)
 def me(user: CurrentUser) -> UserResponse:
+    return UserResponse.model_validate(user)
+
+
+@router.patch("/me", response_model=UserResponse)
+def update_me(command: ProfileUpdate, user: CurrentUser, db: Db) -> UserResponse:
+    user.brewery_name = command.brewery_name or None
+    audit(db, user.id, "PROFILE_UPDATED", "User", user.id)
+    db.commit()
+    return UserResponse.model_validate(user)
+
+
+@router.get("/me/logo")
+def logo(user: CurrentUser) -> Response:
+    if user.brewery_logo is None:
+        raise NotFoundError("No brewery logo")
+    # The app asks for it with ?v=<version>, so a cached copy never goes stale.
+    headers = {
+        "Cache-Control": "private, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff",
+    }
+    return Response(user.brewery_logo, media_type="image/png", headers=headers)
+
+
+async def _png_body(request: Request) -> bytes:
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > MAX_LOGO_BYTES:
+            raise DomainError("The logo is too large (500 KB at most)", 413)
+    if not data.startswith(PNG):
+        raise DomainError("The logo must be a PNG image", 422)
+    return bytes(data)
+
+
+@router.put("/me/logo", response_model=UserResponse)
+def save_logo(
+    data: Annotated[bytes, Depends(_png_body)], user: CurrentUser, db: Db
+) -> UserResponse:
+    user.brewery_logo = data
+    user.brewery_logo_version = sha256(data).hexdigest()[:16]
+    audit(db, user.id, "BREWERY_LOGO_SAVED", "User", user.id)
+    db.commit()
+    return UserResponse.model_validate(user)
+
+
+@router.delete("/me/logo", response_model=UserResponse)
+def remove_logo(user: CurrentUser, db: Db) -> UserResponse:
+    user.brewery_logo = None
+    user.brewery_logo_version = None
+    audit(db, user.id, "BREWERY_LOGO_REMOVED", "User", user.id)
+    db.commit()
     return UserResponse.model_validate(user)

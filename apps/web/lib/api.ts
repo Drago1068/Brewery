@@ -7,8 +7,11 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  if (typeof window !== "undefined" && !sessionStorage.getItem("csrf_token") && path !== "/auth/login") {
+let bootstrapping: Promise<void> | undefined;
+
+/** One request however many callers are waiting: each one replaces the last token. */
+function bootstrapCsrf(): Promise<void> {
+  bootstrapping ??= (async () => {
     try {
       const bootstrap = await fetch("/api/v1/auth/csrf", { credentials: "include" });
       if (bootstrap.ok) {
@@ -18,6 +21,13 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     } catch {
       /* brew-day remains usable via manual retry after login */
     }
+  })().finally(() => { bootstrapping = undefined; });
+  return bootstrapping;
+}
+
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  if (typeof window !== "undefined" && !sessionStorage.getItem("csrf_token") && path !== "/auth/login") {
+    await bootstrapCsrf();
   }
   const csrf = typeof window !== "undefined" ? sessionStorage.getItem("csrf_token") : null;
   const headers: Record<string, string> = {

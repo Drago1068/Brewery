@@ -30,8 +30,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 button { min-height:48px; border:0; border-radius:12px; cursor:pointer; font-weight:750; }
 button:disabled { cursor:not-allowed; opacity:.55; }
 .site-header { height:64px; padding:0 max(24px,calc((100vw - 1240px)/2)); display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--line); background:color-mix(in srgb,var(--bg) 88%,transparent); backdrop-filter:blur(16px); position:sticky; top:0; z-index:10; }
-.brand { display:flex; align-items:center; gap:12px; font-weight:850; letter-spacing:-.02em; }
-.brand-mark { width:38px; height:38px; display:grid; place-items:center; background:var(--primary); color:var(--accent); border-radius:11px; font-size:.78rem; }
+.brand { min-width:0; display:flex; align-items:center; gap:12px; font-weight:850; letter-spacing:-.02em; }
+.brand-name { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; line-height:1.15; }
+.brand-logo { flex:none; height:40px; width:auto; max-width:110px; object-fit:contain; background:#fff; border-radius:8px; padding:2px; }
+.file-button { position:relative; display:inline-flex; align-items:center; cursor:pointer; overflow:hidden; }.file-button input { position:absolute; inset:0; opacity:0; cursor:pointer; }.file-button:focus-within { outline:3px solid var(--accent); }
+.brewery-name-field { align-items:center; flex-wrap:wrap; display:flex; gap:6px; min-width:0; }.brewery-name-field .tool-button { flex:none; }form .brewery-name-field { flex-wrap:nowrap; }
+.brand-mark { flex:none; width:38px; height:38px; display:grid; place-items:center; background:var(--primary); color:var(--accent); border-radius:11px; font-size:.78rem; }
 nav { display:flex; gap:28px; color:var(--muted); font-size:.92rem; font-weight:650; }
 main { min-height:calc(100vh - 140px); }
 footer { max-width:1240px; margin:30px auto 0; padding:28px 24px 42px; color:var(--muted); font-size:.82rem; }
@@ -307,7 +311,7 @@ a.recipe-row:hover { background:var(--ok-bg); }
 .start-brew { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 
 /* Main menu: top bar (tablet/desktop), bottom tab bar (phone). */
-.top-nav { display:flex; gap:4px; }
+.top-nav { display:flex; gap:4px; flex:none; }.top-nav a { white-space:nowrap; }
 .top-nav a,.bottom-nav a { display:flex; align-items:center; gap:8px; color:var(--muted); font-weight:700; font-size:.92rem; border-radius:10px; }
 .top-nav a { padding:8px 12px; }
 .top-nav a:hover { color:var(--ink); background:var(--surface-2); }
