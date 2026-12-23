@@ -8,6 +8,10 @@ export type StockRow = {
   unit: "g" | "L" | "each";
   on_hand: string;
   manufacturer?: string | null;
+  /** Where it is bought: the usual source, else the latest lot's supplier. */
+  source?: string | null;
+  /** Storage places holding it now. */
+  locations?: string[];
   specs?: Record<string, string>;
   price_per_unit?: string | null;
   /** Low-stock alert level in the ingredient's own unit. */
@@ -15,11 +19,29 @@ export type StockRow = {
   low?: boolean;
 };
 export type LotUse = { lot_code: string; amount: string };
+/** One line of what a recipe needs; buy_cost is the missing part at the last price. */
+export type NeedLine = StockRow & { needed: string; short: string; buy_cost: string | null };
+export type StockOptions = { suppliers: string[]; locations: string[]; spec_keys: Record<string, string[]> };
+export type Place = { id: string; name: string; in_stock: number };
+export type Brewable = {
+  version_id: string;
+  name: string;
+  style_name: string | null;
+  batch_size_liters: string | null;
+  color_srm: string | null;
+  abv_percent: string | null;
+  rating: number | null;
+  ingredients: number;
+  to_buy: NeedLine[];
+  buy_cost: string;
+  unpriced: number;
+};
 export type BatchStockLine = StockRow & { needed: string; short: string; taken: string; lots?: LotUse[] };
 export type Lot = {
   id: string;
   lot_code: string;
   supplier: string | null;
+  location?: string | null;
   purchase_date: string | null;
   received_quantity: string;
   remaining: string;
@@ -39,12 +61,13 @@ export type HistoryEntry = {
   batch_id: string | null;
   note: string | null;
 };
-export type IngredientDetail = StockRow & { notes: string | null; suppliers?: string[]; spec_keys: string[]; lots: Lot[]; history: HistoryEntry[] };
+export type IngredientDetail = StockRow & { notes: string | null; suppliers?: string[]; all_locations?: string[]; usual_source?: string | null; usual_location?: string | null; spec_keys: string[]; lots: Lot[]; history: HistoryEntry[] };
 export type BatchStock = { lines: BatchStockLine[]; taken: boolean };
 
 const GRAMS_PER_LB = 453.59237;
 const GRAMS_PER_OZ = 28.349523125;
 const LITERS_PER_GAL = 3.785411784;
+const LITERS_PER_FL_OZ = 0.0295735295625;
 
 export const CATEGORY_LABELS: Record<string, string> = {
   FERMENTABLE: "Grains and sugars",
@@ -58,8 +81,10 @@ export const CATEGORY_LABELS: Record<string, string> = {
 /** The unit a brewer types amounts in: grain by the pound (kg), hops and salts by the ounce (g). */
 export function inputUnit(row: Pick<StockRow, "category" | "unit">, system: UnitSystem): { label: string; factor: number } {
   if (row.unit === "each") return { label: row.category === "YEAST" ? "packs" : "each", factor: 1 };
-  if (row.unit === "L") return system === "us" ? { label: "gal", factor: LITERS_PER_GAL } : { label: "L", factor: 1 };
   const bulk = row.category === "FERMENTABLE" || row.category === "ADJUNCT";
+  // Acids and flavorings come in small bottles, so US amounts are typed in fluid ounces.
+  if (row.unit === "L" && system === "us") return bulk ? { label: "gal", factor: LITERS_PER_GAL } : { label: "fl oz", factor: LITERS_PER_FL_OZ };
+  if (row.unit === "L") return { label: "L", factor: 1 };
   if (system === "us") return bulk ? { label: "lb", factor: GRAMS_PER_LB } : { label: "oz", factor: GRAMS_PER_OZ };
   return bulk ? { label: "kg", factor: 1000 } : { label: "g", factor: 1 };
 }
@@ -79,15 +104,18 @@ export function fromCanonical(amount: string | number, row: Pick<StockRow, "cate
 
 export function formatStock(amount: string | number, row: Pick<StockRow, "category" | "unit">, system: UnitSystem): string {
   const value = Number(amount);
-  if (row.unit === "each") return `${Number(value.toFixed(2))} ${inputUnit(row, system).label}`;
+  if (row.unit === "each") {
+    const count = Number(value.toFixed(2));
+    return `${count} ${count === 1 && row.category === "YEAST" ? "pack" : inputUnit(row, system).label}`;
+  }
   if (value === 0) return `0 ${inputUnit(row, system).label}`;
   return formatAmount(value, row.unit, system);
 }
 
-/** Search box filter on name and brand; with no search and showAll off, only what is on hand. */
+/** Search box filter on name, brand, source and storage place; with no search and showAll off, only what is on hand. */
 export function visibleRows(rows: StockRow[], search: string, showAll = false): StockRow[] {
   const query = search.trim().toLowerCase();
-  if (query) return rows.filter((row) => `${row.name} ${row.manufacturer ?? ""}`.toLowerCase().includes(query));
+  if (query) return rows.filter((row) => `${row.name} ${row.manufacturer ?? ""} ${row.source ?? ""} ${(row.locations ?? []).join(" ")}`.toLowerCase().includes(query));
   return showAll ? rows : rows.filter((row) => Number(row.on_hand) !== 0);
 }
 
@@ -124,6 +152,7 @@ const SPEC_LABELS: Record<string, string> = {
   alcohol_tolerance_percent: "Alcohol tolerance",
   best_for: "Best for",
   use_for: "Use for",
+  strength_percent: "Strength",
 };
 
 export function specLabel(key: string): string {
@@ -205,7 +234,7 @@ export function historySign(entry: Pick<HistoryEntry, "kind" | "quantity">): num
 }
 
 /** Shopping list text to copy into a message or notes app. */
-export function shoppingList(lines: BatchStockLine[], system: UnitSystem): string {
+export function shoppingList(lines: Pick<NeedLine, "short" | "name" | "category" | "unit">[], system: UnitSystem): string {
   return lines
     .filter((line) => Number(line.short) > 0)
     .map((line) => `${formatStock(line.short, line, system)} ${line.name}`)
@@ -240,4 +269,52 @@ export function beerSmithSummary(result: BeerSmithImportResult): string {
   if (result.inventory_cleared) parts.push(`${result.inventory_cleared} no longer in BeerSmith, set to zero`);
   if (result.ingredients_created) parts.push(`${result.ingredients_created} new ingredient${result.ingredients_created === 1 ? "" : "s"}`);
   return `${parts.join(" · ")}.`;
+}
+
+/** The storage filter on the Inventory page: a place's name, or NO_PLACE for stock without one. */
+export const NO_PLACE = "\u0000none";
+export function inPlace(row: Pick<StockRow, "locations">, place: string): boolean {
+  if (!place) return true;
+  const places = row.locations ?? [];
+  return place === NO_PLACE ? places.length === 0 : places.includes(place);
+}
+
+/** "You have 5 of 7 ingredients" and what is missing. */
+export function needSummary(lines: NeedLine[]): { have: number; missing: NeedLine[]; cost: number; unpriced: number } {
+  const missing = lines.filter((line) => Number(line.short) > 0);
+  return {
+    have: lines.length - missing.length,
+    missing,
+    cost: missing.reduce((sum, line) => sum + Number(line.buy_cost ?? 0), 0),
+    unpriced: missing.filter((line) => line.buy_cost === null).length,
+  };
+}
+
+/** "about $12.50", "at least $12.50" when a price is unknown, or nothing when none is known. */
+export function buyCost(cost: number, unpriced: number, missing: number): string {
+  if (!missing || unpriced === missing) return "";
+  return `${unpriced ? "at least" : "about"} $${cost.toFixed(2)}`;
+}
+
+/** Types a brewer can add, in tab order, with the amount choices where the type leaves one. */
+export const NEW_TYPES = [
+  { key: "FERMENTABLE", label: "Grain or sugar" },
+  { key: "HOP", label: "Hop" },
+  { key: "YEAST", label: "Yeast" },
+  { key: "MISCELLANEOUS", label: "Misc" },
+  { key: "WATER_ADDITION", label: "Water salt or acid" },
+] as const;
+export type NewType = (typeof NEW_TYPES)[number]["key"];
+
+/** Suggestions for the free-text specs, per type. */
+export const SPEC_CHOICES: Record<string, Record<string, string[]>> = {
+  FERMENTABLE: { type: ["Grain", "Extract", "Dry Extract", "Sugar", "Adjunct"] },
+  HOP: { type: ["Bittering", "Aroma", "Both"], form: ["pellet", "leaf", "cryo", "plug", "extract"] },
+  YEAST: { type: ["Ale", "Lager", "Wheat", "Belgian", "Kveik", "Brett", "Bacteria", "Wine"], yeast_form: ["Dry", "Liquid", "Slurry", "Slant"], flocculation: ["Low", "Medium", "High", "Very High"] },
+  MISCELLANEOUS: { type: ["Fining", "Yeast nutrient", "Spice", "Herb", "Fruit", "Flavor", "Enzyme", "Other"] },
+  WATER_ADDITION: { type: ["Salt", "Acid", "Chlorine removal"] },
+};
+
+export function defaultUnit(type: string): StockRow["unit"] {
+  return type === "YEAST" ? "each" : "g";
 }

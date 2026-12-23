@@ -31,6 +31,13 @@ class Ingredient(UuidTimestampMixin, Base):
     canonical_unit: Mapped[str] = mapped_column(String(16), nullable=False)
     attributes: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
     notes: Mapped[str | None] = mapped_column(Text)
+    # Where it is usually bought and kept.
+    supplier_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("suppliers.id", ondelete="SET NULL"), index=True
+    )
+    location_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("inventory_locations.id", ondelete="SET NULL"), index=True
+    )
 
 
 class Supplier(UuidTimestampMixin, Base):
@@ -72,6 +79,10 @@ class IngredientLot(UuidTimestampMixin, Base):
     )
     supplier_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("suppliers.id", ondelete="SET NULL"), index=True
+    )
+    # Only when this lot is kept somewhere other than the ingredient's usual place.
+    location_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("inventory_locations.id", ondelete="SET NULL"), index=True
     )
     lot_code: Mapped[str] = mapped_column(String(160), nullable=False)
     purchase_date: Mapped[date | None] = mapped_column(Date)

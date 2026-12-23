@@ -37,6 +37,7 @@ function shortDate(value: string | null): string {
 type LotForm = {
   amount: string;
   supplier: string;
+  location: string;
   lot_code: string;
   purchase_date: string;
   cost: string;
@@ -50,6 +51,7 @@ type LotForm = {
 const emptyLot = (): LotForm => ({
   amount: "",
   supplier: "",
+  location: "",
   lot_code: "",
   purchase_date: today(),
   cost: "",
@@ -64,6 +66,7 @@ function lotToForm(lot: Lot): LotForm {
   return {
     amount: "",
     supplier: lot.supplier ?? "",
+    location: lot.location ?? "",
     lot_code: lot.lot_code,
     purchase_date: lot.purchase_date ?? "",
     cost: lot.cost ?? "",
@@ -89,6 +92,8 @@ export default function IngredientPage() {
   const [alertAt, setAlertAt] = useState("");
   const [lotForm, setLotForm] = useState<LotForm>(emptyLot);
   const [brand, setBrand] = useState("");
+  const [source, setSource] = useState("");
+  const [place, setPlace] = useState("");
   const [notes, setNotes] = useState("");
   const [specs, setSpecs] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState("");
@@ -114,9 +119,11 @@ export default function IngredientPage() {
     setPanel(next);
     if (next === "alert") setAlertAt(item.reorder_at ? fromCanonical(item.reorder_at, item, units) : "");
     if (next === "count") setCount(Number(item.on_hand) > 0 ? fromCanonical(item.on_hand, item, units) : "");
-    if (next === "receive") setLotForm({ ...emptyLot(), hop_alpha_acid_percent: isHop ? (item.specs?.alpha_acid_percent ?? "") : "" });
+    if (next === "receive") setLotForm({ ...emptyLot(), supplier: item.source ?? "", location: item.usual_location ?? "", hop_alpha_acid_percent: isHop ? (item.specs?.alpha_acid_percent ?? "") : "" });
     if (next === "specs") {
       setBrand(item.manufacturer ?? "");
+      setSource(item.usual_source ?? "");
+      setPlace(item.usual_location ?? "");
       setNotes(item.notes ?? "");
       setSpecs(Object.fromEntries(item.spec_keys.map((key) => [key, specToInput(key, item.specs?.[key], units)])));
     }
@@ -149,6 +156,7 @@ export default function IngredientPage() {
 
   const lotBody = (form: LotForm) => ({
     supplier: orNull(form.supplier),
+    location: orNull(form.location),
     purchase_date: orNull(form.purchase_date),
     cost: orNull(form.cost.replace("$", "")),
     best_by_date: orNull(form.best_by_date),
@@ -184,7 +192,7 @@ export default function IngredientPage() {
         .filter((key) => specs[key] !== specToInput(key, item.specs?.[key], units))
         .map((key) => [key, specToStore(key, specs[key], units)]),
     );
-    run(() => apiFetch<IngredientDetail>(`/stock/${id}`, { method: "PATCH", body: JSON.stringify({ manufacturer: orNull(brand), notes: orNull(notes), specs: changed }) }));
+    run(() => apiFetch<IngredientDetail>(`/stock/${id}`, { method: "PATCH", body: JSON.stringify({ manufacturer: orNull(brand), source: orNull(source), location: orNull(place), notes: orNull(notes), specs: changed }) }));
   };
 
   const set = (key: keyof LotForm) => (event: { target: { value: string } }) => setLotForm((form) => ({ ...form, [key]: event.target.value }));
@@ -196,7 +204,8 @@ export default function IngredientPage() {
           <label>Amount ({unit.label})<input autoFocus required inputMode="decimal" value={lotForm.amount} onChange={set("amount")} /></label>
         )}
         <label>Total price ($)<input inputMode="decimal" value={lotForm.cost} onChange={set("cost")} placeholder="e.g. 89.99" /></label>
-        <label>Supplier<input list="supplier-list" value={lotForm.supplier} onChange={set("supplier")} placeholder="Shop or brewery" /></label>
+        <label>Source<input list="supplier-list" value={lotForm.supplier} onChange={set("supplier")} placeholder="Shop or supplier" /></label>
+        <label>Kept in<input list="place-list" value={lotForm.location} onChange={set("location")} placeholder="e.g. Freezer" /></label>
         <label>Bought<input type="date" value={lotForm.purchase_date} onChange={set("purchase_date")} /></label>
         {withAmount && <label>Lot code<input value={lotForm.lot_code} onChange={set("lot_code")} placeholder="From the bag (optional)" /></label>}
         {isHop && <label>Alpha acid % (this lot)<input inputMode="decimal" value={lotForm.hop_alpha_acid_percent} onChange={set("hop_alpha_acid_percent")} /></label>}
@@ -205,7 +214,6 @@ export default function IngredientPage() {
         {!isYeast && <label>Best by<input type="date" value={lotForm.best_by_date} onChange={set("best_by_date")} /></label>}
       </div>
       <label className="lot-notes">Quality notes<textarea rows={2} value={lotForm.notes} onChange={set("notes")} placeholder="Crush, freshness, smell, how it brewed" /></label>
-      <datalist id="supplier-list">{item.suppliers?.map((name) => <option key={name} value={name} />)}</datalist>
     </>
   );
 
@@ -233,7 +241,8 @@ export default function IngredientPage() {
         </div>
         <div className="lot-meta muted">
           {[
-            lot.supplier,
+            lot.supplier && `from ${lot.supplier}`,
+            lot.location && `kept in ${lot.location}`,
             lot.purchase_date && `bought ${shortDate(lot.purchase_date)}`,
             lot.cost && `$${Number(lot.cost).toFixed(2)}${each ? ` (${formatPrice(each, item, units)})` : ""}`,
             lot.hop_alpha_acid_percent && `${Number(lot.hop_alpha_acid_percent)}% AA`,
@@ -267,12 +276,14 @@ export default function IngredientPage() {
       <div className="vitals stock-vitals">
         <div><span>In stock</span><strong className={Number(item.on_hand) < 0 ? "low" : ""}>{formatStock(item.on_hand, item, units)}</strong></div>
         <div><span>Price</span><strong>{formatPrice(item.price_per_unit, item, units) || "—"}</strong></div>
+        <div><span>Source</span><strong className="text-vital">{item.source ?? "—"}</strong></div>
+        <div><span>Kept in</span><strong className="text-vital">{item.locations?.join(", ") || "—"}</strong></div>
         <div><span>Lots open</span><strong>{openLots.length}</strong></div>
         <div><span>Alert at<InfoTip topic="lowStock" label="low-stock alert" /></span><strong className={item.low ? "low" : ""}>{item.reorder_at ? formatStock(item.reorder_at, item, units) : "—"}</strong></div>
       </div>
 
       <div className="button-row stock-actions">
-        <button type="button" className="tool-button primary-tool" onClick={() => open("receive")}>Receive a lot</button>
+        <button type="button" className="tool-button primary-tool" onClick={() => open("receive")}>Add purchase</button>
         <button type="button" className="tool-button" onClick={() => open("count")}>Count</button>
         <button type="button" className="tool-button" onClick={() => open("specs")}>Edit details</button>
         <button type="button" className="tool-button" onClick={() => open("alert")}>Low-stock alert</button>
@@ -306,8 +317,8 @@ export default function IngredientPage() {
       )}
 
       {panel === "receive" && (
-        <form className="card lot-form" onSubmit={receive} aria-label="Receive a lot">
-          <h2 className="compact-title">Receive a lot <InfoTip topic="receiveLot" label="receive a lot" /></h2>
+        <form className="card lot-form" onSubmit={receive} aria-label="Add purchase">
+          <h2 className="compact-title">Add purchase <InfoTip topic="receiveLot" label="add purchase" /></h2>
           {lotFields(true)}
           {buttons("Add to stock")}
         </form>
@@ -317,6 +328,8 @@ export default function IngredientPage() {
         <form className="card lot-form" onSubmit={saveSpecs} aria-label="Edit details">
           <div className="lot-fields">
             <label>Brand<input value={brand} onChange={(event) => setBrand(event.target.value)} /></label>
+            <label>Usual source<input list="supplier-list" value={source} onChange={(event) => setSource(event.target.value)} placeholder={item.source ?? "Shop or supplier"} /></label>
+            <label>Usually kept in<input list="place-list" value={place} onChange={(event) => setPlace(event.target.value)} placeholder="e.g. Freezer" /></label>
             {item.spec_keys.map((key) => (
               <label key={key}>
                 {specLabel(key)}{key.endsWith("_temperature_c") ? (units === "us" ? " (°F)" : " (°C)") : ""}
@@ -342,10 +355,13 @@ export default function IngredientPage() {
         </section>
       )}
 
+      <datalist id="supplier-list">{item.suppliers?.map((name) => <option key={name} value={name} />)}</datalist>
+      <datalist id="place-list">{item.all_locations?.map((name) => <option key={name} value={name} />)}</datalist>
+
       <section aria-labelledby="lots-heading">
         <h2 id="lots-heading" className="compact-title">Lots <InfoTip topic="lots" label="lots" /></h2>
         {item.lots.length === 0 ? (
-          <p className="muted">No lots yet. Tap Receive a lot when you buy some.</p>
+          <p className="muted">No lots yet. Tap Add purchase when you buy some.</p>
         ) : (
           <ul className="recipe-table lot-list">{openLots.map(lotRow)}</ul>
         )}

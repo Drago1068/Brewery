@@ -124,6 +124,9 @@ class RecipeResponse(BaseModel):
     version_count: int = 1
     updated_at: datetime | None = None
     folder: str | None = None
+    # Average stars of its scored batches (see recipe_rating); None when nothing is scored.
+    rating: float | None = None
+    rated_batches: int = 0
 
 
 class BrewSessionCreate(BaseModel):
