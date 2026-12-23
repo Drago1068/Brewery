@@ -350,6 +350,18 @@ a.recipe-row:hover { background:var(--ok-bg); }
 .choice.on { background:var(--primary); color:var(--on-primary); border-color:var(--primary); }
 .choice:focus-within { outline:3px solid var(--brand); outline-offset:2px; }
 
+/* Breweries: the header menu, and who can open which */
+.brewery-switch { flex:0 1 auto; min-width:0; max-width:15rem; width:auto; min-height:40px; margin:0 auto 0 8px; padding:4px 8px; border:1px solid var(--line); border-radius:10px; background:var(--surface); color:var(--ink); font-weight:800; font-size:.95rem; text-overflow:ellipsis; }
+.access-title { margin:6px 0 0; font-size:.95rem; }
+.access-list { list-style:none; margin:0; padding:0; border:1px solid var(--line); border-radius:12px; }
+.access-list li { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:10px 12px; }.access-list li+li { border-top:1px solid var(--line); }
+.access-person { display:grid; flex:1 1 10rem; min-width:0; overflow-wrap:anywhere; }
+.access-checks { display:flex; flex-wrap:wrap; gap:4px 14px; }
+.access-check { display:inline-flex; align-items:center; gap:7px; min-height:40px; font-weight:650; font-size:.9rem; }.access-check input { width:20px; height:20px; min-height:0; margin:0; flex:none; }
+.access-actions { display:flex; flex-wrap:wrap; gap:6px; }.access-actions .tool-button { flex:none; }
+.access-form { flex:1 1 100%; display:grid; gap:10px; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--surface-2); }
+.access-form label:not(.access-check) { display:grid; gap:4px; font-weight:650; font-size:.9rem; }
+
 /* Settings: color palettes and text size */
 html[data-text="large"] { font-size:112.5%; }
 .palette-row { align-items:flex-start; }

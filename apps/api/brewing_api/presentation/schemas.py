@@ -1,9 +1,9 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 
 class LoginRequest(BaseModel):
@@ -11,17 +11,84 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
 
-class UserResponse(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+class BreweryRef(BaseModel):
+    id: uuid.UUID
+    name: str | None
+
+
+class MeResponse(BaseModel):
     id: uuid.UUID
     username: str
+    display_name: str | None
+    is_admin: bool
+    # The open brewery.
+    brewery_id: uuid.UUID
     brewery_name: str | None
     brewery_logo_version: str | None
+    # Every brewery this person can open.
+    breweries: list[BreweryRef]
+
+
+SignInName = Annotated[str, StringConstraints(min_length=2, max_length=120)]
+DisplayName = Annotated[str, StringConstraints(max_length=120)]
+# Passwords keep their spaces, so they opt out of the models' whitespace stripping.
+NewPassword = Annotated[
+    str, StringConstraints(min_length=12, max_length=256, strip_whitespace=False)
+]
+Password = Annotated[str, StringConstraints(min_length=1, max_length=256, strip_whitespace=False)]
 
 
 class ProfileUpdate(BaseModel):
+    """Only the fields that are sent change."""
+
     model_config = ConfigDict(str_strip_whitespace=True)
-    brewery_name: str | None = Field(max_length=60)
+    brewery_name: str | None = Field(default=None, max_length=60)
+    display_name: DisplayName | None = None
+
+
+class SignInUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    current_password: Password
+    username: SignInName | None = None
+    new_password: NewPassword | None = None
+
+
+class OpenBrewery(BaseModel):
+    brewery_id: uuid.UUID
+
+
+class BreweryCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=60)
+    include_me: bool = True
+
+
+class AccountCreate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    username: SignInName
+    display_name: DisplayName | None = None
+    password: NewPassword
+    brewery_ids: list[uuid.UUID] = Field(min_length=1)
+
+
+class AccountUpdate(BaseModel):
+    brewery_ids: list[uuid.UUID] | None = Field(default=None, min_length=1)
+    is_active: bool | None = None
+    new_password: NewPassword | None = None
+
+
+class AccountResponse(BaseModel):
+    id: uuid.UUID
+    username: str
+    display_name: str | None
+    is_admin: bool
+    is_active: bool
+    brewery_ids: list[uuid.UUID]
+
+
+class AccessResponse(BaseModel):
+    breweries: list[BreweryRef]
+    accounts: list[AccountResponse]
 
 
 class RecipeCreate(BaseModel):

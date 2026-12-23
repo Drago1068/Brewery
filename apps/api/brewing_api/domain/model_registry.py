@@ -40,7 +40,7 @@ from brewing_api.domain.fermentation.models import (
     FermentationYeastPitchReference,
     PackagingReadinessHandoff,
 )
-from brewing_api.domain.identity.models import AuthSession, User
+from brewing_api.domain.identity.models import Account, AuthSession, BreweryMember, User
 from brewing_api.domain.ingredients.models import Ingredient, IngredientLot, Supplier, SupplierItem
 from brewing_api.domain.inventory.models import (
     InventoryLocation,
@@ -70,6 +70,7 @@ from brewing_api.domain.recipes.models import (
 from brewing_api.domain.styles.models import StyleGuideline
 
 __all__ = [
+    "Account",
     "AiReview",
     "BatchDiagnosis",
     "AuditEvent",
@@ -90,6 +91,7 @@ __all__ = [
     "BrewTimer",
     "BrewTimerRevision",
     "BrewWaiver",
+    "BreweryMember",
     "Deviation",
     "EquipmentProfile",
     "FermentationAction",

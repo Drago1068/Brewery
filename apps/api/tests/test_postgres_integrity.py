@@ -127,3 +127,59 @@ def test_migration_head_and_immutability_are_enforced_by_postgres():
             )
         savepoint.rollback()
         connection.rollback()
+
+
+def test_accounts_migration_keeps_the_brewery_its_data_and_its_sessions():
+    if engine.dialect.name != "postgresql":
+        pytest.skip("PostgreSQL integration database is not configured")
+    from sqlalchemy import create_engine
+
+    from tests.test_phase3_migration import (
+        _autocommit_engine,
+        _render,
+        _run_alembic,
+        _terminate_and_drop,
+        _url_for,
+    )
+
+    database = "accounts_mig_validation"
+    target = _render(_url_for(database))
+    admin = _autocommit_engine()
+    try:
+        _terminate_and_drop(admin, database)
+        with admin.connect() as connection:
+            connection.execute(text(f'CREATE DATABASE "{database}"'))
+        _run_alembic(target, "upgrade", "0029_brewery_name_logo")
+        disposable = create_engine(target)
+        ids = {"user": uuid.uuid4(), "row": uuid.uuid4(), "now": datetime.now(UTC)}
+        with disposable.begin() as connection:
+            for statement in (
+                "INSERT INTO users (id, created_at, username, password_hash, is_active, "
+                "brewery_name) VALUES (:user, :now, 'brewer', 'old-hash', true, 'Home')",
+                "INSERT INTO recipes (id, created_at, owner_id, name) "
+                "VALUES (:row, :now, :user, 'House Pale')",
+                "INSERT INTO auth_sessions (id, created_at, user_id, token_hash, expires_at) "
+                "VALUES (:row, :now, :user, 'token', :now)",
+            ):
+                connection.execute(text(statement), ids)
+        _run_alembic(target, "upgrade", "0030_accounts")
+        with disposable.begin() as connection:
+            row = connection.execute(
+                text(
+                    "SELECT a.username, a.password_hash, a.is_admin, u.brewery_name, r.name "
+                    "FROM auth_sessions s JOIN accounts a ON a.id = s.account_id "
+                    "JOIN brewery_members m ON m.account_id = a.id AND m.brewery_id = s.user_id "
+                    "JOIN users u ON u.id = m.brewery_id JOIN recipes r ON r.owner_id = u.id"
+                )
+            ).one()
+            assert tuple(row) == ("brewer", "old-hash", True, "Home", "House Pale")
+            connection.execute(text("UPDATE accounts SET password_hash = 'new-hash'"))
+        _run_alembic(target, "downgrade", "0029_brewery_name_logo")
+        with disposable.connect() as connection:
+            assert connection.scalar(text("SELECT password_hash FROM users")) == "new-hash"
+            assert connection.scalar(text("SELECT count(*) FROM recipes")) == 1
+            assert connection.scalar(text("SELECT count(*) FROM auth_sessions")) == 1
+        disposable.dispose()
+    finally:
+        _terminate_and_drop(admin, database)
+        admin.dispose()

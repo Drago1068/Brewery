@@ -33,3 +33,44 @@ describe("brewery name", () => {
     expect(fitLogo(0, 0)).toEqual([256, 256]);
   });
 });
+
+describe("several breweries", () => {
+  it("sends the brewery the page shows, and refuses quietly swapping it", async () => {
+    vi.resetModules();
+    window.localStorage.clear();
+    window.sessionStorage.setItem("csrf_token", "t");
+    const { apiFetch, noteOpenBrewery } = await import("./api");
+    const fetchMock = vi.fn(async () => new Response("[]", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const sent = () => (fetchMock.mock.calls.at(-1) as unknown as [string, { headers: Record<string, string> }])[1].headers["X-Brewery-Id"];
+
+    await apiFetch("/recipes");
+    expect(sent()).toBeUndefined();
+    noteOpenBrewery("home");
+    await apiFetch("/recipes");
+    expect(sent()).toBe("home");
+
+    // Another tab opened "production": this page still says "home", the next one starts right.
+    noteOpenBrewery("production");
+    await apiFetch("/recipes");
+    expect(sent()).toBe("home");
+    expect(window.localStorage.getItem("brewing.breweryId")).toBe("production");
+
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ detail: "x", code: "BREWERY_CHANGED" }), { status: 409 }));
+    await expect(apiFetch("/recipes")).rejects.toThrow("Another brewery was opened");
+    vi.unstubAllGlobals();
+  });
+  it("gets a new token and resends when another tab replaced this one's", async () => {
+    vi.resetModules();
+    window.sessionStorage.setItem("csrf_token", "old");
+    const { apiFetch } = await import("./api");
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ code: "CSRF_REJECTED" }), { status: 403 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrf_token: "new" }), { status: 200 }))
+      .mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await apiFetch("/recipes", { method: "POST", body: "{}" });
+    expect(fetchMock.mock.calls[2][1].headers["X-CSRF-Token"]).toBe("new");
+    vi.unstubAllGlobals();
+  });
+});

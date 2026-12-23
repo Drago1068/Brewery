@@ -18,6 +18,7 @@ def audit(
 ) -> AuditEvent:
     event = AuditEvent(
         actor_user_id=actor_id,
+        account_id=db.info.get("account_id"),
         action=action,
         entity_type=entity_type,
         entity_id=entity_id,

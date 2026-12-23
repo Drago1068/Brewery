@@ -4,22 +4,43 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-import { apiFetch } from "@/lib/api";
-import { DEFAULT_NAME, cachedLogo, cachedName, initials, logoUrl, onBreweryChange, rememberBrewery, type Brewery } from "@/lib/brewery";
+import { apiFetch, noteOpenBrewery } from "@/lib/api";
+import { DEFAULT_NAME, breweryLabel, cachedLogo, cachedName, initials, logoUrl, onBreweriesChange, onBreweryChange, openBrewery, rememberBrewery, type Me } from "@/lib/brewery";
 
-/** Header logo and browser-tab title, with the brewery name and logo from Settings. */
+/** Header logo and browser-tab title, with the brewery name and logo from Settings. With more
+ * than one brewery, the name becomes a menu that opens the others. */
 export function Brand() {
   const name = useSyncExternalStore(onBreweryChange, cachedName, () => DEFAULT_NAME);
   const logo = useSyncExternalStore(onBreweryChange, cachedLogo, () => "");
   const [broken, setBroken] = useState("");
+  const [me, setMe] = useState<Me>();
+  const [switching, setSwitching] = useState(false);
+  const [failed, setFailed] = useState(false);
   const signedOut = (usePathname() ?? "/").startsWith("/login");
   // Signed out, the server won't send the logo; the initials stand in for it.
   const showLogo = logo && logo !== broken && !signedOut;
 
   useEffect(() => {
     if (signedOut) return;
-    apiFetch<Brewery>("/auth/me").then(rememberBrewery).catch(() => undefined); // Offline: keep what this device knows.
+    const load = () => apiFetch<Me>("/auth/me")
+      .then((next) => { noteOpenBrewery(next.brewery_id); rememberBrewery(next); setMe(next); })
+      .catch(() => undefined); // Offline: keep what this device knows.
+    void load();
+    return onBreweriesChange(load);
   }, [signedOut]);
+
+  async function open(id: string) {
+    setSwitching(true);
+    setFailed(false);
+    try {
+      await openBrewery(id);
+    } catch {
+      setFailed(true);
+      setSwitching(false); // The menu goes back to the brewery that is still open.
+    }
+  }
+
+  const choices = !signedOut && me && me.breweries.length > 1 ? me.breweries : null;
 
   return (
     <>
@@ -32,8 +53,16 @@ export function Brand() {
         ) : (
           <span className="brand-mark" aria-hidden="true">{initials(name)}</span>
         )}
-        <span className="brand-name">{name}</span>
+        {!choices && <span className="brand-name">{name}</span>}
       </Link>
+      {choices && (
+        <select className="brewery-switch" aria-label="Open brewery" value={me?.brewery_id} disabled={switching} onChange={(event) => void open(event.target.value)}>
+          {choices.map((brewery) => (
+            <option key={brewery.id} value={brewery.id}>{breweryLabel(brewery)}</option>
+          ))}
+        </select>
+      )}
+      {failed && <span className="small muted" role="alert">Could not switch. Try again.</span>}
     </>
   );
 }
