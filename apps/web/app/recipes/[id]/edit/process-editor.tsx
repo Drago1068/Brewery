@@ -10,7 +10,11 @@ import {
   PITCH_RATES,
   PRIMERS,
   WATER_PROFILES,
+  pitchPlan,
   presetFermentation,
+  saltAdditions,
+  starterDme,
+  sulfateChloride,
   presetMash,
   tempInput,
   tempLabel,
@@ -23,6 +27,8 @@ import {
   type YeastStarter,
 } from "@/lib/process";
 import type { UnitSystem } from "@/lib/settings";
+
+import { InfoTip } from "@/app/components/info-tip";
 
 /** What the edit form holds for the process tabs. Temperatures are kept as typed
  * (display units) and converted to °C on save. */
@@ -109,9 +115,15 @@ export function draftPayload(draft: ProcessDraft, dirty: Set<string>, units: Uni
   return { body };
 }
 
-type EditorProps = { draft: ProcessDraft; units: UnitSystem; change: (key: string, next: Partial<ProcessDraft>) => void };
+export type SaltPlan = { key: string; label: string; grams: number }[];
+/** Live context from the recipe numbers: water volumes, batch and OG. */
+export type ProcessContext = { totalLiters?: number; mashLiters?: number; batchLiters?: number; og?: number; onApplySalts?: (salts: SaltPlan) => void };
+type EditorProps = { draft: ProcessDraft; units: UnitSystem; change: (key: string, next: Partial<ProcessDraft>) => void; context?: ProcessContext };
 
-export function ProcessEditor({ draft, units, change }: EditorProps) {
+const ionsFilled = (ions: Record<Ion, string>) => IONS.some((i) => ions[i.key].trim() !== "");
+const ionsNumbers = (ions: Record<Ion, string>) => Object.fromEntries(IONS.map((i) => [i.key, ions[i.key].trim() === "" ? null : Number(ions[i.key])]));
+
+export function ProcessEditor({ draft, units, change, context = {} }: EditorProps) {
   const t = tempLabel(units);
   const setMash = (mash: ProcessDraft["mash"]) => change("mash", { mash });
   const setFerm = (fermentation: ProcessDraft["fermentation"]) => change("fermentation", { fermentation });
@@ -126,7 +138,7 @@ export function ProcessEditor({ draft, units, change }: EditorProps) {
   return (
     <div className="process-editor">
       <details className="card compact-card" open={draft.mash.length > 0 || undefined}>
-        <summary>Mash</summary>
+        <summary>Mash <InfoTip topic="mash" label="mash" /></summary>
         <div className="process-fields">
           <label>Mash pH target<input inputMode="decimal" value={draft.mashPh} placeholder="5.3" onChange={(e) => change("mashPh", { mashPh: e.target.value })} /></label>
           <label>Start from
@@ -150,7 +162,7 @@ export function ProcessEditor({ draft, units, change }: EditorProps) {
       </details>
 
       <details className="card compact-card" open={ferm ? true : undefined}>
-        <summary>Fermentation</summary>
+        <summary>Fermentation <InfoTip topic="fermentation" label="fermentation" /></summary>
         <div className="process-fields">
           <label>Start from
             <select value="" onChange={(e) => { const preset = FERMENTATION_PRESETS[Number(e.target.value)]; if (preset) { const f = presetFermentation(preset); setFerm({ profile: f.profile ?? "", steps: f.steps.map((s) => ({ name: s.name, days: s.days, temp: tempInput(s.temperature_c, units), end: tempInput(s.end_temperature_c ?? null, units) })) }); } }}>
@@ -184,7 +196,7 @@ export function ProcessEditor({ draft, units, change }: EditorProps) {
       </details>
 
       <details className="card compact-card" open={carb ? true : undefined}>
-        <summary>Carbonation</summary>
+        <summary>Carbonation <InfoTip topic="carbonation" label="carbonation" /></summary>
         {!carb ? (
           <button type="button" className="tool-button" onClick={() => setCarb({ method: DEFAULT_CARBONATION.method, volumes: DEFAULT_CARBONATION.volumes, temp: tempInput(DEFAULT_CARBONATION.temperature_c, units), primer: "" })}>Add carbonation</button>
         ) : (
@@ -208,9 +220,12 @@ export function ProcessEditor({ draft, units, change }: EditorProps) {
       </details>
 
       <details className="card compact-card" open={starter ? true : undefined}>
-        <summary>Yeast starter</summary>
+        <summary>Yeast starter and pitch rate <InfoTip topic="starter" label="yeast starter" /></summary>
         {!starter ? (
-          <button type="button" className="tool-button" onClick={() => setStarter({ ...DEFAULT_STARTER })}>Add yeast plan</button>
+          <div className="process-fields">
+            <button type="button" className="tool-button" onClick={() => setStarter({ ...DEFAULT_STARTER, use_starter: true })}>Make a yeast starter</button>
+            <button type="button" className="tool-button" onClick={() => setStarter({ ...DEFAULT_STARTER, yeast_form: "dry", cells_per_pack_billion: "200", use_starter: false })}>Dry yeast, no starter</button>
+          </div>
         ) : (
           <div className="process-fields">
             <label>Yeast form
@@ -241,10 +256,12 @@ export function ProcessEditor({ draft, units, change }: EditorProps) {
             )}
           </div>
         )}
+        {starter && <StarterPlan starter={starter} units={units} context={context} onUseSuggestion={(liters) => setStarter({ ...starter, use_starter: true, starter_liters: liters.toFixed(2) })} />}
+        {starter && <button type="button" className="tool-button" onClick={() => setStarter(null)}>Remove starter plan</button>}
       </details>
 
       <details className="card compact-card" open={water ? true : undefined}>
-        <summary>Water</summary>
+        <summary>Water profile and salts <InfoTip topic="water" label="water" /></summary>
         <div className="process-fields">
           <label>Target profile
             <select value="" onChange={(e) => { const profile = WATER_PROFILES[Number(e.target.value)]; if (profile) setWater({ profile_name: profile.name, source_name: water?.source_name ?? "", source: water?.source ?? blankIons(), target: ionsText(profile.target) }); }}>
@@ -269,10 +286,62 @@ export function ProcessEditor({ draft, units, change }: EditorProps) {
                 </div>
               ))}
             </div>
+            <SaltPlanView water={water} units={units} context={context} />
             <button type="button" className="tool-button" onClick={() => setWater(null)}>Clear water</button>
           </>
         )}
       </details>
+    </div>
+  );
+}
+
+function StarterPlan({ starter, units, context, onUseSuggestion }: { starter: YeastStarter; units: UnitSystem; context: ProcessContext; onUseSuggestion: (liters: number) => void }) {
+  if (!context.batchLiters || !context.og || context.og <= 1) return <p className="muted small">Add grain and a batch size to see how much yeast you need.</p>;
+  const plan = pitchPlan(starter, context.batchLiters, context.og);
+  const enough = plan.total >= plan.needed * 0.95;
+  const volume = (liters: number) => (units === "metric" ? `${liters.toFixed(1)} L` : `${(liters * 1.05669).toFixed(1)} qt`);
+  return (
+    <div className={enough ? "starter-plan ok" : "starter-plan short"} role="status">
+      <strong>{plan.total.toFixed(0)} of {plan.needed.toFixed(0)} billion cells</strong>
+      <span> · packs {(plan.packCells * plan.viability).toFixed(0)} B at {(plan.viability * 100).toFixed(0)}% viable{starter.use_starter && starter.yeast_form === "liquid" ? ` · starter grows ${plan.grown.toFixed(0)} B` : ""}</span>
+      {starter.use_starter && starter.yeast_form === "liquid" && <div className="small">Starter wort: {(starterDme(Number(starter.starter_liters), Number(starter.starter_gravity) || 1.036)).toFixed(0)} g DME in {volume(Number(starter.starter_liters))} at {Number(starter.starter_gravity || 1.036).toFixed(3)}.</div>}
+      {!enough && starter.yeast_form === "liquid" && plan.suggestLiters && (
+        <div className="small">Short on cells. A {volume(plan.suggestLiters)} starter{starter.stir_plate ? " on a stir plate" : ""} gets you there. <button type="button" className="tool-button" onClick={() => onUseSuggestion(plan.suggestLiters!)}>Use {volume(plan.suggestLiters)}</button></div>
+      )}
+      {!enough && starter.yeast_form === "dry" && <div className="small">Short on cells: add {Math.ceil((plan.needed - plan.total) / (Number(starter.cells_per_pack_billion) || 200))} more dry pack(s).</div>}
+    </div>
+  );
+}
+
+function SaltPlanView({ water, units, context }: { water: NonNullable<ProcessDraft["water"]>; units: UnitSystem; context: ProcessContext }) {
+  if (!ionsFilled(water.target)) return <p className="muted small">Pick or type a target profile to see the salts.</p>;
+  const liters = context.totalLiters;
+  if (!liters) return <p className="muted small">Add grain and a batch size to see the salts for your water volume.</p>;
+  const plan = saltAdditions(ionsNumbers(water.source), ionsNumbers(water.target), liters);
+  const mashShare = context.mashLiters && liters ? Math.min(1, context.mashLiters / liters) : null;
+  const cell = (value: number | null | undefined) => (value === null || value === undefined || !Number.isFinite(value) ? "–" : value.toFixed(0));
+  const ratio = sulfateChloride(plan.result);
+  const volume = units === "metric" ? `${liters.toFixed(1)} L` : `${(liters / 3.785411784).toFixed(1)} gal`;
+  return (
+    <div className="salt-plan">
+      <div className="ion-grid salt-result" role="table" aria-label="Water after salts (ppm)">
+        <div role="row"><strong>With salts</strong>{IONS.map((i) => <span key={i.key}>{cell(plan.result[i.key])}</span>)}</div>
+      </div>
+      {!ionsFilled(water.source) && <p className="small field-error">No source water entered, so this assumes distilled or RO water. Enter your water report above.</p>}
+      <h4>Salts for {volume} of brewing water <InfoTip topic="salts" label="salts" /></h4>
+      {plan.salts.length === 0 ? <p className="muted small">Your source water already matches the target.</p> : (
+        <div className="process-table" role="table" aria-label="Salt additions">
+          {plan.salts.map((salt) => (
+            <div role="row" key={salt.key}>
+              <strong>{salt.label}</strong>
+              <span>{mashShare !== null ? `mash ${(salt.grams * mashShare).toFixed(1)} g · sparge ${(salt.grams * (1 - mashShare)).toFixed(1)} g` : ""}</span>
+              <span>{salt.grams.toFixed(1)} g</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="muted small">SO₄:Cl {ratio === null ? "–" : ratio.toFixed(1)}. Bicarbonate isn&apos;t adjusted here; use acid to reach the mash pH.</p>
+      {plan.salts.length > 0 && context.onApplySalts && <button type="button" className="tool-button primary-tool" onClick={() => context.onApplySalts?.(plan.salts)}>Put these salts in the ingredients</button>}
     </div>
   );
 }

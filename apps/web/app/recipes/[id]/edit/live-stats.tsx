@@ -1,15 +1,16 @@
 "use client";
 
+import { InfoTip } from "@/app/components/info-tip";
 import { SrmSwatch } from "@/app/components/srm-swatch";
 import { formatRange, rangeMark, type Preview } from "@/lib/recipeDesign";
 import type { UnitSystem } from "@/lib/settings";
 
 const METRICS = [
-  { key: "og", output: "og", label: "OG", places: 3 },
-  { key: "fg", output: "fg_estimate", label: "FG", places: 3 },
-  { key: "abv", output: "abv_percent_estimate", label: "ABV %", places: 1 },
-  { key: "ibu", output: "ibu_estimate", label: "IBU", places: 0 },
-  { key: "srm", output: "color_srm_estimate", label: "SRM", places: 1 },
+  { key: "og", output: "og", label: "OG", places: 3, info: "og" },
+  { key: "fg", output: "fg_estimate", label: "FG", places: 3, info: "fg" },
+  { key: "abv", output: "abv_percent_estimate", label: "ABV %", places: 1, info: "abv" },
+  { key: "ibu", output: "ibu_estimate", label: "IBU", places: 0, info: "ibu" },
+  { key: "srm", output: "color_srm_estimate", label: "SRM", places: 1, info: "srm" },
 ] as const;
 
 const LITERS_PER_GAL = 3.785411784;
@@ -32,7 +33,7 @@ export function LiveStats({ preview, units, busy }: { preview?: Preview; units: 
           const mark = rangeMark(value, ranges?.[metric.key]);
           return (
             <div key={metric.key} className={`live-metric ${mark.status}`}>
-              <span>{metric.label}</span>
+              <span>{metric.label}<InfoTip topic={metric.info} label={metric.label} /></span>
               <strong>
                 {value === undefined ? "–" : value.toFixed(metric.places)}
                 {metric.key === "srm" && value !== undefined && <SrmSwatch srm={value} size={16} />}
@@ -48,7 +49,7 @@ export function LiveStats({ preview, units, busy }: { preview?: Preview; units: 
           );
         })}
         <div className="live-metric">
-          <span>BU:GU</span>
+          <span>BU:GU<InfoTip topic="bugu" label="BU:GU" /></span>
           <strong>{outputs?.bu_gu ? Number(outputs.bu_gu).toFixed(2) : "–"}</strong>
           <small>Pre-boil {volume("pre_boil_liters")}</small>
         </div>
