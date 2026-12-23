@@ -41,12 +41,12 @@ export function MashTab({ process, calc, editHref, units }: Props) {
   return (
     <section className="card compact-card process-card" aria-label="Mash">
       <dl className="spec-list">
-        <div><dt>Equipment</dt><dd>{process.equipment ? <Link href="/equipment">{process.equipment.name}</Link> : "None"}</dd></div>
-        <div><dt>Efficiency</dt><dd>{calc.brewhouse_efficiency_assumption ? `${(Number(calc.brewhouse_efficiency_assumption) * 100).toFixed(0)}%` : "–"}</dd></div>
-        <div><dt>Mash pH target</dt><dd>{process.mash.ph ?? "Not set"}</dd></div>
-        <div><dt>Strike water</dt><dd>{formatVolume(calc.strike_liters, units)} at {formatTemp(calc.strike_temperature_c, units)}</dd></div>
-        <div><dt>Sparge water</dt><dd>{formatVolume(calc.sparge_liters, units)}</dd></div>
-        <div><dt>Pre-boil</dt><dd>{formatVolume(calc.pre_boil_liters, units)}</dd></div>
+        <div><dt>Equipment<InfoTip topic="equipment" label="equipment" /></dt><dd>{process.equipment ? <Link href="/equipment">{process.equipment.name}</Link> : "None"}</dd></div>
+        <div><dt>Efficiency<InfoTip topic="efficiency" label="efficiency" /></dt><dd>{calc.brewhouse_efficiency_assumption ? `${(Number(calc.brewhouse_efficiency_assumption) * 100).toFixed(0)}%` : "–"}</dd></div>
+        <div><dt>Mash pH target<InfoTip topic="mashPh" label="mash ph target" /></dt><dd>{process.mash.ph ?? "Not set"}</dd></div>
+        <div><dt>Strike water<InfoTip topic="strike" label="strike water" /></dt><dd>{formatVolume(calc.strike_liters, units)} at {formatTemp(calc.strike_temperature_c, units)}</dd></div>
+        <div><dt>Sparge water<InfoTip topic="sparge" label="sparge water" /></dt><dd>{formatVolume(calc.sparge_liters, units)}</dd></div>
+        <div><dt>Pre-boil<InfoTip topic="preBoil" label="pre-boil" /></dt><dd>{formatVolume(calc.pre_boil_liters, units)}</dd></div>
       </dl>
       <h3 className="process-heading">Mash steps <InfoTip topic="mash" label="mash" /></h3>
       {steps.length === 0 ? (
@@ -98,12 +98,12 @@ export function FermentTab({ process, batchLiters, editHref, units }: Props) {
         {carbonation.method === "keg" ? (
           <>
             <div><dt>Beer temperature</dt><dd>{formatTemp(carbonation.temperature_c, units)}</dd></div>
-            <div><dt>Regulator</dt><dd>{Number.isFinite(volumes) ? `${kegPsi(volumes, tempF).toFixed(1)} psi` : "–"}</dd></div>
+            <div><dt>Regulator<InfoTip topic="regulator" label="regulator" /></dt><dd>{Number.isFinite(volumes) ? `${kegPsi(volumes, tempF).toFixed(1)} psi` : "–"}</dd></div>
           </>
         ) : (
           <>
             <div><dt>Warmest beer temp</dt><dd>{formatTemp(carbonation.temperature_c, units)}</dd></div>
-            <div><dt>{primer.label}</dt><dd>{Number.isFinite(volumes) && batchLiters ? grams(primingGrams(batchLiters, volumes, tempF, primer.key), units) : "–"}</dd></div>
+            <div><dt>{primer.label}<InfoTip topic="priming" label="priming sugar" /></dt><dd>{Number.isFinite(volumes) && batchLiters ? grams(primingGrams(batchLiters, volumes, tempF, primer.key), units) : "–"}</dd></div>
           </>
         )}
       </dl>
@@ -124,10 +124,10 @@ export function YeastTab({ process, calc, batchLiters, editHref, units }: Props)
       <h3 className="process-heading">Yeast and starter <InfoTip topic="starter" label="yeast starter" /></h3>
       {!process.yeast_starter && <NotSet what="yeast starter" editHref={editHref} />}
       <dl className="spec-list">
-        <div><dt>Pitch rate</dt><dd>{starter.pitch_rate} M cells/mL/°P</dd></div>
+        <div><dt>Pitch rate<InfoTip topic="pitchRate" label="pitch rate" /></dt><dd>{starter.pitch_rate} M cells/mL/°P</dd></div>
         <div><dt>Cells needed</dt><dd>{plan.needed.toFixed(0)} B</dd></div>
         <div><dt>Yeast</dt><dd>{starter.packs} × {starter.yeast_form === "dry" ? "dry" : "liquid"} pack, {starter.cells_per_pack_billion} B</dd></div>
-        <div><dt>Viability</dt><dd>{(plan.viability * 100).toFixed(0)}%{starter.package_date ? ` (made ${starter.package_date})` : ""}</dd></div>
+        <div><dt>Viability<InfoTip topic="viability" label="viability" /></dt><dd>{(plan.viability * 100).toFixed(0)}%{starter.package_date ? ` (made ${starter.package_date})` : ""}</dd></div>
         <div><dt>From packs</dt><dd>{plan.packCells.toFixed(0)} B</dd></div>
         {starter.use_starter && (
           <>

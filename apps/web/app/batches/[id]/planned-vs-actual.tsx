@@ -1,5 +1,6 @@
 import type { GravityUnit } from "@/lib/gravity";
 import { pvaDisplay, type PlannedVsActual } from "@/lib/lab";
+import { InfoTip } from "@/app/components/info-tip";
 
 const STATUS: Record<string, string> = { ok: "On plan", warn: "A bit off", off: "Off plan", missing: "Not measured" };
 
@@ -10,7 +11,7 @@ export function PlannedVsActualCard({ data, gravityUnit }: { data: PlannedVsActu
   const setting = efficiency ? Number(efficiency.setting_percent) : null;
   return (
     <section className="card" aria-labelledby="pva-heading">
-      <div className="section-heading"><div><div className="eyebrow">Brew day result</div><h2 id="pva-heading">Planned vs actual</h2></div></div>
+      <div className="section-heading"><div><div className="eyebrow">Brew day result</div><h2 id="pva-heading">Planned vs actual <InfoTip topic="plannedVsActual" label="planned vs actual" /></h2></div></div>
       <div className="availability-table pva-table">
         <div className="pva-head"><span /><span>Planned</span><span>Actual</span><span>Difference</span><span /></div>
         {data.rows.map((row) => {

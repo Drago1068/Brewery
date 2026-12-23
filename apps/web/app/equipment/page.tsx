@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ApiError, apiFetch } from "@/lib/api";
 import { EQUIPMENT_FIELDS, EQUIPMENT_TEMPLATES, fromDisplay, toDisplay, type EquipmentProfile } from "@/lib/equipment";
 import { clientStorage, loadUnits } from "@/lib/settings";
+import { InfoTip } from "@/app/components/info-tip";
 
 /** BeerSmith's Equipment list: one default profile new recipes start with, pick
  * another from the list, edit numbers, or add one from a common template. */
@@ -83,7 +84,7 @@ export default function EquipmentPage() {
   return (
     <div className="page-shell compact-page equipment-page">
       <div className="list-head">
-        <h1>Equipment <span className="muted">{profiles.length}</span></h1>
+        <h1>Equipment <InfoTip topic="equipmentList" label="equipment" /> <span className="muted">{profiles.length}</span></h1>
         <button type="button" className="tool-button primary-tool" onClick={() => setAdding((on) => !on)}>{adding ? "Close" : "Add profile"}</button>
       </div>
       <p className="muted small">The default profile is what new recipes start with, and what a recipe without equipment gets when you edit it. Pick another one on any recipe&apos;s Edit screen.</p>

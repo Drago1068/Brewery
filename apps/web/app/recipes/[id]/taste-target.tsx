@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 
 import { ApiError, apiFetch } from "@/lib/api";
 import { formatDescriptors, parseDescriptors, type SensoryTargetFull } from "@/lib/lab";
+import { InfoTip } from "@/app/components/info-tip";
 
 const FIELDS = [
   { key: "summary", label: "In one line", placeholder: "Soft, juicy, low bitterness, hazy" },
@@ -57,7 +58,7 @@ export function TasteTarget({ versionId }: { versionId: string }) {
   return (
     <section className="card" aria-labelledby="target-heading">
       <div className="section-heading">
-        <div><div className="eyebrow">Lab</div><h2 id="target-heading">Taste target</h2></div>
+        <div><div className="eyebrow">Lab</div><h2 id="target-heading">Taste target <InfoTip topic="target" label="taste target" /></h2></div>
         {target !== undefined && !editing && <button className="secondary dark" onClick={() => setEditing(true)}>{target ? "Edit" : "Write target"}</button>}
       </div>
       {error && <p className="field-error" role="alert">{error}</p>}

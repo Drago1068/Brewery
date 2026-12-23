@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { clientStorage, loadUnits } from "@/lib/settings";
 import { formatStock, shoppingList, type BatchStock } from "@/lib/stock";
+import { InfoTip } from "@/app/components/info-tip";
 
 /** What the recipe needs against the shelf, and taking it out of stock for this batch. */
 export function StockCard({ batchId }: { batchId: string }) {
@@ -38,7 +39,7 @@ export function StockCard({ batchId }: { batchId: string }) {
 
   return (
     <section className="card bd-phase stock-card" aria-labelledby="stock-heading">
-      <h2 id="stock-heading">Ingredients from stock</h2>
+      <h2 id="stock-heading">Ingredients from stock <InfoTip topic="stockCard" label="ingredients from stock" /></h2>
       {stock.taken ? (
         <>
           <p>Taken from stock for this batch. <Link href="/stock">See inventory</Link></p>

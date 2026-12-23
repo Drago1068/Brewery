@@ -22,6 +22,7 @@ import {
   type IngredientDetail,
   type Lot,
 } from "@/lib/stock";
+import { InfoTip } from "@/app/components/info-tip";
 
 function today() {
   const now = new Date();
@@ -280,7 +281,7 @@ export default function IngredientPage() {
 
       {panel === "receive" && (
         <form className="card lot-form" onSubmit={receive} aria-label="Receive a lot">
-          <h2 className="compact-title">Receive a lot</h2>
+          <h2 className="compact-title">Receive a lot <InfoTip topic="receiveLot" label="receive a lot" /></h2>
           {lotFields(true)}
           {buttons("Add to stock")}
         </form>
@@ -316,7 +317,7 @@ export default function IngredientPage() {
       )}
 
       <section aria-labelledby="lots-heading">
-        <h2 id="lots-heading" className="compact-title">Lots</h2>
+        <h2 id="lots-heading" className="compact-title">Lots <InfoTip topic="lots" label="lots" /></h2>
         {item.lots.length === 0 ? (
           <p className="muted">No lots yet. Tap Receive a lot when you buy some.</p>
         ) : (
@@ -332,7 +333,7 @@ export default function IngredientPage() {
 
       {item.history.length > 0 && (
         <section aria-labelledby="history-heading">
-          <h2 id="history-heading" className="compact-title">History</h2>
+          <h2 id="history-heading" className="compact-title">History <InfoTip topic="stockHistory" label="stock history" /></h2>
           <ul className="recipe-table history-list">
             {item.history.map((entry, index) => {
               const change = historySign(entry);

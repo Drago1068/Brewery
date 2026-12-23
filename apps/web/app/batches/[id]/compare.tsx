@@ -8,6 +8,7 @@ import { compareRows, type Comparison } from "@/lib/compare";
 import type { GravityUnit } from "@/lib/gravity";
 import { stars } from "@/lib/lab";
 import { clientStorage, loadUnits } from "@/lib/settings";
+import { InfoTip } from "@/app/components/info-tip";
 
 /** This batch beside the best batch of the same recipe, or one the brewer picks. */
 export function CompareCard({ batchId, gravityUnit }: { batchId: string; gravityUnit: GravityUnit }) {
@@ -36,7 +37,7 @@ export function CompareCard({ batchId, gravityUnit }: { batchId: string; gravity
   return (
     <section className="card compare-card" aria-labelledby="compare-heading">
       <div className="section-heading">
-        <div><div className="eyebrow">Lab · same recipe</div><h2 id="compare-heading">{heading}</h2></div>
+        <div><div className="eyebrow">Lab · same recipe</div><h2 id="compare-heading">{heading} <InfoTip topic="compare" label="compare" /></h2></div>
         <label className="compare-pick">Compare with
           <select value={withBatch || other?.batch_id || ""} onChange={(event) => setWithBatch(event.target.value)}>
             {!other && <option value="">Pick a batch</option>}

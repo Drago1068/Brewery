@@ -30,6 +30,7 @@ import { loadGravityUnit, type GravityUnit } from "@/lib/gravity";
 
 import { PlannedVsActualCard } from "../planned-vs-actual";
 import { StockCard } from "./stock-card";
+import { InfoTip } from "@/app/components/info-tip";
 
 const pendingKey = (id: string) => `brewing.brewDay.pending.${id}`;
 
@@ -220,7 +221,7 @@ export default function BrewDayPage() {
       <section className="hero compact-hero">
         <div>
           <div className="eyebrow"><Link href={`/batches/${id}`}>{data.recipe_name} · v{data.version_number} · {data.label}</Link></div>
-          <h1>Brew day</h1>
+          <h1>Brew day <InfoTip topic="brewDay" label="brew day" /></h1>
           <p className="lede">{doneCount} of {steps.length} steps done{unsaved ? " · saving…" : ""}</p>
           <CancelBrew
             what="Removes this batch with its brew-day progress and Tilt readings. The recipe is not touched."
