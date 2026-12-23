@@ -33,6 +33,7 @@ from brewing_api.presentation.routes import (
     health,
     lab,
     recipe_checks,
+    recipe_files,
     recipe_history,
     recipes,
     stock,
@@ -168,3 +169,4 @@ app.include_router(ai_review.router, prefix="/api/v1")
 app.include_router(batch_diagnosis.router, prefix="/api/v1")
 app.include_router(recipe_history.router, prefix="/api/v1")
 app.include_router(stock.router, prefix="/api/v1")
+app.include_router(recipe_files.router, prefix="/api/v1")

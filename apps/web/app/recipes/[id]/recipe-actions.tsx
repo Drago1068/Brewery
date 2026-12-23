@@ -91,6 +91,8 @@ export function RecipeActions({ recipeId, versionId, name, equipmentId }: { reci
         <Link className="tool-button" href={`/recipes/${versionId}/edit`}>Edit</Link>
         <button type="button" className="tool-button" disabled={busy} onClick={copy}>Copy</button>
         <button type="button" className="tool-button" disabled={busy} aria-expanded={scaling} onClick={openScale}>Scale</button>
+        <Link className="tool-button" href={`/recipes/${versionId}/sheet`}>Brew sheet</Link>
+        <a className="tool-button" href={`/api/v1/recipe-versions/${versionId}/beerxml`} download>BeerXML</a>
         <button type="button" className="tool-button danger" disabled={busy} onClick={() => { setScaling(false); setConfirming(!confirming); }}>Delete</button>
       </div>
       {latest && current && latest.version_id !== versionId && (

@@ -145,6 +145,7 @@ export default function Settings() {
       <section className="card compact-card settings-group" aria-labelledby="brewing-heading">
         <h2 id="brewing-heading" className="compact-title">Brewing</h2>
         <div className="setting-row"><span>Equipment profiles (default for new recipes)</span><Link className="tool-button" href="/equipment">Equipment</Link></div>
+        <div className="setting-row"><span>Refractometer, hydrometer, ABV and dilution</span><Link className="tool-button" href="/tools">Tools</Link></div>
       </section>
 
       <section className="card compact-card settings-group" aria-labelledby="profile-heading">

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api";
+import { BeerXmlImport, ImportNote, type ImportOutcome } from "@/app/components/beerxml-import";
 import { formatVolume } from "@/lib/recipe";
 import { SrmSwatch } from "@/app/components/srm-swatch";
 import { clientStorage, loadUnits } from "@/lib/settings";
@@ -44,6 +45,7 @@ export default function Dashboard() {
   const [folder, setFolder] = useState("");
   const [units] = useState(() => loadUnits(clientStorage()));
   const [sort, setSort] = useState<"recent" | "name">("recent");
+  const [imported, setImported] = useState<ImportOutcome>();
 
   useEffect(() => {
     apiFetch<Recipe[]>("/recipes")
@@ -90,8 +92,13 @@ export default function Dashboard() {
 
       <div className="list-head">
         <h1>Recipes <span className="muted">{shown.length === recipes.length ? recipes.length : `${shown.length} of ${recipes.length}`}</span></h1>
-        <Link className="tool-button primary-tool" href="/recipes/new">New recipe</Link>
+        <div className="list-actions">
+          <Link className="tool-button" href="/tools">Tools</Link>
+          <BeerXmlImport onDone={(outcome) => { setImported(outcome); if (outcome.result) apiFetch<Recipe[]>("/recipes").then(setRecipes).catch(() => undefined); }} />
+          <Link className="tool-button primary-tool" href="/recipes/new">New recipe</Link>
+        </div>
       </div>
+      {imported && <ImportNote outcome={imported} onClose={() => setImported(undefined)} />}
       <div className="list-filters">
         <input type="search" aria-label="Search recipes" placeholder="Search name or style" value={query} onChange={(event) => setQuery(event.target.value)} />
         {folders.length > 0 && (
