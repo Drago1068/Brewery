@@ -3,11 +3,19 @@ from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, Request, Response
 
+from brewing_api.application import accounts
 from brewing_api.application import auth as auth_service
 from brewing_api.application.errors import DomainError, NotFoundError
 from brewing_api.application.events import audit
-from brewing_api.presentation.dependencies import AppSettings, CurrentUser, Db
-from brewing_api.presentation.schemas import LoginRequest, ProfileUpdate, UserResponse
+from brewing_api.application.phase3.tokens import csrf_digest, generate_csrf_token
+from brewing_api.presentation.dependencies import AppSettings, CurrentSignIn, CurrentUser, Db
+from brewing_api.presentation.schemas import (
+    LoginRequest,
+    MeResponse,
+    OpenBrewery,
+    ProfileUpdate,
+    SignInUpdate,
+)
 
 PNG = b"\x89PNG\r\n\x1a\n"
 MAX_LOGO_BYTES = 500_000
@@ -17,7 +25,7 @@ router = APIRouter(prefix="/auth", tags=["identity"])
 
 @router.post("/login")
 def login(command: LoginRequest, response: Response, db: Db, settings: AppSettings) -> dict:
-    user, token, csrf = auth_service.login(db, settings, command.username, command.password)
+    signed_in, token, csrf = auth_service.login(db, settings, command.username, command.password)
     response.set_cookie(
         "brewing_session",
         token,
@@ -27,35 +35,21 @@ def login(command: LoginRequest, response: Response, db: Db, settings: AppSettin
         max_age=settings.session_ttl_hours * 3600,
         path="/",
     )
-    audit(db, user.id, "USER_LOGGED_IN", "User", user.id)
+    account, brewery = signed_in.account, signed_in.brewery
+    audit(db, brewery.id, "USER_LOGGED_IN", "Account", account.id)
     db.commit()
-    return {"id": str(user.id), "username": user.username, "csrf_token": csrf}
+    return {
+        "id": str(account.id),
+        "username": account.username,
+        "brewery_id": str(brewery.id),
+        "csrf_token": csrf,
+    }
 
 
 @router.get("/csrf")
-def csrf(
-    user: CurrentUser,
-    db: Db,
-    settings: AppSettings,
-    brewing_session: Annotated[str | None, Cookie()] = None,
-) -> dict:
-    from sqlalchemy import select
-
-    from brewing_api.application.auth import token_digest
-    from brewing_api.application.phase3.tokens import csrf_digest, generate_csrf_token
-    from brewing_api.domain.identity.models import AuthSession
-    from brewing_api.platform.time import utc_now
-
-    session = db.scalar(
-        select(AuthSession).where(
-            AuthSession.token_hash == token_digest(brewing_session or "", settings.session_secret),
-            AuthSession.expires_at > utc_now(),
-        )
-    )
-    if session is None:
-        raise DomainError("Authentication required", 401)
+def csrf(signed_in: CurrentSignIn, db: Db, settings: AppSettings) -> dict:
     token = generate_csrf_token()
-    session.csrf_token_hash = csrf_digest(token, settings.session_secret)
+    signed_in.session.csrf_token_hash = csrf_digest(token, settings.session_secret)
     db.commit()
     return {"csrf_token": token}
 
@@ -65,26 +59,42 @@ def logout(
     response: Response,
     db: Db,
     settings: AppSettings,
-    user: CurrentUser,
+    signed_in: CurrentSignIn,
     brewing_session: Annotated[str | None, Cookie()] = None,
 ) -> None:
     auth_service.logout(db, settings, brewing_session)
     response.delete_cookie("brewing_session", path="/")
-    audit(db, user.id, "USER_LOGGED_OUT", "User", user.id)
+    audit(db, signed_in.brewery.id, "USER_LOGGED_OUT", "Account", signed_in.account.id)
     db.commit()
 
 
-@router.get("/me", response_model=UserResponse)
-def me(user: CurrentUser) -> UserResponse:
-    return UserResponse.model_validate(user)
+@router.get("/me", response_model=MeResponse)
+def me(signed_in: CurrentSignIn, db: Db) -> dict:
+    return accounts.me(db, signed_in)
 
 
-@router.patch("/me", response_model=UserResponse)
-def update_me(command: ProfileUpdate, user: CurrentUser, db: Db) -> UserResponse:
-    user.brewery_name = command.brewery_name or None
-    audit(db, user.id, "PROFILE_UPDATED", "User", user.id)
+@router.patch("/me", response_model=MeResponse)
+def update_me(command: ProfileUpdate, signed_in: CurrentSignIn, user: CurrentUser, db: Db) -> dict:
+    if "brewery_name" in command.model_fields_set:
+        user.brewery_name = command.brewery_name or None
+    if "display_name" in command.model_fields_set:
+        signed_in.account.display_name = command.display_name or None
+    audit(db, user.id, "PROFILE_UPDATED", "Account", signed_in.account.id)
     db.commit()
-    return UserResponse.model_validate(user)
+    return accounts.me(db, signed_in)
+
+
+@router.post("/me/sign-in", response_model=MeResponse)
+def change_sign_in(command: SignInUpdate, signed_in: CurrentSignIn, db: Db) -> dict:
+    accounts.change_sign_in(db, signed_in, command)
+    return accounts.me(db, signed_in)
+
+
+@router.post("/brewery", response_model=MeResponse)
+def open_brewery(command: OpenBrewery, signed_in: CurrentSignIn, db: Db) -> dict:
+    opened = auth_service.open_brewery(db, signed_in, command.brewery_id)
+    db.commit()
+    return accounts.me(db, opened)
 
 
 @router.get("/me/logo")
@@ -110,21 +120,24 @@ async def _png_body(request: Request) -> bytes:
     return bytes(data)
 
 
-@router.put("/me/logo", response_model=UserResponse)
+@router.put("/me/logo", response_model=MeResponse)
 def save_logo(
-    data: Annotated[bytes, Depends(_png_body)], user: CurrentUser, db: Db
-) -> UserResponse:
+    data: Annotated[bytes, Depends(_png_body)],
+    signed_in: CurrentSignIn,
+    user: CurrentUser,
+    db: Db,
+) -> dict:
     user.brewery_logo = data
     user.brewery_logo_version = sha256(data).hexdigest()[:16]
     audit(db, user.id, "BREWERY_LOGO_SAVED", "User", user.id)
     db.commit()
-    return UserResponse.model_validate(user)
+    return accounts.me(db, signed_in)
 
 
-@router.delete("/me/logo", response_model=UserResponse)
-def remove_logo(user: CurrentUser, db: Db) -> UserResponse:
+@router.delete("/me/logo", response_model=MeResponse)
+def remove_logo(signed_in: CurrentSignIn, user: CurrentUser, db: Db) -> dict:
     user.brewery_logo = None
     user.brewery_logo_version = None
     audit(db, user.id, "BREWERY_LOGO_REMOVED", "User", user.id)
     db.commit()
-    return UserResponse.model_validate(user)
+    return accounts.me(db, signed_in)

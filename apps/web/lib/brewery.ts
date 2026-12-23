@@ -1,12 +1,27 @@
+import { apiFetch, setPageBrewery } from "./api";
+
 /** The brewery's name and logo, shown in place of the app's own. The server holds them so every
  * device shares them; this device keeps a copy so the header doesn't flash the default. */
 export const DEFAULT_NAME = "Brewing Platform";
 export const MAX_NAME = 60;
+export const MIN_PASSWORD = 12;
 const NAME_KEY = "brewing.breweryName";
 const LOGO_KEY = "brewing.breweryLogo";
 const CHANGED = "brewing:brewery";
 
 export type Brewery = { brewery_name: string | null; brewery_logo_version: string | null };
+export type BreweryRef = { id: string; name: string | null };
+/** Who is signed in, the brewery that is open, and every brewery they can open. */
+export type Me = Brewery & {
+  id: string;
+  username: string;
+  display_name: string | null;
+  is_admin: boolean;
+  brewery_id: string;
+  breweries: BreweryRef[];
+};
+
+export const breweryLabel = (brewery: BreweryRef) => brewery.name || "Unnamed brewery";
 
 export const cachedName = () => window.localStorage.getItem(NAME_KEY) || DEFAULT_NAME;
 /** Version of the logo, or "" when there is none. */
@@ -21,6 +36,16 @@ export function rememberBrewery(brewery: Brewery) {
   window.dispatchEvent(new Event(CHANGED));
 }
 
+/** Opens another brewery and starts from the recipe list, so nothing of the last one stays on screen. */
+export async function openBrewery(id: string) {
+  const me = await apiFetch<Me>("/auth/brewery", { method: "POST", body: JSON.stringify({ brewery_id: id }) });
+  setPageBrewery(me.brewery_id);
+  rememberBrewery(me);
+  // A full load on purpose: every screen, and the brewery this page saves to, starts over.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+  window.location.assign("/");
+}
+
 export function onBreweryChange(listener: () => void): () => void {
   window.addEventListener(CHANGED, listener);
   window.addEventListener("storage", listener);
@@ -28,6 +53,14 @@ export function onBreweryChange(listener: () => void): () => void {
     window.removeEventListener(CHANGED, listener);
     window.removeEventListener("storage", listener);
   };
+}
+
+const LIST_CHANGED = "brewing:breweries";
+/** Settings added a brewery or changed who can open one: the header's menu asks again. */
+export const breweriesChanged = () => window.dispatchEvent(new Event(LIST_CHANGED));
+export function onBreweriesChange(listener: () => void): () => void {
+  window.addEventListener(LIST_CHANGED, listener);
+  return () => window.removeEventListener(LIST_CHANGED, listener);
 }
 
 /** Two letters for the badge: "Hop & Barrel Brewing" is HB, "Kettleworks" is KE. */

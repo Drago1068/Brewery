@@ -131,6 +131,31 @@ sed -i 's/^ANTHROPIC_API_KEY=.*/ANTHROPIC_API_KEY=sk-ant-.../' .env
 docker compose up -d
 ```
 
+## Add another brewery or person
+
+In the app, open **Settings** and scroll to **Breweries and people**.
+
+- **+ New brewery** makes an empty brewery with its own recipes, inventory,
+  batches, equipment, name and logo. Leave **I use this brewery too** checked if
+  you want to open it yourself. Once you have two, the brewery name at the top
+  of the app becomes a menu for changing between them.
+- **+ New person** makes a sign-in for someone else. They see only the breweries
+  you check for them.
+
+The sign-in name can be changed in **Settings > Profile**. The import command in
+step 7 still uses `--user brewer` for your first brewery after that. For another
+brewery, use its name, for example `--user "Production brewery"`.
+
+If someone forgets their password, use **New password** next to their name. If
+you forget your own, connect with SSH and run:
+
+```sh
+cd /volume1/docker/brewery
+docker compose exec api python -m brewing_api.reset_password
+```
+
+It lists the sign-in names, then asks which one and for the new password.
+
 ## Update to a new version
 
 ```sh
