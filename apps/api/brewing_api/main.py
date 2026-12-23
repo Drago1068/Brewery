@@ -23,6 +23,7 @@ from brewing_api.platform.metrics import (
 )
 from brewing_api.presentation.dependencies import CurrentUser
 from brewing_api.presentation.routes import (
+    accounts,
     ai_review,
     auth,
     batch_diagnosis,
@@ -67,7 +68,7 @@ app.add_middleware(
     allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
-    allow_headers=["Content-Type", "X-CSRF-Token", "Origin", "X-Correlation-ID"],
+    allow_headers=["Content-Type", "X-CSRF-Token", "Origin", "X-Correlation-ID", "X-Brewery-Id"],
 )
 app.add_middleware(Phase3SecurityMiddleware)
 
@@ -157,6 +158,7 @@ def phase3_reconstruct(correlation_id: str, _user: CurrentUser) -> dict:
 
 app.include_router(health.router)
 app.include_router(auth.router, prefix="/api/v1")
+app.include_router(accounts.router, prefix="/api/v1")
 app.include_router(recipes.router, prefix="/api/v1")
 app.include_router(recipes.versions_router, prefix="/api/v1")
 app.include_router(brew_sessions.router, prefix="/api/v1")

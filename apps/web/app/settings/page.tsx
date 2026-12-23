@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
-import { ApiError, apiFetch } from "@/lib/api";
+import { ApiError, apiFetch, setPageBrewery } from "@/lib/api";
 import { loadGravityUnit, saveGravityUnit, type GravityUnit } from "@/lib/gravity";
 import {
   PALETTES,
@@ -28,8 +28,11 @@ import {
   type Theme,
   type UnitSystem,
 } from "@/lib/settings";
-import { DEFAULT_NAME, MAX_NAME, logoPng, logoUrl, rememberBrewery, type Brewery } from "@/lib/brewery";
+import { DEFAULT_NAME, MAX_NAME, breweriesChanged, logoPng, logoUrl, rememberBrewery, type Me } from "@/lib/brewery";
 import { InfoTip } from "@/app/components/info-tip";
+
+import { BreweriesAndPeople } from "./access";
+import { ProfileFields } from "./profile";
 
 /** Sections follow Brewfather's Settings: General (theme), Units, then account. Saved on this device. */
 export default function Settings() {
@@ -42,15 +45,15 @@ export default function Settings() {
   const [units, setUnits] = useState<UnitSystem>(() => loadUnits(clientStorage()));
   const [temps, setTemps] = useState<UnitSystem>(() => loadTempUnit(clientStorage()));
   const [gravity, setGravity] = useState<GravityUnit>(() => loadGravityUnit(clientStorage()));
-  const [user, setUser] = useState<string>();
+  const [me, setMe] = useState<Me>();
   const [brewery, setBrewery] = useState("");
   const [logo, setLogo] = useState<string | null>(null);
   const [breweryError, setBreweryError] = useState("");
   const [saved, setSaved] = useState("");
 
   useEffect(() => {
-    apiFetch<Brewery & { username: string }>("/auth/me")
-      .then((me) => { setUser(me.username); setBrewery(me.brewery_name ?? ""); setLogo(me.brewery_logo_version); })
+    apiFetch<Me>("/auth/me")
+      .then((me) => { setMe(me); setBrewery(me.brewery_name ?? ""); setLogo(me.brewery_logo_version); })
       .catch((reason) => { if (reason instanceof ApiError && reason.status === 401) router.replace("/login"); });
   }, [router]);
 
@@ -83,18 +86,20 @@ export default function Settings() {
   async function saveBrewery(event: FormEvent) {
     event.preventDefault();
     await changeBrewery("Brewery name saved", async () => {
-      const me = await apiFetch<Brewery>("/auth/me", { method: "PATCH", body: JSON.stringify({ brewery_name: brewery }) });
+      const me = await apiFetch<Me>("/auth/me", { method: "PATCH", body: JSON.stringify({ brewery_name: brewery }) });
       setBrewery(me.brewery_name ?? "");
       return me;
     });
   }
 
-  async function changeBrewery(done: string, send: () => Promise<Brewery>) {
+  async function changeBrewery(done: string, send: () => Promise<Me>) {
     setBreweryError("");
     try {
-      const me = await send();
-      setLogo(me.brewery_logo_version);
-      rememberBrewery(me);
+      const next = await send();
+      setMe(next);
+      setLogo(next.brewery_logo_version);
+      rememberBrewery(next);
+      breweriesChanged(); // The header's menu shows the name too.
       flash(done);
     } catch (cause) {
       setBreweryError(cause instanceof Error ? cause.message : "Could not save");
@@ -106,12 +111,13 @@ export default function Settings() {
     event.target.value = ""; // so the same file can be picked again
     if (!file) return;
     void changeBrewery("Logo saved", async () =>
-      apiFetch<Brewery>("/auth/me/logo", { method: "PUT", body: await logoPng(file), headers: { "Content-Type": "image/png" } }));
+      apiFetch<Me>("/auth/me/logo", { method: "PUT", body: await logoPng(file), headers: { "Content-Type": "image/png" } }));
   }
 
   async function signOut() {
     await apiFetch("/auth/logout", { method: "POST" }).catch(() => undefined);
     sessionStorage.removeItem("csrf_token");
+    setPageBrewery(null);
     router.replace("/login");
   }
 
@@ -122,7 +128,7 @@ export default function Settings() {
     </label>
   );
 
-  if (!user) return <div className="page-shell compact-page"><p className="muted">Loading settings…</p></div>;
+  if (!me) return <div className="page-shell compact-page"><p className="muted">Loading settings…</p></div>;
 
   return (
     <div className="page-shell compact-page settings-page">
@@ -145,11 +151,11 @@ export default function Settings() {
             <label className="tool-button file-button">{logo ? "Change logo" : "Choose logo"}
               <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={pickLogo} />
             </label>
-            {logo && <button type="button" className="tool-button" onClick={() => changeBrewery("Logo removed", () => apiFetch<Brewery>("/auth/me/logo", { method: "DELETE" }))}>Remove logo</button>}
+            {logo && <button type="button" className="tool-button" onClick={() => changeBrewery("Logo removed", () => apiFetch<Me>("/auth/me/logo", { method: "DELETE" }))}>Remove logo</button>}
           </span>
         </div>
         {breweryError && <div className="alert error" role="alert">{breweryError}</div>}
-        <p className="small muted">The name and logo replace &ldquo;{DEFAULT_NAME}&rdquo; at the top of the app on all your devices.</p>
+        <p className="small muted">The name and logo replace &ldquo;{DEFAULT_NAME}&rdquo; at the top of the app, on every device{me.breweries.length > 1 ? ", for the brewery that is open now" : ""}.</p>
         <div className="setting-row">
           <span>Theme</span>
           <div className="choices" role="radiogroup" aria-label="Theme">
@@ -214,19 +220,21 @@ export default function Settings() {
 
       <section className="card compact-card settings-group" aria-labelledby="profile-heading">
         <h2 id="profile-heading" className="compact-title">Profile</h2>
-        <div className="setting-row"><span>Signed in as</span><strong>{user}</strong></div>
+        <ProfileFields me={me} onChange={setMe} onSaved={flash} />
         <div className="setting-row">
           <label htmlFor="taster-name">Taster name on new tastings</label>
-          <input id="taster-name" className="short-input" value={taster} maxLength={120} placeholder={user}
+          <input id="taster-name" className="short-input" value={taster} maxLength={120} placeholder={me.display_name || me.username}
             onChange={(event) => setTaster(event.target.value)}
             onBlur={() => { window.localStorage.setItem(TASTER_KEY, taster.trim()); flash("Taster name saved"); }} />
         </div>
         <div className="setting-row"><span>Session</span><button type="button" className="tool-button danger" onClick={signOut}>Sign out</button></div>
       </section>
 
+      {me.is_admin && <BreweriesAndPeople me={me} onSaved={flash} />}
+
       <section className="card compact-card settings-group" aria-labelledby="app-heading">
         <h2 id="app-heading" className="compact-title">Application</h2>
-        <div className="setting-row"><span>Settings are saved</span><span className="muted">on this device, except the brewery name and logo</span></div>
+        <div className="setting-row"><span>Settings are saved</span><span className="muted">on this device, except brewery and profile details</span></div>
         <div className="setting-row"><span>After a NAS update</span><button type="button" className="tool-button" onClick={() => window.location.reload()}>Reload app</button></div>
       </section>
     </div>

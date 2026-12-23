@@ -37,6 +37,10 @@ class AuditEvent(UuidTimestampMixin, Base):
     actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
+    # The person; actor_user_id is the brewery they were working in.
+    account_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("accounts.id", ondelete="SET NULL"), index=True
+    )
     action: Mapped[str] = mapped_column(String(100), index=True, nullable=False)
     entity_type: Mapped[str] = mapped_column(String(80), nullable=False)
     entity_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, index=True)
