@@ -157,3 +157,48 @@ class LabReading(UuidTimestampMixin, Base):
     device: Mapped[str | None] = mapped_column(String(60))
     comment: Mapped[str | None] = mapped_column(Text)
     raw: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+
+
+# Quality-control tasting panels (pro brewery): true-to-brand or triangle test.
+QA_PANEL_KINDS = ("true_to_brand", "triangle")
+
+
+class QaPanel(UuidTimestampMixin, Base):
+    """One QA tasting session for a batch. A triangle test compares it with another
+    batch (or any reference beer named in setup); `setup` holds the coded cups per seat."""
+
+    __tablename__ = "qa_panels"
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    batch_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("lab_batches.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    held_on: Mapped[date] = mapped_column(Date, nullable=False)
+    status: Mapped[str] = mapped_column(String(12), default="open", nullable=False)
+    pass_percent: Mapped[int] = mapped_column(Integer, default=80, nullable=False)
+    setup: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text)
+
+
+class QaResponse(UuidTimestampMixin, Base):
+    """One taster's answer on a QA panel (kept word for word, never edited)."""
+
+    __tablename__ = "qa_panel_responses"
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    panel_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("qa_panels.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    taster: Mapped[str] = mapped_column(String(120), nullable=False)
+    seat: Mapped[int | None] = mapped_column(Integer)
+    true_to_brand: Mapped[bool | None] = mapped_column(Boolean)
+    picked_code: Mapped[str | None] = mapped_column(String(8))
+    correct: Mapped[bool | None] = mapped_column(Boolean)
+    off_flavors: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
+    comment: Mapped[str | None] = mapped_column(Text)

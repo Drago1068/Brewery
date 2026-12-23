@@ -48,7 +48,14 @@ from brewing_api.domain.inventory.models import (
     InventoryTransaction,
     SafetyStockPolicy,
 )
-from brewing_api.domain.lab.models import LabBatch, LabReading, SensoryTarget, Tasting
+from brewing_api.domain.lab.models import (
+    LabBatch,
+    LabReading,
+    QaPanel,
+    QaResponse,
+    SensoryTarget,
+    Tasting,
+)
 from brewing_api.domain.measurements.models import Deviation, Measurement
 from brewing_api.domain.notifications.models import Notification
 from brewing_api.domain.recipes.models import (
@@ -125,6 +132,8 @@ __all__ = [
     "SensoryTarget",
     "Supplier",
     "SupplierItem",
+    "QaPanel",
+    "QaResponse",
     "Tasting",
     "User",
     "WaterProfileTarget",
