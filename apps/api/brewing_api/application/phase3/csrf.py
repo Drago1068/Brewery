@@ -106,7 +106,9 @@ class Phase3SecurityMiddleware(BaseHTTPMiddleware):
                         "code": "CSRF_REJECTED",
                     },
                 )
-            limited = _enforce_rate_limit(str(session.user_id), "/attachments" in request.url.path)
+            limited = _enforce_rate_limit(
+                str(session.account_id), "/attachments" in request.url.path
+            )
             if limited is not None:
                 return limited
         return await call_next(request)

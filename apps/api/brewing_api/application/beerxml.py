@@ -108,7 +108,7 @@ def export_beerxml(db: Session, user: User, version_id: uuid.UUID) -> tuple[str,
     _add(recipe, "NAME", design["name"])
     _add(recipe, "VERSION", 1)
     _add(recipe, "TYPE", "All Grain")
-    _add(recipe, "BREWER", user.username)
+    _add(recipe, "BREWER", user.brewery_name or user.username)
     batch = design.get("batch_size_liters") or Decimal("0")
     _add(recipe, "BATCH_SIZE", _fmt(batch))
     _add(recipe, "BOIL_SIZE", _fmt(calc.get("pre_boil_liters") or batch))

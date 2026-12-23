@@ -13,13 +13,39 @@ os.environ.setdefault("MEDIA_ROOT", os.path.join(os.path.dirname(__file__), ".te
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event, insert
 
 pytest_plugins = ["phase4_fixtures"]
 
 from brewing_api.application.phase3.csrf import reset_rate_limits  # noqa: E402
 from brewing_api.domain import model_registry  # noqa: E402, F401
+from brewing_api.domain.identity.models import Account, BreweryMember, User  # noqa: E402
 from brewing_api.main import app  # noqa: E402
 from brewing_api.platform.database import Base, engine  # noqa: E402
+from brewing_api.platform.time import utc_now  # noqa: E402
+
+
+@event.listens_for(User, "after_insert")
+def _sign_in_for_test_brewery(mapper, connection, brewery) -> None:  # noqa: ARG001
+    """Tests that add another brewery with a real password can sign in to it by that name."""
+    if not brewery.password_hash.startswith("$argon2") or brewery.username == "brewer":
+        return
+    now = utc_now()
+    connection.execute(
+        insert(Account).values(
+            id=brewery.id,
+            created_at=now,
+            username=brewery.username,
+            password_hash=brewery.password_hash,
+            is_admin=False,
+            is_active=True,
+        )
+    )
+    connection.execute(
+        insert(BreweryMember).values(
+            id=uuid.uuid4(), created_at=now, account_id=brewery.id, brewery_id=brewery.id
+        )
+    )
 
 
 def _truncate_postgres() -> None:

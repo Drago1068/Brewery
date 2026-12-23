@@ -28,7 +28,11 @@ from brewing_api.platform.database import SessionLocal
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Import a BeerSmith 3 backup folder.")
     parser.add_argument("folder", help="Unzipped BeerSmith backup folder (holds Recipe.bsmx)")
-    parser.add_argument("--user", required=True, help="Username that will own the recipes")
+    parser.add_argument(
+        "--user",
+        required=True,
+        help='Brewery that will own the recipes: "brewer" is the first one, or use its name',
+    )
     parser.add_argument("--dry-run", action="store_true", help="Report only; save nothing")
     parser.add_argument(
         "--no-inventory",
@@ -44,9 +48,11 @@ def main(argv: list[str] | None = None) -> int:
     recipes = load_recipes(recipe_file)
 
     with SessionLocal() as db:
-        user = db.scalar(select(User).where(User.username == args.user))
+        user = db.scalar(select(User).where(User.username == args.user)) or db.scalar(
+            select(User).where(User.brewery_name == args.user)
+        )
         if user is None:
-            print(f"No user named {args.user}", file=sys.stderr)
+            print(f"No brewery named {args.user}", file=sys.stderr)
             return 2
         if args.dry_run:
             db.commit = db.flush  # type: ignore[method-assign]

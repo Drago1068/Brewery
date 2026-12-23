@@ -168,6 +168,8 @@ export default function BrewDayPage() {
         apiFetch<BrewDay>(`/lab/batches/${id}/brew-day`).then((fresh) => setProgress(fresh.progress)).catch(() => undefined);
       } else if (status === 401) {
         setError("Signed out. Sign in again; your changes are kept on this phone.");
+      } else if (status === 409) {
+        setError((cause as Error).message); // Another brewery is open; the change waits on this phone.
       }
     } finally {
       sending.current = false;
