@@ -2,7 +2,7 @@
 ingredient, and a lot's own place when it is kept somewhere else.
 
 Revision ID: 0031_stock_places
-Revises: 0029_brewery_name_logo
+Revises: 0030_accounts
 Create Date: 2026-12-23
 """
 
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0031_stock_places"
-down_revision: str | None = "0029_brewery_name_logo"
+down_revision: str | None = "0030_accounts"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
