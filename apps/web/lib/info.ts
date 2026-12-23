@@ -59,6 +59,10 @@ export const INFO = {
   units: "US (gallons, pounds, °F) or metric (liters, kilograms, °C) for every screen.",
   brewingSettings: "Defaults used for new recipes and brew days.",
   activeBrews: "Batches in the fermenter or conditioning, with days left and what to do next.",
+  qaPanels: "Tasting panels for brewery QA. True to brand: tasters say whether a batch tastes like the brand should; it passes at the set percentage with no off-flavor flagged by a third of tasters. Triangle: tasters pick the odd cup of three to show whether two beers taste different.",
+  qaTaster: "Pass the phone or tablet to each taster in turn. They type their name, answer, and press Save; the form clears for the next one.",
+  pourSheet: "For the person pouring: which beer goes in each coded cup at each seat. Keep it hidden from tasters.",
+  qaResult: "True to brand passes when the share of yes answers reaches the pass mark and no off-flavor is ticked by a third or more of tasters. A triangle test shows a difference when enough tasters pick the odd cup that chance alone (1 in 3) is under 5% likely.",
 } as const;
 
 export type InfoKey = keyof typeof INFO;

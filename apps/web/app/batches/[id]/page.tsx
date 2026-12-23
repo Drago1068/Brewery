@@ -23,6 +23,7 @@ import {
 } from "@/lib/lab";
 
 import { CompareCard } from "./compare";
+import { QaCard } from "./qa-card";
 import { DiagnosisCard } from "./diagnosis";
 import { PlannedVsActualCard } from "./planned-vs-actual";
 import { ReviewCard } from "./review";
@@ -141,6 +142,8 @@ export default function BatchPage() {
       {detail.planned_vs_actual && <PlannedVsActualCard data={detail.planned_vs_actual} gravityUnit={gravityUnit} />}
 
       <CompareCard batchId={batch.id} gravityUnit={gravityUnit} />
+
+      <QaCard batchId={batch.id} recipeName={detail.recipe_name} />
 
       <TiltCard batchId={batch.id} og={batch.og} gravityUnit={gravityUnit} />
 
