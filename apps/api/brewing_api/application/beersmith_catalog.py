@@ -6,6 +6,11 @@ Names follow the recipe importer's rules, so a catalog entry and the same
 ingredient in an imported recipe are one ingredient. Running it again only
 fills in what is missing: descriptions and specs already set are kept, and the
 opening lot is added once.
+
+Inventory amounts stay in step with BeerSmith: each import remembers the amount
+BeerSmith had (attributes["beersmith_inventory"]). When a later file has a
+different amount, on-hand stock is counted to it (an ADJUSTMENT). When BeerSmith's
+amount is unchanged, stock changed in the app (brew days, counts) is left alone.
 """
 
 from __future__ import annotations
@@ -15,7 +20,7 @@ from decimal import Decimal
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from importers.beersmith import GRAIN_TYPE, HOP_FORM, MISC_UNITS, read_bsmx
+from importers.beersmith import GRAIN_TYPE, HOP_FORM, MISC_UNITS, parse_bsmx, read_bsmx
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -32,11 +37,21 @@ from brewing_api.application.beersmith_import import (
     _q,
     _s,
 )
+from brewing_api.application.stock import _available, adjust_on_hand
 from brewing_api.domain.identity.models import User
 from brewing_api.domain.ingredients.models import Ingredient, IngredientLot, Supplier
 from brewing_api.domain.inventory.models import InventoryTransaction
 
 OPENING_LOT = "BeerSmith inventory"
+LAST_AMOUNT = "beersmith_inventory"
+FILE_OF = {
+    "FERMENTABLE": "Grain.bsmx",
+    "ADJUNCT": "Grain.bsmx",
+    "HOP": "Hops.bsmx",
+    "YEAST": "Yeast.bsmx",
+    "MISCELLANEOUS": "Misc.bsmx",
+    "WATER_ADDITION": "Misc.bsmx",
+}
 HOP_TYPE = {"0": "bittering", "1": "aroma", "2": "both"}
 YEAST_TYPE = {"0": "ale", "1": "lager", "2": "wine", "3": "champagne", "4": "wheat"}
 YEAST_FORM = {"0": "liquid", "1": "dry", "2": "slant", "3": "culture"}
@@ -48,6 +63,9 @@ class CatalogReport:
     ingredients_created: int = 0
     ingredients_described: int = 0
     opening_lots: int = 0
+    inventory_updated: int = 0
+    inventory_cleared: int = 0
+    files_read: set[str] = field(default_factory=set)
     inventory_value: Decimal = Decimal("0")
     warnings: list[str] = field(default_factory=list)
 
@@ -201,18 +219,43 @@ def _misc(el: ET.Element) -> tuple[_Entry, dict] | None:
     return entry, _clean({"use_for": _t(el, "F_M_USE_FOR"), "beersmith_unit": units})
 
 
-def _entries(folder: Path, report: CatalogReport):
-    for filename, tag, parse in (
-        ("Grain.bsmx", "Grain", _grain),
-        ("Hops.bsmx", "Hops", _hop),
-        ("Yeast.bsmx", "Yeast", _yeast),
-        ("Misc.bsmx", "Misc", _misc),
-    ):
-        path = folder / filename
-        if not path.is_file():
-            report.warnings.append(f"No {filename} in the folder; skipped")
-            continue
-        for el in read_bsmx(path).iter(tag):
+FILES = (
+    ("Grain.bsmx", "Grain", _grain),
+    ("Hops.bsmx", "Hops", _hop),
+    ("Yeast.bsmx", "Yeast", _yeast),
+    ("Misc.bsmx", "Misc", _misc),
+)
+# A tag only that kind of library file has, to recognise a file whatever it is called.
+MARKERS = {
+    "Grain.bsmx": "<F_G_NAME>",
+    "Hops.bsmx": "<F_H_NAME>",
+    "Yeast.bsmx": "<F_Y_NAME>",
+    "Misc.bsmx": "<F_M_NAME>",
+}
+
+
+def _entries(folder: Path | None, report: CatalogReport, texts: dict[str, str] | None = None):
+    for filename, tag, parse in FILES:
+        if texts is not None:
+            if filename not in texts:
+                report.warnings.append(f"No {filename}; skipped")
+                continue
+            root = parse_bsmx(texts[filename])
+            report.files_read.add(filename)
+        else:
+            path = folder / filename
+            if not path.is_file():
+                report.warnings.append(f"No {filename} in the folder; skipped")
+                continue
+            root = read_bsmx(path)
+        report.files_read.add(filename)
+        # The library is <Tag><Data>...</Data></Tag>. BeerSmith also leaves loose copies
+        # after it (no _PERMID_, older stock snapshots); counting those would add the
+        # same bag up several times, so only the library itself is read.
+        library = [el for top in root.findall(tag) for data in top.findall("Data") for el in data]
+        for el in library:
+            if el.tag != tag:
+                continue
             if el.find("F_G_NAME" if tag == "Grain" else f"F_{tag[0]}_NAME") is None:
                 continue
             parsed = parse(el)
@@ -224,8 +267,15 @@ def _entries(folder: Path, report: CatalogReport):
 
 
 def import_beersmith_catalog(
-    db: Session, user: User, folder: str | Path, *, with_inventory: bool = True
+    db: Session,
+    user: User,
+    folder: str | Path | None,
+    *,
+    with_inventory: bool = True,
+    texts: dict[str, str] | None = None,
 ) -> CatalogReport:
+    """From a folder holding Grain/Hops/Yeast/Misc.bsmx, or from their texts keyed by
+    those names (an upload)."""
     report = CatalogReport()
     importer = _Importer(db, user, ImportReport())
     suppliers = {
@@ -239,7 +289,10 @@ def import_beersmith_catalog(
         )
     )
     lotted, numbered = set(opening), len(opening)
-    for entry, extra in _entries(Path(folder), report):
+    # BeerSmith may list one ingredient several times; amounts add up per ingredient.
+    totals: dict = {}
+    by_id: dict = {}
+    for entry, extra in _entries(Path(folder) if folder else None, report, texts):
         before = importer.report.ingredients_created
         ingredient: Ingredient = importer.ingredient(
             entry.name, entry.category, entry.unit, entry.attributes, entry.manufacturer
@@ -264,10 +317,18 @@ def import_beersmith_catalog(
             }
         if (
             with_inventory
+            and entry.inventory is not None
+            and ingredient.canonical_unit == entry.unit
+        ):
+            totals[ingredient.id] = totals.get(ingredient.id, Decimal("0")) + entry.inventory
+            by_id[ingredient.id] = ingredient
+        if (
+            with_inventory
             and entry.inventory
             and entry.inventory > 0
             and ingredient.canonical_unit == entry.unit
             and ingredient.id not in lotted
+            and LAST_AMOUNT not in (ingredient.attributes or {})
         ):
             # BeerSmith may list one ingredient several times (one per brand or
             # shop): each entry with stock becomes its own lot.
@@ -308,5 +369,65 @@ def import_beersmith_catalog(
             )
             report.opening_lots += 1
             report.inventory_value += cost or 0
+    if with_inventory:
+        _sync_amounts(db, user, totals, by_id, lotted, report)
+        _clear_missing(db, user, totals, report)
     db.commit()
     return report
+
+
+def _sync_amounts(db: Session, user: User, totals, by_id, lotted, report: CatalogReport) -> None:
+    """Count stock to BeerSmith's amount where BeerSmith's amount changed since the
+    last import. Ingredients first stocked by this import just remember the amount."""
+    on_hand = _available(db, user, list(totals))
+    for ingredient_id, raw in totals.items():
+        ingredient = by_id[ingredient_id]
+        amount = _q(raw, "0.0001")
+        attributes = dict(ingredient.attributes or {})
+        last = attributes.get(LAST_AMOUNT)
+        new_lot = ingredient_id not in lotted and last is None
+        if last is not None and Decimal(last) == amount:
+            continue
+        # A lot from an import made before amounts were remembered counts as "changed".
+        if not new_lot and on_hand[ingredient_id] != amount:
+            difference = amount - on_hand[ingredient_id]
+            adjust_on_hand(
+                db,
+                user,
+                ingredient,
+                difference,
+                "ADJUSTMENT",
+                "Counted to BeerSmith's inventory",
+                reference_type="BeerSmithImport",
+            )
+            report.inventory_updated += 1
+        attributes[LAST_AMOUNT] = _s(amount)
+        ingredient.attributes = attributes
+
+
+def _clear_missing(db: Session, user: User, totals, report: CatalogReport) -> None:
+    """Stock that came from an earlier BeerSmith import, for an ingredient BeerSmith no
+    longer lists in that library file, is counted to zero. Ingredients bought in the
+    app since (a lot not from BeerSmith) are left alone."""
+    lots = list(db.scalars(select(IngredientLot).where(IngredientLot.owner_id == user.id)))
+    from_beersmith = {lot.ingredient_id for lot in lots if lot.lot_code.startswith(OPENING_LOT)}
+    bought_here = {lot.ingredient_id for lot in lots if not lot.lot_code.startswith(OPENING_LOT)}
+    candidates = [i for i in from_beersmith - bought_here - set(totals)]
+    if not candidates:
+        return
+    on_hand = _available(db, user, candidates)
+    for ingredient in db.scalars(select(Ingredient).where(Ingredient.id.in_(candidates))):
+        if FILE_OF.get(ingredient.category) not in report.files_read:
+            continue
+        if on_hand[ingredient.id] > 0:
+            adjust_on_hand(
+                db,
+                user,
+                ingredient,
+                -on_hand[ingredient.id],
+                "ADJUSTMENT",
+                "Not in BeerSmith's inventory any more",
+                reference_type="BeerSmithImport",
+            )
+            report.inventory_cleared += 1
+        ingredient.attributes = {**(ingredient.attributes or {}), LAST_AMOUNT: "0"}

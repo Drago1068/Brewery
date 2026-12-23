@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from brewing_api.application import stock as service
+from brewing_api.application.beersmith_upload import import_library_upload
 from brewing_api.presentation.dependencies import CurrentUser, Db
 
 router = APIRouter(tags=["stock"])
@@ -25,6 +26,8 @@ class IngredientUpdate(BaseModel):
     manufacturer: str | None = Field(default=None, max_length=180)
     notes: str | None = Field(default=None, max_length=4000)
     specs: dict[str, str | None] = Field(default_factory=dict, max_length=20)
+    # Low-stock alert level in the ingredient's own unit; null removes it.
+    reorder_at: Decimal | None = Field(default=None, ge=0, le=Decimal("10000000"))
 
 
 class LotReceive(BaseModel):
@@ -52,6 +55,22 @@ class LotUpdate(BaseModel):
     yeast_manufactured_date: date | None = None
     yeast_expiration_date: date | None = None
     notes: str | None = Field(default=None, max_length=4000)
+
+
+class UploadedFile(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    content_base64: str = Field(min_length=1, max_length=36_000_000)
+
+
+class BeerSmithUpload(BaseModel):
+    files: list[UploadedFile] = Field(min_length=1, max_length=8)
+
+
+@router.post("/stock/beersmith-import")
+def beersmith_import(command: BeerSmithUpload, db: Db, user: CurrentUser) -> dict:
+    """BeerSmith's ingredient library and inventory amounts, from Grain/Hops/Yeast/Misc.bsmx
+    or a backup .zip. Amounts changed in BeerSmith since the last import are counted in."""
+    return import_library_upload(db, user, command.files)
 
 
 @router.get("/stock")

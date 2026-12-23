@@ -396,7 +396,7 @@ a.stock-line:hover { background:var(--ok-bg); }
 .stock-form { display:grid; gap:8px; margin-bottom:12px; }.segmented.two { grid-template-columns:1fr 1fr; }
 .stock-input { display:flex; align-items:center; gap:8px; }.stock-input input { font-size:1.2rem; max-width:10rem; }.stock-input span { font-weight:700; color:var(--muted); }
 .crumb { margin:0 0 4px; font-size:.85rem; color:var(--muted); }
-.stock-vitals { grid-template-columns:repeat(3,1fr); }
+.stock-vitals { grid-template-columns:repeat(4,1fr); }
 .stock-actions { margin-bottom:12px; }
 .stock-details { margin-bottom:12px; }.stock-notes { margin:0 0 10px; white-space:pre-line; }
 .spec-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(12rem,1fr)); gap:4px 18px; margin:0; }
@@ -426,7 +426,7 @@ a.stock-line:hover { background:var(--ok-bg); }
   .stock-line .price { grid-row:2; font-size:.8rem; color:var(--muted); }
   .lot-fields { grid-template-columns:1fr 1fr; }
   .history-list li { grid-template-columns:5.5rem 1fr auto; }
-  .stock-vitals { grid-template-columns:repeat(3,1fr); }
+  .stock-vitals { grid-template-columns:repeat(2,1fr); }
 }
 @media (max-width:860px) { .bottom-nav { gap:0; padding-left:0; padding-right:0; } .bottom-nav a { font-size:.62rem; min-width:0; padding:0; letter-spacing:-.01em; } .bottom-nav a span { white-space:nowrap; } }
 /* Cancel brew (inline confirm) */
@@ -630,3 +630,6 @@ h1 .info-tip, h2 .info-tip { vertical-align:middle; }
 .qa-hidden { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
 .qa-hidden p { margin:0; }
 .qa-hide { margin-top:10px; }
+/* Low stock */
+.low-badge { display:inline-block; margin-left:8px; padding:1px 7px; border-radius:99px; background:var(--bad-bg); color:var(--bad-ink); font-size:.68rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; vertical-align:2px; }
+.low-banner { display:block; width:100%; text-align:left; margin:0 0 10px; padding:9px 12px; border-radius:10px; border:1px solid var(--bad-line); background:var(--bad-bg); color:var(--bad-ink); font-weight:650; font-size:.9rem; min-height:0; }
