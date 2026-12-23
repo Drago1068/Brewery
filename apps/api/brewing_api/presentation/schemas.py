@@ -15,6 +15,13 @@ class UserResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     username: str
+    brewery_name: str | None
+    brewery_logo_version: str | None
+
+
+class ProfileUpdate(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+    brewery_name: str | None = Field(max_length=60)
 
 
 class RecipeCreate(BaseModel):

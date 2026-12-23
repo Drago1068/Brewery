@@ -8,12 +8,10 @@ import { CancelBrew } from "@/app/components/cancel-brew";
 import {
   BrewDetails,
   MEASUREMENT_CONTEXT,
-  VoiceProposal,
   formatDuration,
   latestMeasurement,
   measurementCommand,
   newOperationId,
-  parseVoiceProposal,
   sessionCommand,
   variance,
 } from "@/lib/brew";
@@ -27,8 +25,6 @@ export default function BrewDayPage() {
   const [tick, setTick] = useState(0);
   const [receivedAt, setReceivedAt] = useState(0);
   const [note, setNote] = useState("");
-  const [voiceText, setVoiceText] = useState("");
-  const [voiceDraft, setVoiceDraft] = useState<VoiceProposal | null>(null);
   const [auxName, setAuxName] = useState("Auxiliary timer");
   const [auxSeconds, setAuxSeconds] = useState(300);
   const [measType, setMeasType] = useState("MASH_PH");
@@ -112,11 +108,21 @@ export default function BrewDayPage() {
     router.push("/brews");
   }
 
+  async function moveToBrewDay() {
+    setBusy(true);
+    setError("");
+    try {
+      const batch = await apiFetch<{ id: string }>(`/lab/batches/from-session/${id}`, { method: "POST" });
+      router.push(`/batches/${batch.id}/brew-day`);
+    } catch (reason) {
+      setError(reason instanceof ApiError ? reason.message : "Could not move this brew.");
+      setBusy(false);
+    }
+  }
+
   async function record(
     event: FormEvent<HTMLFormElement>,
     type: string,
-    entryMethod = "MANUAL",
-    preset?: string,
   ) {
     event.preventDefault();
     const formEl = event.currentTarget;
@@ -126,7 +132,7 @@ export default function BrewDayPage() {
       return;
     }
     const form = formEl ? new FormData(formEl) : null;
-    const value = preset ?? (form?.get("value") as string | null) ?? measValue;
+    const value = (form?.get("value") as string | null) ?? measValue;
     if (!value) {
       setError("Measurement value is required.");
       return;
@@ -160,12 +166,10 @@ export default function BrewDayPage() {
             vessel: context.needsVessel ? formVessel : undefined,
             note: (form?.get("note") as string | null) || null,
             instrument: (form?.get("instrument") as string | null) || null,
-            entry_method: entryMethod,
+            entry_method: "MANUAL",
           }),
         ),
       });
-      setVoiceDraft(null);
-      setVoiceText("");
       setMeasValue("");
       await refresh();
     } catch (reason) {
@@ -287,6 +291,12 @@ export default function BrewDayPage() {
           {brew.status}
         </span>
       </section>
+      {(brew.status === "ACTIVE" || brew.status === "PAUSED") && (
+        <section className="active-banner" aria-label="New brew-day screen">
+          <div>There is a new brew-day screen. Moving takes your readings, notes, finished stages and mash timer along. Tick the boil additions already made once you are there.</div>
+          <button className="secondary" disabled={busy} onClick={moveToBrewDay}>Move this brew</button>
+        </section>
+      )}
       {brew.status !== "COMPLETED" && brew.status !== "ABORTED" && (
         <div className="brew-cancel-row">
           <CancelBrew what="Stops this brew session and its timers. Readings already taken stay in the session history." onConfirm={cancelBrew} />
@@ -681,62 +691,6 @@ export default function BrewDayPage() {
                   Record measurement
                 </button>
               </form>
-            </section>
-          )}
-
-          {brew.mash?.status === "ACTIVE" && (
-            <section className="card voice-card">
-              <div className="eyebrow">Voice confirmation boundary</div>
-              <h2>Confirm before commit</h2>
-              <p>Speech is draft input only. Nothing is recorded until you confirm the parsed value.</p>
-              <label>
-                Transcript
-                <input
-                  value={voiceText}
-                  onChange={(event) => setVoiceText(event.target.value)}
-                  placeholder="five point two pH"
-                />
-              </label>
-              <button className="secondary dark" type="button" onClick={() => setVoiceDraft(parseVoiceProposal(voiceText))}>
-                Parse transcript
-              </button>
-              {voiceDraft && (
-                <form
-                  className="voice-confirm"
-                  role="dialog"
-                  aria-modal="false"
-                  aria-label="Voice measurement confirmation"
-                  onSubmit={(event) =>
-                    record(
-                      event,
-                      voiceDraft.field === "MASH_GRAVITY" ? "MASH_GRAVITY" : "MASH_PH",
-                      "VOICE_CONFIRMED",
-                      voiceDraft.value,
-                    )
-                  }
-                >
-                  <p>
-                    Proposed {voiceDraft.field}:{" "}
-                    <strong>
-                      {voiceDraft.value} {voiceDraft.unit}
-                    </strong>
-                  </p>
-                  <label>
-                    Corrected value
-                    <input
-                      name="value"
-                      value={voiceDraft.value}
-                      onChange={(event) => setVoiceDraft({ ...voiceDraft, value: event.target.value })}
-                    />
-                  </label>
-                  <button className="primary" disabled={busy}>
-                    Confirm voice measurement
-                  </button>
-                  <button className="secondary dark" type="button" disabled={busy} onClick={() => setVoiceDraft(null)}>
-                    Reject proposal
-                  </button>
-                </form>
-              )}
             </section>
           )}
 

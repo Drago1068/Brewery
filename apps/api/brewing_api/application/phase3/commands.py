@@ -814,6 +814,10 @@ def record_pitch_handoff(
     _lock_revision(session, expected_revision)
     if not note:
         raise DomainError("Yeast-pitch fact is required", 422)
+    if db.scalar(
+        select(BrewPitchHandoff.id).where(BrewPitchHandoff.brew_session_id == session.id)
+    ):
+        raise ConflictError("Yeast pitch is already recorded for this brew session")
     handoff = BrewPitchHandoff(
         brew_session_id=session.id,
         pitched_at=utc_now(),

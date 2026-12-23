@@ -50,8 +50,8 @@ export default function Brews() {
       </div>
       {activeBrewId && (
         <section className="active-banner">
-          <div><span className="pulse" /> Guided brew session in progress</div>
-          <button className="secondary" onClick={() => router.push(`/brew/${activeBrewId}`)}>Resume brew</button>
+          <div><span className="pulse" /> A brew is open on the old brew screen</div>
+          <button className="secondary" onClick={() => router.push(`/brew/${activeBrewId}`)}>Open it</button>
         </section>
       )}
       {fermentationId && (
@@ -62,7 +62,7 @@ export default function Brews() {
       )}
       <div className="recipe-table brew-table" role="table" aria-label="Batches">
         {active.length === 0 && (
-          <div className="empty-row">No active batches. Open a recipe, go to its Batches tab and log a batch to start brew day.</div>
+          <div className="empty-row">No active batches. Open a recipe and press Start brew day.</div>
         )}
         {active.map((batch) => {
           const result = measuredResults(batch.og, batch.fg);

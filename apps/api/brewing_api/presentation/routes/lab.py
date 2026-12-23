@@ -4,7 +4,7 @@ import uuid
 from fastapi import APIRouter, Request, Response
 from sqlalchemy import select
 
-from brewing_api.application import brew_day_checklist, lab_readings
+from brewing_api.application import brew_day_checklist, brew_day_move, lab_readings
 from brewing_api.application import lab as service
 from brewing_api.application.errors import DomainError
 from brewing_api.domain.lab.models import OFF_FLAVORS, SCORE_SECTIONS, TASTING_SOURCES
@@ -16,6 +16,7 @@ from brewing_api.presentation.lab_schemas import (
     BatchResponse,
     BatchUpdate,
     BrewDayUpdate,
+    ReadingCreate,
     ReadingResponse,
     SensoryTargetInput,
     SensoryTargetResponse,
@@ -127,6 +128,22 @@ def tilt_link(batch_id: uuid.UUID, db: Db, user: CurrentUser, renew: bool = Fals
 @router.get("/batches/{batch_id}/readings", response_model=list[ReadingResponse])
 def readings(batch_id: uuid.UUID, db: Db, user: CurrentUser):
     return lab_readings.list_readings(db, user, batch_id)
+
+
+@router.post("/batches/{batch_id}/readings", response_model=ReadingResponse, status_code=201)
+def add_reading(batch_id: uuid.UUID, command: ReadingCreate, db: Db, user: CurrentUser):
+    return lab_readings.add_reading(db, user, batch_id, command)
+
+
+@router.delete("/batches/{batch_id}/readings/{reading_id}", status_code=204)
+def delete_reading(batch_id: uuid.UUID, reading_id: uuid.UUID, db: Db, user: CurrentUser) -> None:
+    lab_readings.delete_reading(db, user, batch_id, reading_id)
+
+
+@router.post("/batches/from-session/{session_id}", status_code=201)
+def move_session(session_id: uuid.UUID, db: Db, user: CurrentUser) -> dict:
+    """Carry an open guided brew session over to the brew-day screen."""
+    return {"id": brew_day_move.move_session(db, user, session_id)}
 
 
 @router.post("/ingest/tilt/{token}", status_code=201)

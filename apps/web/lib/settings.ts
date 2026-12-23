@@ -20,6 +20,8 @@ export const TASTER_KEY = "brewing.lastTaster";
 export type TextSize = "normal" | "large";
 const UNITS_KEY = "brewing.units";
 
+const TEMP_KEY = "brewing.tempUnit";
+
 type Reader = Pick<Storage, "getItem"> | undefined;
 type Writer = Pick<Storage, "setItem"> | undefined;
 
@@ -73,6 +75,18 @@ export function loadUnits(storage: Reader): UnitSystem {
 
 export function saveUnits(storage: Writer, units: UnitSystem) {
   storage?.setItem(UNITS_KEY, units);
+}
+
+/** °F or °C on the brew-day screen, separate from weights and volumes: thermometers and
+ * density meters often read °C in a US brewery. Follows the units until it is picked.
+ * "us" is °F and "metric" is °C, so it goes straight into formatTemp. */
+export function loadTempUnit(storage: Reader): UnitSystem {
+  const value = storage?.getItem(TEMP_KEY);
+  return value === "us" || value === "metric" ? value : loadUnits(storage);
+}
+
+export function saveTempUnit(storage: Writer, unit: UnitSystem) {
+  storage?.setItem(TEMP_KEY, unit);
 }
 
 /** Runs before the page paints (in <head>) so a dark theme or chosen palette never flashes. */

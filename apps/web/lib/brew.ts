@@ -112,15 +112,6 @@ export type BrewDetails = {
   }>;
 };
 
-export type VoiceProposal = {
-  transcript: string;
-  field: string;
-  value: string;
-  unit: string;
-  action: string;
-  committed: string;
-};
-
 export function formatDuration(totalSeconds: number): string {
   const safe = Math.max(0, Math.floor(totalSeconds));
   const hours = Math.floor(safe / 3600);
@@ -141,61 +132,6 @@ export function variance(actual: string | undefined, target: string): string | u
   const value = Number(actual) - Number(target);
   const precision = target.includes(".") ? target.split(".")[1].length : 0;
   return `${value >= 0 ? "+" : ""}${value.toFixed(precision)}`;
-}
-
-const ONES: Record<string, number> = {
-  zero: 0,
-  one: 1,
-  two: 2,
-  three: 3,
-  four: 4,
-  five: 5,
-  six: 6,
-  seven: 7,
-  eight: 8,
-  nine: 9,
-  ten: 10,
-};
-const TENS: Record<string, number> = {
-  twenty: 20,
-  thirty: 30,
-  forty: 40,
-  fifty: 50,
-  sixty: 60,
-  seventy: 70,
-  eighty: 80,
-  ninety: 90,
-};
-
-function numberFromTokens(tokens: string[]): string | null {
-  let whole: number | null = null;
-  const fraction: string[] = [];
-  let inFraction = false;
-  for (const token of tokens) {
-    if (token === "." || token === "point") {
-      inFraction = true;
-      continue;
-    }
-    if (/^\d+(\.\d+)?$/.test(token)) {
-      if (inFraction) fraction.push(token.replace(".", ""));
-      else whole = whole === null ? Number(token) : Number(`${whole}${token}`);
-      continue;
-    }
-    if (token in TENS) {
-      whole = whole === null ? TENS[token] : whole + TENS[token];
-      continue;
-    }
-    if (token in ONES) {
-      const value = ONES[token];
-      if (inFraction) fraction.push(String(value));
-      else if (whole !== null && whole >= 20 && whole % 10 === 0) whole += value;
-      else if (whole === null) whole = value;
-      else whole = Number(`${whole}${value}`);
-    }
-  }
-  if (whole === null && fraction.length === 0) return null;
-  if (fraction.length) return `${whole ?? 0}.${fraction.join("")}`;
-  return String(whole);
 }
 
 /** Idempotency keys must work on non-secure HTTP origins (Docker e2e uses http://web:3000). */
@@ -361,20 +297,4 @@ export function measurementCommand(
   }
   if (observed.vessel) payload.vessel = observed.vessel;
   return payload;
-}
-
-export function parseVoiceProposal(transcript: string): VoiceProposal | null {
-  if (!transcript.trim()) return null;
-  const lowered = transcript.toLowerCase().trim();
-  const value = numberFromTokens(lowered.replaceAll("-", " ").split(/\s+/));
-  if (!value) return null;
-  const gravity = lowered.includes("gravity");
-  return {
-    transcript,
-    field: gravity ? "MASH_GRAVITY" : "MASH_PH",
-    value,
-    unit: gravity ? "SG" : "pH",
-    action: "record_measurement",
-    committed: "false",
-  };
 }

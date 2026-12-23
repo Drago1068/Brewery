@@ -142,6 +142,14 @@ class BatchDetail(BaseModel):
     planned_vs_actual: dict
 
 
+class ReadingCreate(BaseModel):
+    """A fermentation reading typed in by the brewer."""
+
+    gravity: Decimal | None = Field(default=None, ge=Decimal("0.980"), le=Decimal("1.200"))
+    temperature_c: Decimal | None = Field(default=None, ge=-10, le=60)
+    comment: str | None = Field(default=None, max_length=500)
+
+
 class ReadingResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
@@ -156,10 +164,34 @@ class ReadingResponse(BaseModel):
 BrewDayKey = Annotated[str, StringConstraints(min_length=1, max_length=40)]
 
 
+class MashReading(BaseModel):
+    """One temperature taken during a mash rest."""
+
+    step: BrewDayKey
+    at: datetime
+    temperature_c: Decimal = Field(ge=0, le=100)
+
+
+class ExtraTimer(BaseModel):
+    """A timer the brewer added (vorlauf, hop stand, decoction boil...)."""
+
+    name: str = Field(min_length=1, max_length=80)
+    minutes: int = Field(ge=1, le=10080)
+
+
+class BrewDayNote(BaseModel):
+    at: datetime
+    text: str = Field(min_length=1, max_length=2000)
+
+
 class BrewDayUpdate(BaseModel):
     """Part of the brew-day record to change; a null value clears that key."""
 
     done: dict[BrewDayKey, datetime | None] = Field(default_factory=dict, max_length=100)
     timers: dict[BrewDayKey, datetime | None] = Field(default_factory=dict, max_length=100)
+    paused: dict[BrewDayKey, datetime | None] = Field(default_factory=dict, max_length=100)
+    readings: dict[BrewDayKey, MashReading | None] = Field(default_factory=dict, max_length=100)
+    extra: dict[BrewDayKey, ExtraTimer | None] = Field(default_factory=dict, max_length=50)
+    notes: dict[BrewDayKey, BrewDayNote | None] = Field(default_factory=dict, max_length=50)
     entries: dict[BrewDayKey, Decimal | None] = Field(default_factory=dict, max_length=20)
     today: date | None = Field(default=None, description="The phone's local date")

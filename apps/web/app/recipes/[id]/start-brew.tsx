@@ -1,48 +1,44 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { ApiError, apiFetch } from "@/lib/api";
-import { newOperationId } from "@/lib/brew";
+import { apiFetch } from "@/lib/api";
+import { isActive, type Batch } from "@/lib/lab";
 
-/** The guided brew-session screen (moved here from the old recipe cards). */
-export function StartBrew({ versionId }: { versionId: string }) {
+function localDate() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+/** Starts a batch of this version and opens its brew day, or goes back to the one in progress. */
+export function StartBrew({ versionId, batches }: { versionId: string; batches: Batch[] }) {
   const router = useRouter();
-  const [activeId, setActiveId] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    apiFetch<{ id: string } | null>("/brew-sessions/active").then((active) => setActiveId(active?.id)).catch(() => undefined);
-  }, []);
+  const today = localDate();
+  // A batch still waiting for its OG is the one being brewed.
+  const open = batches.filter((batch) => isActive(batch) && !batch.og).at(-1);
 
   async function start() {
     setBusy(true);
     setError("");
     try {
-      const created = await apiFetch<{ id: string }>("/brew-sessions", {
+      const created = await apiFetch<{ id: string }>("/lab/batches", {
         method: "POST",
-        body: JSON.stringify({ recipe_version_id: versionId, operation_id: newOperationId() }),
+        body: JSON.stringify({ recipe_version_id: versionId, label: `Brew ${today}`, brew_date: today }),
       });
-      const details = await apiFetch<{ revision: number }>(`/brew-sessions/${created.id}`);
-      await apiFetch(`/brew-sessions/${created.id}/start`, {
-        method: "POST",
-        body: JSON.stringify({ operation_id: newOperationId(), expected_revision: details.revision }),
-      });
-      router.push(`/brew/${created.id}`);
+      router.push(`/batches/${created.id}/brew-day`);
     } catch (reason) {
-      setError(reason instanceof ApiError ? reason.message : "Brew session could not start.");
+      setError((reason as Error).message);
       setBusy(false);
     }
   }
 
   return (
     <div className="start-brew">
-      <span className="small muted">Guided brew session (timers, readings):</span>
-      {activeId
-        ? <button type="button" className="tool-button" onClick={() => router.push(`/brew/${activeId}`)}>Resume active brew</button>
-        : <button type="button" className="tool-button" disabled={busy} onClick={start}>Start brew session</button>}
+      {open && <button type="button" className="tool-button primary-tool" onClick={() => router.push(`/batches/${open.id}/brew-day`)}>Continue {open.label}</button>}
+      <button type="button" className={`tool-button${open ? "" : " primary-tool"}`} disabled={busy} onClick={start}>{open ? "Start another" : "Start brew day"}</button>
       {error && <p className="field-error" role="alert">{error}</p>}
     </div>
   );

@@ -12,32 +12,16 @@ import {
   recordMashPh,
   signIn,
   startAuxTimer,
-  startBrewFromRecipeCard,
+  startGuidedSession,
 } from "./helpers";
 
 async function signInAndStartMash(page: Page, recipeName: string) {
   await signIn(page);
   await clearActiveBrew(page);
   await createLegacyRecipe(page, recipeName);
-  await startBrewFromRecipeCard(page, recipeName);
+  await startGuidedSession(page, recipeName);
   await reachAndStartMash(page);
 }
-
-test("voice draft cannot commit fifty-two as mash pH", async ({ page }) => {
-  await signInAndStartMash(page, `Voice Gate ${Date.now()}`);
-  await page.getByPlaceholder("five point two pH").fill("fifty two pH");
-  await page.getByRole("button", { name: "Parse transcript" }).click();
-  await expect(page.getByRole("dialog", { name: "Voice measurement confirmation" })).toBeVisible();
-  await expect(page.getByText("Proposed MASH_PH:")).toBeVisible();
-  await expect(page.getByText("52 pH")).toBeVisible();
-  const confirm = page.getByRole("button", { name: "Confirm voice measurement" });
-  await confirm.focus();
-  await expect(confirm).toBeFocused();
-  await confirm.click();
-  await assertErrorAssociation(page);
-  await expect(page.locator("#brew-session-error")).toContainText(/pH|0 and 14|between/i);
-  await expect(page.getByLabel("pH reading")).toBeVisible();
-});
 
 test("pause, resume, refresh recovery, and journal remain authoritative", async ({ page }) => {
   await signInAndStartMash(page, `Recovery ${Date.now()}`);
@@ -84,10 +68,9 @@ test("tablet viewport and keyboard focus remain usable", async ({ page }) => {
   await expect(record).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Gravity reading")).toBeVisible();
-  await expect(page.getByLabel("Transcript")).toBeVisible();
-  const transcript = page.getByLabel("Transcript");
-  await transcript.focus();
-  await expect(transcript).toBeFocused();
+  const gravity = page.getByLabel("Gravity reading");
+  await gravity.focus();
+  await expect(gravity).toBeFocused();
 });
 
 test("canonical brew-day controls: three timers, reminders, note, refresh, journal", async ({ page }) => {

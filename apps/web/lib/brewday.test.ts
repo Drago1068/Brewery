@@ -1,17 +1,28 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  addMinutes,
   additionCountdowns,
   alarms,
   applyChange,
+  currentTab,
+  entryLabel,
   entryText,
+  extraSteps,
   formatClock,
   formatItem,
   mergeChanges,
+  NO_PROGRESS,
   parseEntry,
+  pauseTimer,
+  resumeTimer,
   secondsLeft,
+  startTimer,
+  timerLeft,
   type Progress,
   type Step,
+  type Units,
+  US_UNITS,
 } from "./brewday";
 
 const START = "2026-12-19T16:00:00.000Z";
@@ -23,7 +34,9 @@ const steps: Step[] = [
   { key: "boil-add-1", phase: "boil", title: "Add Mosaic", boil_minute: 10 },
   { key: "boil-add-2", phase: "boil", title: "Add Whirlfloc", boil_minute: null },
 ];
-const empty: Progress = { done: {}, timers: {}, entries: {} };
+const empty: Progress = NO_PROGRESS;
+const PLATO: Units = { gravity: "plato", volumes: "us", temps: "us" };
+const METRIC: Units = { gravity: "sg", volumes: "metric", temps: "metric" };
 
 describe("brew day", () => {
   it("counts down timers and formats clocks", () => {
@@ -49,18 +62,58 @@ describe("brew day", () => {
   it("merges and clears changes like the API", () => {
     const merged = mergeChanges({ done: { a: START } }, { done: { a: null }, entries: { og: "1.050" } });
     const progress = applyChange({ ...empty, done: { a: START } }, merged);
-    expect(progress).toEqual({ done: {}, timers: {}, entries: { og: "1.050" } });
+    expect(progress).toEqual({ ...empty, entries: { og: "1.050" } });
   });
 
   it("reads US units and gravity in either unit", () => {
-    expect(parseEntry("fermenter_volume_liters", "10.5", "sg")).toBe("39.747");
-    expect(parseEntry("mash_temperature_c", "152", "sg")).toBe("66.67");
-    expect(parseEntry("og", "1.062", "sg")).toBe("1.0620");
-    expect(Number(parseEntry("og", "15", "plato"))).toBeCloseTo(1.061, 3);
-    expect(parseEntry("mash_ph", "", "sg")).toBeNull();
-    expect(() => parseEntry("mash_ph", "abc", "sg")).toThrow();
-    expect(entryText("fermenter_volume_liters", "39.747", "sg")).toBe("10.50");
-    expect(entryText("og", "1.0620", "plato")).toBe("15.2");
+    expect(parseEntry("fermenter_volume_liters", "10.5", US_UNITS)).toBe("39.747");
+    expect(parseEntry("mash_temperature_c", "152", US_UNITS)).toBe("66.67");
+    expect(parseEntry("og", "1.062", US_UNITS)).toBe("1.0620");
+    expect(Number(parseEntry("og", "15", PLATO))).toBeCloseTo(1.061, 3);
+    expect(parseEntry("mash_ph", "", US_UNITS)).toBeNull();
+    expect(() => parseEntry("mash_ph", "abc", US_UNITS)).toThrow();
+    expect(entryText("fermenter_volume_liters", "39.747", US_UNITS)).toBe("10.50");
+    expect(entryText("og", "1.0620", PLATO)).toBe("15.2");
+  });
+
+  it("takes gravity in either scale and follows the unit switches", () => {
+    expect(Number(parseEntry("og", "14.9", US_UNITS))).toBeCloseTo(1.061, 3);
+    expect(parseEntry("og", "1.062", PLATO)).toBe("1.0620");
+    expect(parseEntry("mash_temperature_c", "66.7", METRIC)).toBe("66.7");
+    expect(parseEntry("preboil_volume_liters", "45,5", METRIC)).toBe("45.500");
+    expect(entryLabel("mash_temperature_c", US_UNITS)).toBe("Mash temp (°F)");
+    expect(entryLabel("mash_temperature_c", METRIC)).toBe("Mash temp (°C)");
+  });
+
+  it("holds a paused timer still and picks up where it stopped", () => {
+    let progress = applyChange(empty, startTimer("mash-rest-0", t(0)));
+    progress = applyChange(progress, pauseTimer("mash-rest-0", t(20)));
+    expect(timerLeft(steps[0], progress, t(50))).toBe(40 * 60);
+    expect(alarms(steps, progress, t(90))).toEqual([]);
+    progress = applyChange(progress, resumeTimer("mash-rest-0", progress, t(50)));
+    expect(progress.paused).toEqual({});
+    expect(timerLeft(steps[0], progress, t(60))).toBe(30 * 60);
+    progress = applyChange(progress, addMinutes("mash-rest-0", progress, 5));
+    expect(timerLeft(steps[0], progress, t(60))).toBe(35 * 60);
+  });
+
+  it("holds hop additions while the boil is paused", () => {
+    let progress = applyChange(empty, startTimer("boil-start", t(0)));
+    progress = applyChange(progress, pauseTimer("boil-start", t(5)));
+    expect(additionCountdowns(steps, progress, t(30))["boil-add-1"]).toBe(45 * 60);
+  });
+
+  it("rings for added timers and opens on the step to do next", () => {
+    const progress = applyChange(empty, { extra: { x1: { name: "Vorlauf", minutes: 10 } }, ...startTimer("x1", t(0)) });
+    expect(alarms(extraSteps(progress), progress, t(11))).toEqual(["x1"]);
+    expect(currentTab(steps, progress)).toBe("mash");
+    expect(currentTab(steps, applyChange(progress, { done: { "mash-rest-0": START } }))).toBe("boil");
+  });
+
+  it("shows salts in grams and small liquids in mL", () => {
+    const acid = { name: "Lactic Acid", category: "WATER_ADDITION", amount: "0.01", unit: "L", use_stage: "MASH", minutes: null, whirlpool_temperature_c: null };
+    expect(formatItem(acid)).toBe("10 mL Lactic Acid");
+    expect(formatItem({ ...acid, name: "Gypsum", amount: "6.5", unit: "g" })).toBe("6.5 g Gypsum");
   });
 
   it("formats amounts in US units", () => {

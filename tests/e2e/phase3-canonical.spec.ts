@@ -4,7 +4,6 @@ import {
   addBrewNote,
   assertBrewDayA11y,
   assertRefreshRecovery,
-  clearActiveBrew,
   clickAndWait,
   completePendingChecklists,
   csrfHeaders,
@@ -16,6 +15,7 @@ import {
   recordVisibleStageMeasurements,
   signIn,
   startAuxTimer,
+  startGuidedSession,
   uploadCanonicalPhoto,
   waitForBrewIdle,
   waiveAllPending,
@@ -150,39 +150,6 @@ async function createPhase3Recipe(page: Page, stamp: number) {
   return design as { version_id: string; name: string };
 }
 
-async function startBrewFromHome(page: Page, recipeName: string) {
-  await page.goto("/");
-  await clearActiveBrew(page);
-  const origin = e2eOrigin();
-  const headers = await csrfHeaders(page, origin);
-  const recipes = await page.request.get("/api/v1/recipes", { headers: { Origin: origin } });
-  if (!recipes.ok()) throw new Error(`Recipe list failed: ${recipes.status()}`);
-  const list = (await recipes.json()) as Array<{ name: string; version_id: string }>;
-  const match = list.find((item) => item.name === recipeName);
-  if (!match) throw new Error(`Recipe ${recipeName} not found in API list`);
-  const session = await postJson(
-    page.request,
-    "/api/v1/brew-sessions",
-    { recipe_version_id: match.version_id, operation_id: `e2e-create-${Date.now()}` },
-    headers,
-  );
-  const details = await page.request.get(`/api/v1/brew-sessions/${session.id}`, {
-    headers: { Origin: origin },
-  });
-  if (!details.ok()) {
-    throw new Error(`Session details failed: ${details.status()} ${await details.text()}`);
-  }
-  const revision = (await details.json()).revision as number;
-  await postJson(
-    page.request,
-    `/api/v1/brew-sessions/${session.id}/start`,
-    { operation_id: `e2e-start-${Date.now()}`, expected_revision: revision },
-    headers,
-  );
-  await page.goto(`/brew/${session.id}`);
-  await expect(page.getByRole("heading", { name: "Stage progress" })).toBeVisible({ timeout: 20_000 });
-}
-
 async function startCurrentStage(page: Page) {
   const startMash = page.getByRole("button", { name: "Start Mash", exact: true });
   if (await startMash.isVisible().catch(() => false)) {
@@ -228,24 +195,6 @@ async function completeCurrentStage(page: Page) {
   return null;
 }
 
-async function confirmVoiceMeasurement(page: Page) {
-  const confirm = page.getByRole("button", { name: "Confirm voice measurement" });
-  if (await confirm.isVisible().catch(() => false)) {
-    await clickAndWait(page, confirm, "/measurements");
-    return true;
-  }
-  await page.getByPlaceholder("five point two pH").fill("five point three zero pH");
-  await page.getByRole("button", { name: "Parse transcript" }).click();
-  await expect(page.getByRole("dialog", { name: "Voice measurement confirmation" })).toBeVisible();
-  await expect(page.getByText("Proposed MASH_PH:")).toBeVisible();
-  await clickAndWait(
-    page,
-    page.getByRole("button", { name: "Confirm voice measurement" }),
-    "/measurements",
-  );
-  return true;
-}
-
 async function exerciseRepeatMash(page: Page) {
   const reason = page.getByLabel("Repeat/return reason");
   await expect(reason).toBeVisible({ timeout: 10_000 });
@@ -274,7 +223,7 @@ test("canonical Phase 3 brew-day flow PRE_BREW through BREW_COMPLETE", async ({ 
   const stamp = Date.now();
   await signIn(page);
   const recipe = await createPhase3Recipe(page, stamp);
-  await startBrewFromHome(page, recipe.name);
+  await startGuidedSession(page, recipe.name);
 
   await expect(page.getByRole("listitem").filter({ hasText: "PRE_BREW" }).first()).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "YEAST_PITCH" }).first()).toBeVisible();
@@ -287,7 +236,6 @@ test("canonical Phase 3 brew-day flow PRE_BREW through BREW_COMPLETE", async ({ 
   let waived = false;
   let recordedLate = false;
   let recordedCorrection = false;
-  let confirmedVoice = false;
   let uploadedMedia = false;
 
   for (let step = 0; step < 60; step += 1) {
@@ -306,9 +254,6 @@ test("canonical Phase 3 brew-day flow PRE_BREW through BREW_COMPLETE", async ({ 
     if (stageKey && stageKey !== "SKIPPED") visited.add(stageKey);
 
     await completePendingChecklists(page);
-    if (stageKey === "MASH" && !mashExtrasDone) {
-      confirmedVoice = await confirmVoiceMeasurement(page);
-    }
     await recordVisibleStageMeasurements(page, stageKey);
     if (await waiveAllPending(page, "Observed condition satisfies operational intent")) {
       waived = true;
@@ -386,9 +331,8 @@ test("canonical Phase 3 brew-day flow PRE_BREW through BREW_COMPLETE", async ({ 
     }
   }
 
-  if (!mashExtrasDone) throw new Error("Mash extras (timers/note/media/voice) never ran");
+  if (!mashExtrasDone) throw new Error("Mash extras (timers/note/media) never ran");
   if (!mashRepeated) throw new Error("Repeat Mash was never exercised after mash completion");
-  if (!confirmedVoice) throw new Error("Voice confirmation never committed a measurement");
   if (!uploadedMedia) throw new Error("Canonical media upload never completed");
   if (!recordedLate) throw new Error("Late addition was never recorded");
   if (!recordedCorrection) throw new Error("Addition correction was never recorded");
