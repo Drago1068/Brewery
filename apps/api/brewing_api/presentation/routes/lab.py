@@ -4,7 +4,12 @@ import uuid
 from fastapi import APIRouter, Request, Response
 from sqlalchemy import select
 
-from brewing_api.application import brew_day_checklist, brew_day_move, lab_readings
+from brewing_api.application import (
+    brew_day_checklist,
+    brew_day_move,
+    fermentation,
+    lab_readings,
+)
 from brewing_api.application import lab as service
 from brewing_api.application.errors import DomainError
 from brewing_api.domain.lab.models import OFF_FLAVORS, SCORE_SECTIONS, TASTING_SOURCES
@@ -16,7 +21,11 @@ from brewing_api.presentation.lab_schemas import (
     BatchResponse,
     BatchUpdate,
     BrewDayUpdate,
+    FermentationDetail,
+    FermentationOverview,
+    FermentationStart,
     ReadingCreate,
+    ReadingImport,
     ReadingResponse,
     SensoryTargetInput,
     SensoryTargetResponse,
@@ -67,9 +76,11 @@ def list_batches(db: Db, user: CurrentUser, recipe_version_id: uuid.UUID | None 
         else {}
     )
     summaries = service.tasting_summaries(db, [batch.id for batch in batches])
+    stages = fermentation.stages(db, batches)
     out = []
     for batch in batches:
         item = BatchResponse.model_validate(batch)
+        item.stage = stages[batch.id]
         item.recipe_name, item.version_number = names.get(batch.recipe_version_id, (None, None))
         for key, value in summaries.get(batch.id, {}).items():
             setattr(item, key, value)
@@ -135,9 +146,41 @@ def add_reading(batch_id: uuid.UUID, command: ReadingCreate, db: Db, user: Curre
     return lab_readings.add_reading(db, user, batch_id, command)
 
 
+@router.post("/batches/{batch_id}/readings/import", status_code=201)
+def import_readings(batch_id: uuid.UUID, command: ReadingImport, db: Db, user: CurrentUser) -> dict:
+    return lab_readings.import_readings(db, user, batch_id, command.readings)
+
+
+@router.delete("/batches/{batch_id}/readings/import", status_code=204)
+def delete_imported(batch_id: uuid.UUID, db: Db, user: CurrentUser) -> None:
+    lab_readings.delete_imported(db, user, batch_id)
+
+
 @router.delete("/batches/{batch_id}/readings/{reading_id}", status_code=204)
 def delete_reading(batch_id: uuid.UUID, reading_id: uuid.UUID, db: Db, user: CurrentUser) -> None:
     lab_readings.delete_reading(db, user, batch_id, reading_id)
+
+
+@router.get("/fermentations", response_model=FermentationOverview)
+def fermentations(db: Db, user: CurrentUser):
+    """Everything in a fermenter, with its forecast."""
+    return fermentation.overview(db, user)
+
+
+@router.get("/batches/{batch_id}/fermentation", response_model=FermentationDetail)
+def fermentation_detail(batch_id: uuid.UUID, db: Db, user: CurrentUser):
+    return fermentation.detail(db, user, batch_id)
+
+
+@router.post("/batches/{batch_id}/fermentation/start", response_model=FermentationDetail)
+def start_fermentation(batch_id: uuid.UUID, command: FermentationStart, db: Db, user: CurrentUser):
+    return fermentation.start(db, user, batch_id, command)
+
+
+@router.post("/batches/from-fermentation/{session_id}", status_code=201)
+def move_fermentation(session_id: uuid.UUID, db: Db, user: CurrentUser) -> dict:
+    """Carry an open worksheet from the old fermentation screen over to the new one."""
+    return {"id": brew_day_move.move_fermentation(db, user, session_id)}
 
 
 @router.post("/batches/from-session/{session_id}", status_code=201)

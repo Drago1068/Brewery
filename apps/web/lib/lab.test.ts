@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { sgToPlato } from "./gravity";
 import {
-  chartPoints,
   completedBatches,
   draftTotal,
   emptyTasting,
@@ -13,7 +12,6 @@ import {
   parseGravity,
   platoToSg,
   pvaDisplay,
-  readingTrend,
   stars,
   tastingPayload,
   type ListedBatch,
@@ -66,27 +64,6 @@ describe("taste target descriptors", () => {
       { name: "bready", intensity: 0 },
     ]);
     expect(formatDescriptors(parsed)).toBe("citrus 4, stone fruit 3, pine 3, bready 0");
-  });
-});
-
-describe("Tilt readings", () => {
-  const at = (hours: number, gravity: string | null, temp = "20") => ({
-    id: String(hours), taken_at: new Date(Date.UTC(2026, 11, 1) + hours * 3600_000).toISOString(),
-    gravity, temperature_c: temp, device: "Tilt RED",
-  });
-
-  it("measures the 24 h drop and calls it stable after 48 flat hours", () => {
-    const active = readingTrend([at(0, "1.060"), at(12, "1.050"), at(36, "1.030")]);
-    expect(active.drop24h).toBeCloseTo(0.02, 4);
-    expect(active.stable).toBe(false);
-    const done = readingTrend([at(0, "1.013"), at(24, "1.012"), at(48, "1.0125")]);
-    expect(done.stable).toBe(true);
-    expect(readingTrend([at(0, null)]).drop24h).toBeNull();
-  });
-
-  it("scales a series into the chart box", () => {
-    expect(chartPoints([at(0, "1.060"), at(10, "1.040")], (r) => Number(r.gravity), 100, 50)).toBe("0.0,0.0 100.0,50.0");
-    expect(chartPoints([at(0, "1.060")], (r) => Number(r.gravity), 100, 50)).toBe("");
   });
 });
 

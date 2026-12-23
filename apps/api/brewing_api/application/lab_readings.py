@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import secrets
 import uuid
+from datetime import UTC, timedelta
 from decimal import Decimal, InvalidOperation
 
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from brewing_api.application.errors import DomainError, NotFoundError
@@ -28,6 +29,19 @@ def _owned_batch(db: Session, user: User, batch_id: uuid.UUID) -> LabBatch:
     if batch is None:
         raise NotFoundError("Batch not found")
     return batch
+
+
+def set_fermenter(db: Session, batch: LabBatch, fermenter: str | None) -> None:
+    """Name the fermenter. Naming it for the first time also labels the readings already
+    taken; after a transfer the old readings keep the fermenter they were taken in."""
+    fermenter = (fermenter or "").strip() or None
+    if batch.fermenter is None and fermenter:
+        db.execute(
+            update(LabReading)
+            .where(LabReading.batch_id == batch.id, LabReading.fermenter.is_(None))
+            .values(fermenter=fermenter)
+        )
+    batch.fermenter = fermenter
 
 
 def tilt_link(db: Session, user: User, batch_id: uuid.UUID, renew: bool = False) -> dict:
@@ -95,6 +109,7 @@ def ingest_tilt(db: Session, token: str, payload: dict, unit: str | None = None)
         owner_id=batch.owner_id,
         batch_id=batch.id,
         source="tilt",
+        fermenter=batch.fermenter,
         raw={str(k): str(v)[:200] for k, v in list(payload.items())[:20]},
         **parsed,
     )
@@ -117,14 +132,18 @@ def add_reading(db: Session, user: User, batch_id: uuid.UUID, command) -> LabRea
     batch = _owned_batch(db, user, batch_id)
     if command.gravity is None and command.temperature_c is None:
         raise DomainError("Enter a gravity or a temperature", 422)
+    taken_at = command.taken_at or utc_now()
+    if taken_at > utc_now() + timedelta(minutes=5):
+        raise DomainError("The reading time is in the future", 422)
     reading = LabReading(
         owner_id=user.id,
         batch_id=batch.id,
         source="manual",
         device="By hand",
-        taken_at=utc_now(),
+        fermenter=batch.fermenter,
+        taken_at=taken_at,
         raw={},
-        **command.model_dump(),
+        **command.model_dump(exclude={"taken_at"}),
     )
     db.add(reading)
     db.commit()
@@ -138,4 +157,56 @@ def delete_reading(db: Session, user: User, batch_id: uuid.UUID, reading_id: uui
     if reading is None or reading.batch_id != batch_id or reading.source != "manual":
         raise NotFoundError("Reading not found")
     db.delete(reading)
+    db.commit()
+
+
+def import_readings(db: Session, user: User, batch_id: uuid.UUID, rows: list) -> dict:
+    """Add the rows of a Tilt log file. Rows already here (sent live, or imported before)
+    are skipped, so importing the same file again only adds what is new."""
+    batch = _owned_batch(db, user, batch_id)
+
+    def minute(value) -> int:
+        value = value if value.tzinfo else value.replace(tzinfo=UTC)
+        return int(value.timestamp() // 60)
+
+    have = {
+        minute(taken_at)
+        for taken_at in db.scalars(
+            select(LabReading.taken_at).where(
+                LabReading.batch_id == batch.id, LabReading.source != "manual"
+            )
+        )
+    }
+    added = 0
+    for row in rows:
+        if row.gravity is None and row.temperature_c is None:
+            continue
+        if row.taken_at > utc_now() + timedelta(minutes=5) or minute(row.taken_at) in have:
+            continue
+        have.add(minute(row.taken_at))
+        values = row.model_dump()
+        values["device"] = values["device"] or "Tilt"
+        db.add(
+            LabReading(
+                owner_id=batch.owner_id,
+                batch_id=batch.id,
+                source="import",
+                fermenter=batch.fermenter,
+                raw={},
+                **values,
+            )
+        )
+        added += 1
+    audit(db, user.id, "LAB_READINGS_IMPORTED", "LabBatch", batch.id, {"added": added})
+    db.commit()
+    return {"added": added, "skipped": len(rows) - added}
+
+
+def delete_imported(db: Session, user: User, batch_id: uuid.UUID) -> None:
+    """Undo file imports (wrong file or wrong batch). Live and hand readings stay."""
+    batch = _owned_batch(db, user, batch_id)
+    db.execute(
+        delete(LabReading).where(LabReading.batch_id == batch.id, LabReading.source == "import")
+    )
+    audit(db, user.id, "LAB_READINGS_IMPORT_REMOVED", "LabBatch", batch.id)
     db.commit()

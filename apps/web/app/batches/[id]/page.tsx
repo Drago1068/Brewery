@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 
 import { apiFetch } from "@/lib/api";
 import { formatGravity, loadGravityUnit, type GravityUnit } from "@/lib/gravity";
-import { TASTER_KEY } from "@/lib/settings";
+import { TASTER_KEY, clientStorage, loadTempUnit } from "@/lib/settings";
 import { CancelBrew } from "@/app/components/cancel-brew";
 import {
   SECTIONS,
@@ -27,7 +27,7 @@ import { QaCard } from "./qa-card";
 import { DiagnosisCard } from "./diagnosis";
 import { PlannedVsActualCard } from "./planned-vs-actual";
 import { ReviewCard } from "./review";
-import { TiltCard } from "./tilt";
+import { FermentationCard } from "@/app/components/fermentation-card";
 import { InfoTip } from "@/app/components/info-tip";
 
 const SOURCE_LABELS: Record<TastingSource, string> = { self: "My tasting", panel: "Panel", competition: "Competition" };
@@ -51,6 +51,7 @@ export default function BatchPage() {
   const [gravityUnit] = useState<GravityUnit>(() =>
     loadGravityUnit(typeof window === "undefined" ? undefined : window.localStorage),
   );
+  const [temps] = useState(() => loadTempUnit(clientStorage()));
 
   useEffect(() => {
     Promise.all([
@@ -145,7 +146,7 @@ export default function BatchPage() {
 
       <QaCard batchId={batch.id} recipeName={detail.recipe_name} />
 
-      <TiltCard batchId={batch.id} og={batch.og} gravityUnit={gravityUnit} />
+      <FermentationCard batchId={batch.id} units={{ gravity: gravityUnit, temps }} version={`${batch.fg} ${batch.packaged_on}`} />
 
       {!batch.packaged_on && review}
 

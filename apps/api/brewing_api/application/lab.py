@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from brewing_api.application.errors import ConflictError, NotFoundError
 from brewing_api.application.events import audit
+from brewing_api.application.lab_readings import set_fermenter
 from brewing_api.application.planned_vs_actual import planned_vs_actual
 from brewing_api.domain.identity.models import User
 from brewing_api.domain.lab.models import (
@@ -86,7 +87,10 @@ def create_batch(db: Session, user: User, command) -> LabBatch:
 def update_batch(db: Session, user: User, batch_id: uuid.UUID, command) -> LabBatch:
     batch = _owned_batch(db, user, batch_id)
     for field in command.model_fields_set:
-        setattr(batch, field, getattr(command, field))
+        if field == "fermenter":
+            set_fermenter(db, batch, command.fermenter)
+        else:
+            setattr(batch, field, getattr(command, field))
     audit(
         db,
         user.id,
