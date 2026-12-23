@@ -1,0 +1,294 @@
+"use client";
+
+import Link from "next/link";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+
+import { apiFetch } from "@/lib/api";
+import { USE_STAGES, type Ingredient } from "@/lib/designer";
+import { applyDraft, type BatchDiagnosis, type DraftChange } from "@/lib/diagnosis";
+import { presetMash, MASH_PRESETS } from "@/lib/process";
+import { type RecipeDesign } from "@/lib/recipe";
+import { previewLines, yeastAttenuation, type Preview } from "@/lib/recipeDesign";
+import { newEditLine, toDisplay, toEditLines, toPayloadLines, volumeToLiters, type EditLine } from "@/lib/recipeEdit";
+import { clientStorage, loadUnits } from "@/lib/settings";
+
+import { IngredientPicker } from "./ingredient-picker";
+import { LiveStats } from "./live-stats";
+import { ProcessEditor, draftPayload, toDraft, type ProcessDraft } from "./process-editor";
+
+type Equipment = { id: string; name: string; is_default: boolean; default_batch_liters: string };
+type StyleName = { name: string; code: string; category: string };
+type Design = RecipeDesign & { style_name: string | null; boil_duration_minutes: number | null; notes: string | null };
+
+const STAGE_LABEL: Record<string, string> = {
+  MASH: "Mash", FIRST_WORT: "First wort", BOIL: "Boil", WHIRLPOOL: "Whirlpool", DRY_HOP: "Dry hop",
+  FERMENTATION: "Ferment", PACKAGING: "Package", MISCELLANEOUS: "Other",
+};
+const CATEGORY_ORDER = ["FERMENTABLE", "HOP", "YEAST"];
+const PROCESS_KEYS = ["mash", "mashPh", "fermentation", "carbonation", "starter", "water"];
+
+/** A blank recipe: default equipment's batch, 60 min boil, single infusion at 152°F. */
+function blankProcess() {
+  return {
+    mash: { ph: "5.40", steps: presetMash(MASH_PRESETS[0]) },
+    fermentation: null, carbonation: null, yeast_starter: null, water: null, target_carbonation_volumes: null,
+  };
+}
+
+/** The recipe editor (BeerSmith style, live numbers). With `versionId` it saves the next
+ * version of that recipe (Brewfather style, the old version is never changed); without it
+ * it creates a new recipe. */
+export function RecipeEditor({ versionId }: { versionId?: string }) {
+  const router = useRouter();
+  const creating = !versionId;
+  const [design, setDesign] = useState<Design>();
+  const [catalog, setCatalog] = useState<Ingredient[]>([]);
+  const [lines, setLines] = useState<EditLine[]>([]);
+  const [picking, setPicking] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [units] = useState(() => loadUnits(clientStorage()));
+  const volumeUnit = units === "metric" ? "L" : "gal";
+  const [equipment, setEquipment] = useState<Equipment[]>([]);
+  const [equipmentId, setEquipmentId] = useState("");
+  const [styles, setStyles] = useState<StyleName[]>([]);
+  const [style, setStyle] = useState("");
+  const [batch, setBatch] = useState("");
+  const [boil, setBoil] = useState("60");
+  const [attenuation, setAttenuation] = useState("75");
+  const [attenuationTouched, setAttenuationTouched] = useState(false);
+  const [draft, setDraft] = useState<ProcessDraft>();
+  const [dirty, setDirty] = useState<Set<string>>(new Set());
+  const [diagnosis, setDiagnosis] = useState<BatchDiagnosis>();
+  const [aiKeys, setAiKeys] = useState<Set<string>>(new Set());
+  const [byHand, setByHand] = useState<DraftChange[]>([]);
+  const [preview, setPreview] = useState<Preview>();
+  const [previewKeys, setPreviewKeys] = useState<string[]>([]);
+  const [calculating, setCalculating] = useState(false);
+  const previewRun = useRef(0);
+
+  function changeProcess(key: string, next: Partial<ProcessDraft>) {
+    setDraft((current) => (current ? { ...current, ...next } : current));
+    setDirty((current) => new Set(current).add(key));
+  }
+
+  useEffect(() => {
+    // ?diagnosis=<id>: open an AI batch diagnosis draft on top of this version.
+    const diagnosisId = versionId ? new URLSearchParams(window.location.search).get("diagnosis") : null;
+    Promise.all([
+      versionId ? apiFetch<Design>(`/recipe-designs/${versionId}`) : Promise.resolve(undefined),
+      apiFetch<Ingredient[]>("/ingredients"), apiFetch<Equipment[]>("/equipment-profiles"), apiFetch<StyleName[]>("/styles").catch(() => []),
+      diagnosisId ? apiFetch<BatchDiagnosis>(`/lab/diagnoses/${diagnosisId}`) : Promise.resolve(undefined),
+    ])
+      .then(([loaded, items, profiles, styleNames, diagnosed]) => {
+        setEquipment(profiles);
+        setStyles(styleNames);
+        const fallback = profiles.find((p) => p.is_default) ?? profiles[0];
+        const start: Design = loaded ?? {
+          recipe_id: "", version_id: "", version_number: 0, name: "", batch_size_liters: fallback?.default_batch_liters ?? "",
+          calculations: {}, ingredients: [], equipment_profile_id: fallback?.id ?? null, style_name: null, boil_duration_minutes: 60, notes: null,
+        };
+        // A recipe without equipment starts on the default profile (BeerSmith pattern).
+        setEquipmentId(start.equipment_profile_id ?? fallback?.id ?? "");
+        setStyle(start.style_name ?? "");
+        setBatch(start.batch_size_liters ? toDisplay(start.batch_size_liters, units === "metric" ? "L" : "gal") : "");
+        setBoil(start.boil_duration_minutes === null ? "" : String(start.boil_duration_minutes));
+        const savedAttenuation = Number(start.calculations.apparent_attenuation_assumption);
+        if (Number.isFinite(savedAttenuation) && savedAttenuation > 0) setAttenuation(String(Number((savedAttenuation * 100).toFixed(1))));
+        const rank = (ingredientId: string) => {
+          const index = CATEGORY_ORDER.indexOf(items.find((item) => item.id === ingredientId)?.category ?? "");
+          return index === -1 ? CATEGORY_ORDER.length : index;
+        };
+        let startLines = toEditLines([...start.ingredients].sort((a, b) => rank(a.ingredient_id) - rank(b.ingredient_id)), items, units);
+        let startDraft = loaded ? (loaded.process ? toDraft(loaded.process, units) : undefined) : toDraft(blankProcess(), units);
+        if (!loaded) setDirty(new Set(PROCESS_KEYS));
+        if (loaded && diagnosed && diagnosed.recipe_version_id === loaded.version_id) {
+          const applied = applyDraft(startLines, startDraft, diagnosed.draft, units);
+          startLines = applied.lines;
+          startDraft = applied.process;
+          setDirty(new Set(applied.dirty));
+          setAiKeys(new Set(applied.changedKeys));
+          setByHand(applied.byHand);
+          setDiagnosis(diagnosed);
+        }
+        setDraft(startDraft);
+        setCatalog(items);
+        setLines(startLines);
+        setDesign(start);
+      })
+      .catch((cause: Error) => setError(cause.message));
+  }, [versionId, units]);
+
+  // Live numbers: ask the server (same code as a save) shortly after each change.
+  useEffect(() => {
+    if (!design || !equipmentId) return;
+    const liters = volumeToLiters(batch, units);
+    const { ingredients, keys } = previewLines(lines);
+    if (!liters) return;
+    const run = ++previewRun.current;
+    const timer = window.setTimeout(() => {
+      setCalculating(true);
+      const att = Number(attenuation);
+      apiFetch<Preview>("/recipe-calculations/preview", {
+        method: "POST",
+        body: JSON.stringify({
+          equipment_profile_id: equipmentId,
+          batch_size_liters: liters,
+          boil_duration_minutes: Number(boil) || 0,
+          apparent_attenuation: Number.isFinite(att) && att >= 30 && att <= 100 ? (att / 100).toFixed(3) : null,
+          style_name: style.trim() || null,
+          source_version_id: design.version_id || null,
+          ingredients,
+        }),
+      })
+        .then((result) => { if (run === previewRun.current) { setPreview(result); setPreviewKeys(keys); } })
+        .catch(() => undefined)
+        .finally(() => { if (run === previewRun.current) setCalculating(false); });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [design, lines, equipmentId, batch, boil, attenuation, style, units]);
+
+  function patch(key: string, change: Partial<EditLine>) {
+    setLines((current) => current.map((line) => (line.key === key ? { ...line, ...change } : line)));
+  }
+
+  function addLine(item: Ingredient) {
+    setCatalog((current) => (current.some((entry) => entry.id === item.id) ? current : [...current, item]));
+    setLines((current) => [...current, newEditLine(item, `new-${Date.now()}-${current.length}`, units)]);
+    const att = yeastAttenuation(item);
+    // BeerSmith takes the yeast's average attenuation unless the brewer set their own.
+    if (att !== undefined && !attenuationTouched) setAttenuation(String(Number((att * 100).toFixed(1))));
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!design) return;
+    const form = new FormData(event.currentTarget);
+    const text = (name: string) => String(form.get(name) ?? "").trim();
+    const payload = toPayloadLines(lines, catalog);
+    if (payload.error) { setError(payload.error); return; }
+    const body: Record<string, unknown> = {
+      name: text("name") || undefined,
+      style_name: style.trim() || null,
+      ingredients: payload.lines,
+    };
+    if (!creating) body.change_note = text("change_note");
+    if (diagnosis) body.diagnosis_id = diagnosis.id;
+    const liters = volumeToLiters(batch, units);
+    if (batch.trim() || creating) {
+      if (!liters) { setError(`Batch size must be a number of ${volumeUnit} above 0.`); return; }
+      body.batch_size_liters = liters;
+    }
+    if (boil.trim()) body.boil_duration_minutes = Number(boil);
+    const att = Number(attenuation);
+    if (!Number.isFinite(att) || att < 30 || att > 100) { setError("Attenuation must be 30 to 100 %."); return; }
+    const savedAtt = Number(design.calculations.apparent_attenuation_assumption) * 100;
+    if (creating || Math.abs(att - savedAtt) > 0.05) body.apparent_attenuation = (att / 100).toFixed(3);
+    if (creating) {
+      if (!equipmentId) { setError("Add an equipment profile first (Settings > Equipment)."); return; }
+      body.equipment_profile_id = equipmentId;
+    } else if (equipmentId && equipmentId !== design.equipment_profile_id) body.equipment_profile_id = equipmentId;
+    if (draft) {
+      const process = draftPayload(draft, dirty, units);
+      if (process.error) { setError(process.error); return; }
+      Object.assign(body, process.body);
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const created = creating
+        ? await apiFetch<{ version_id: string }>("/recipe-designs", { method: "POST", body: JSON.stringify(body) })
+        : await apiFetch<{ version_id: string }>(`/recipe-versions/${versionId}/new-version`, { method: "POST", body: JSON.stringify(body) });
+      router.push(`/recipes/${created.version_id}`);
+    } catch (cause) {
+      setError((cause as Error).message);
+      setBusy(false);
+    }
+  }
+
+  if (!design) return <div className="page-shell recipe-page">{error ? <div className="alert error" role="alert">{error}</div> : <p>Loading recipe…</p>}</div>;
+  const byId = new Map(catalog.map((item) => [item.id, item]));
+  const info = new Map(previewKeys.map((key, index) => [key, preview?.lines[index]]));
+
+  return (
+    <div className="page-shell recipe-page">
+      <form className="edit-form" onSubmit={save}>
+        <div className="edit-head">
+          <div className="eyebrow">
+            {creating ? <><Link href="/">Recipe Design</Link> · new recipe</> : <><Link href={`/recipes/${versionId}`}>{design.name}</Link> · editing v{design.version_number}</>}
+          </div>
+          {diagnosis && (
+            <div className="alert ai-draft" role="status">
+              <strong>Draft from the AI diagnosis.</strong> {diagnosis.draft.length - byHand.length} change{diagnosis.draft.length - byHand.length === 1 ? "" : "s"} filled in (marked AI). Check them, then save; nothing is changed until you do.
+              {byHand.length > 0 && <div>Still to do by hand: {byHand.map((c) => c.change).join("; ")}</div>}
+            </div>
+          )}
+          <div className="edit-fields">
+            <label className="wide">Name<input name="name" defaultValue={design.name} maxLength={160} required placeholder={creating ? "e.g. House Pale Ale" : undefined} /></label>
+            <label className="wide">Style<input name="style_name" list="bjcp-styles" value={style} onChange={(e) => setStyle(e.target.value)} maxLength={160} placeholder="Pick a BJCP style" /></label>
+            <datalist id="bjcp-styles">{styles.map((item) => <option key={item.name} value={item.name}>{item.code} · {item.category}</option>)}</datalist>
+            <label className="wide">Equipment
+              <select aria-label="Equipment profile" value={equipmentId} onChange={(e) => setEquipmentId(e.target.value)}>
+                {!equipmentId && <option value="">No equipment</option>}
+                {equipment.map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_default ? " (default)" : ""}</option>)}
+              </select>
+            </label>
+            <label>Batch ({volumeUnit})<input name="batch_gal" inputMode="decimal" value={batch} onChange={(e) => setBatch(e.target.value)} /></label>
+            <label>Boil (min)<input name="boil" inputMode="numeric" value={boil} onChange={(e) => setBoil(e.target.value)} /></label>
+            <label>Attenuation %<input name="attenuation" inputMode="decimal" value={attenuation} onChange={(e) => { setAttenuation(e.target.value); setAttenuationTouched(true); }} /></label>
+          </div>
+        </div>
+
+        <LiveStats preview={preview} units={units} busy={calculating} />
+
+        <section className="card compact-card">
+          <div className="edit-table" role="table" aria-label="Ingredients">
+            <div className="edit-row edit-header" role="row">
+              <span>Ingredient</span><span>Amount</span><span>Use</span><span>Min</span><span>AA %</span><span>%/IBU</span><span />
+            </div>
+            {lines.map((line) => {
+              const item = byId.get(line.ingredient_id);
+              const name = item?.name ?? "Ingredient";
+              const row = info.get(line.key);
+              const figure = row?.percent ? `${row.percent}%` : row?.ibu ? `${row.ibu} IBU` : "";
+              return (
+                <div className={aiKeys.has(line.key) ? "edit-row ai-changed" : "edit-row"} role="row" key={line.key}>
+                  <strong className="edit-name">{name}{aiKeys.has(line.key) && <span className="ai-tag">AI</span>}</strong>
+                  <label className="edit-amount"><input aria-label={`${name} amount`} inputMode="decimal" value={line.amount} onChange={(e) => patch(line.key, { amount: e.target.value })} /><span>{line.display_unit}</span></label>
+                  <select aria-label={`${name} use`} value={line.use_stage} onChange={(e) => patch(line.key, { use_stage: e.target.value })}>
+                    {USE_STAGES.map((stage) => <option key={stage} value={stage}>{STAGE_LABEL[stage]}</option>)}
+                  </select>
+                  <input aria-label={`${name} minutes`} placeholder="min" inputMode="numeric" value={line.timing_minutes} onChange={(e) => patch(line.key, { timing_minutes: e.target.value })} />
+                  {item?.category === "HOP"
+                    ? <input aria-label={`${name} alpha acid`} placeholder={item.attributes?.alpha_acid_percent ? String(Number(item.attributes.alpha_acid_percent)) : "AA%"} inputMode="decimal" value={line.alpha} onChange={(e) => patch(line.key, { alpha: e.target.value })} />
+                    : <span />}
+                  <span className="edit-info" aria-label={`${name} share`}>{figure}</span>
+                  <button type="button" className="row-remove" aria-label={`Remove ${name}`} onClick={() => setLines((current) => current.filter((entry) => entry.key !== line.key))}>×</button>
+                </div>
+              );
+            })}
+            {lines.length === 0 && <div className="edit-row edit-empty muted">No ingredients yet. Add grain, hops and yeast below.</div>}
+          </div>
+          {picking
+            ? <IngredientPicker catalog={catalog} onPick={addLine} onCreated={addLine} />
+            : null}
+          <div className="edit-add">
+            <button type="button" className="tool-button" aria-expanded={picking} onClick={() => setPicking(!picking)}>{picking ? "Done adding" : "+ Add ingredient"}</button>
+          </div>
+        </section>
+
+        {draft && <ProcessEditor draft={draft} units={units} change={changeProcess} />}
+
+        <div className="edit-save">
+          {!creating && <label>What changed (saved with v-next)<input name="change_note" required maxLength={500} defaultValue={diagnosis?.diagnosis.change_note.slice(0, 500) ?? ""} placeholder="e.g. +1 oz Citra whirlpool, mash 2°F lower" /></label>}
+          {error && <p className="field-error" role="alert">{error}</p>}
+          <div className="edit-buttons">
+            <button className="primary" disabled={busy}>{busy ? "Saving…" : creating ? "Create recipe" : "Save as new version"}</button>
+            <Link className="tool-button" href={creating ? "/" : `/recipes/${versionId}`}>Cancel</Link>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}

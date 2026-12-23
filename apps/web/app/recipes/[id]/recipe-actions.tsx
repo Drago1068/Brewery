@@ -5,16 +5,24 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { apiFetch } from "@/lib/api";
-import { versionLabel, type VersionSummary } from "@/lib/recipeEdit";
+import { toDisplay, versionLabel, volumeToLiters, type VersionSummary } from "@/lib/recipeEdit";
+import { clientStorage, loadUnits } from "@/lib/settings";
+
+type Equipment = { id: string; name: string; is_default: boolean; default_batch_liters: string };
 
 /** Version picker plus Edit / Copy / Delete, as in Brewfather's recipe toolbar.
  * Edit always saves a new version; older versions stay as they were. */
-export function RecipeActions({ recipeId, versionId, name }: { recipeId: string; versionId: string; name: string }) {
+export function RecipeActions({ recipeId, versionId, name, equipmentId }: { recipeId: string; versionId: string; name: string; equipmentId?: string | null }) {
   const router = useRouter();
   const [versions, setVersions] = useState<VersionSummary[]>([]);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [scaling, setScaling] = useState(false);
+  const [equipment, setEquipment] = useState<Equipment[]>([]);
+  const [target, setTarget] = useState({ equipment: "", batch: "" });
+  const [units] = useState(() => loadUnits(clientStorage()));
+  const volumeUnit = units === "metric" ? "L" : "gal";
 
   useEffect(() => {
     apiFetch<VersionSummary[]>(`/recipes/${recipeId}/versions`).then(setVersions).catch(() => setVersions([]));
@@ -38,6 +46,29 @@ export function RecipeActions({ recipeId, versionId, name }: { recipeId: string;
     const created = await apiFetch<{ version_id: string }>(`/recipe-versions/${versionId}/copy`, { method: "POST", body: "{}" });
     router.push(`/recipes/${created.version_id}`);
   });
+  function openScale() {
+    setConfirming(false);
+    setScaling(!scaling);
+    if (equipment.length) return;
+    apiFetch<Equipment[]>("/equipment-profiles").then((profiles) => {
+      setEquipment(profiles);
+      const start = profiles.find((p) => p.id === equipmentId) ?? profiles.find((p) => p.is_default) ?? profiles[0];
+      if (start) setTarget({ equipment: start.id, batch: toDisplay(start.default_batch_liters, units === "metric" ? "L" : "gal") });
+    }).catch((cause: Error) => setError(cause.message));
+  }
+  function pickEquipment(id: string) {
+    const profile = equipment.find((p) => p.id === id);
+    setTarget({ equipment: id, batch: profile ? toDisplay(profile.default_batch_liters, units === "metric" ? "L" : "gal") : target.batch });
+  }
+  const scale = () => run(async () => {
+    const liters = volumeToLiters(target.batch, units);
+    if (!liters) throw new Error(`Batch size must be a number of ${volumeUnit} above 0.`);
+    const scaled = await apiFetch<{ version_id: string }>(`/recipe-designs/${versionId}/clone`, {
+      method: "POST",
+      body: JSON.stringify({ target_batch_liters: liters, target_equipment_profile_id: target.equipment || null }),
+    });
+    router.push(`/recipes/${scaled.version_id}`);
+  });
   const deleteRecipe = () => run(async () => {
     await apiFetch(`/recipes/${recipeId}`, { method: "DELETE" });
     router.push("/");
@@ -59,12 +90,23 @@ export function RecipeActions({ recipeId, versionId, name }: { recipeId: string;
         )}
         <Link className="tool-button" href={`/recipes/${versionId}/edit`}>Edit</Link>
         <button type="button" className="tool-button" disabled={busy} onClick={copy}>Copy</button>
-        <button type="button" className="tool-button danger" disabled={busy} onClick={() => setConfirming(!confirming)}>Delete</button>
+        <button type="button" className="tool-button" disabled={busy} aria-expanded={scaling} onClick={openScale}>Scale</button>
+        <button type="button" className="tool-button danger" disabled={busy} onClick={() => { setScaling(false); setConfirming(!confirming); }}>Delete</button>
       </div>
       {latest && current && latest.version_id !== versionId && (
         <p className="small muted">Older version. Edit saves a new v{latest.version_number + 1} from this one.</p>
       )}
       {current?.change_note && <p className="small muted">Changes: {current.change_note}</p>}
+      {scaling && (
+        <div className="confirm-panel scale-panel" role="group" aria-label="Scale recipe">
+          <select aria-label="Scale to equipment" value={target.equipment} onChange={(e) => pickEquipment(e.target.value)}>
+            {equipment.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <label className="scale-batch"><input aria-label={`Scale to batch (${volumeUnit})`} inputMode="decimal" value={target.batch} onChange={(e) => setTarget({ ...target, batch: e.target.value })} /><span>{volumeUnit}</span></label>
+          <button type="button" className="tool-button primary-tool" disabled={busy || !target.equipment} onClick={scale}>Save as next version</button>
+          <span className="small muted">Grain follows the new efficiency; hops, yeast and salts scale with volume.</span>
+        </div>
+      )}
       {confirming && (
         <div className="confirm-panel" role="group" aria-label="Delete">
           <span>Delete {name}?</span>

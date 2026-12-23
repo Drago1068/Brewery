@@ -156,7 +156,7 @@ export default function RecipePage() {
             {design.process?.equipment ? <> · <Link href="/equipment">{design.process.equipment.name}</Link></> : null}
           </p>
         </div>
-        <RecipeActions recipeId={design.recipe_id} versionId={id} name={design.name} />
+        <RecipeActions recipeId={design.recipe_id} versionId={id} name={design.name} equipmentId={design.equipment_profile_id} />
       </header>
 
       <div className="vitals" aria-label="Recipe numbers">

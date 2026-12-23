@@ -18,8 +18,9 @@ from brewing_api.presentation.phase2_schemas import (
     InventoryTransactionCreate,
     LocationCreate,
     LocationResponse,
-    RecipeDesignCreate,
+    RecipeCreateRequest,
     RecipeDesignResponse,
+    RecipePreviewRequest,
     RecipeScaleRequest,
     ReservationCreate,
     SafetyStockCreate,
@@ -125,8 +126,16 @@ def balances(db: Db, user: CurrentUser):
 
 
 @router.post("/recipe-designs", response_model=RecipeDesignResponse, status_code=201)
-def create_recipe_design(command: RecipeDesignCreate, db: Db, user: CurrentUser):
+def create_recipe_design(command: RecipeCreateRequest, db: Db, user: CurrentUser):
     return service.create_recipe_design(db, user, command)
+
+
+@router.post("/recipe-calculations/preview")
+def preview_recipe(command: RecipePreviewRequest, db: Db, user: CurrentUser) -> dict:
+    """Numbers for unsaved editor state (nothing is saved)."""
+    from brewing_api.application.recipe_preview import preview
+
+    return preview(db, user, command)
 
 
 @router.get("/recipe-designs/{version_id}", response_model=RecipeDesignResponse)

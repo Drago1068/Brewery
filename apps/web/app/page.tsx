@@ -90,7 +90,7 @@ export default function Dashboard() {
 
       <div className="list-head">
         <h1>Recipes <span className="muted">{shown.length === recipes.length ? recipes.length : `${shown.length} of ${recipes.length}`}</span></h1>
-        <Link className="tool-button primary-tool" href="/designer">New recipe</Link>
+        <Link className="tool-button primary-tool" href="/recipes/new">New recipe</Link>
       </div>
       <div className="list-filters">
         <input type="search" aria-label="Search recipes" placeholder="Search name or style" value={query} onChange={(event) => setQuery(event.target.value)} />

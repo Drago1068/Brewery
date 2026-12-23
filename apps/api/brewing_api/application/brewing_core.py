@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from brewing_api.application.errors import ConflictError, DomainError, NotFoundError
 from brewing_api.application.events import audit
-from brewing_api.application.recipe_process import copy_detail, process_view
+from brewing_api.application.recipe_process import apply_process, copy_detail, process_view
 from brewing_api.domain.equipment.models import EquipmentProfile
 from brewing_api.domain.identity.models import User
 from brewing_api.domain.ingredients.models import (
@@ -481,6 +481,33 @@ def _equipment_snapshot(equipment: EquipmentProfile) -> dict:
     return {field: str(getattr(equipment, field)) for field in fields}
 
 
+def hop_line_ibu(
+    line, ingredient: Ingredient, lot, og: Decimal, batch_liters: Decimal, equipment
+) -> Decimal:
+    """IBU from one boil, first-wort or whirlpool hop line (lot alpha, then line, then catalog)."""
+    line_alpha = getattr(line, "hop_alpha_acid_percent", None)
+    if lot and lot.hop_alpha_acid_percent is not None:
+        alpha = lot.hop_alpha_acid_percent
+    elif line_alpha is not None:
+        alpha = Decimal(str(line_alpha))
+    else:
+        alpha = Decimal(str(ingredient.attributes["alpha_acid_percent"]))
+    temperature = getattr(line, "whirlpool_temperature_c", None)
+    return hop_addition_ibu(
+        line.amount,
+        alpha,
+        line.use_stage,
+        Decimal(line.timing_minutes or 0),
+        og,
+        batch_liters,
+        pellet=(ingredient.attributes or {}).get("form", "pellet") != "leaf",
+        whirlpool_minutes=Decimal(getattr(equipment, "whirlpool_minutes", 0) or 0),
+        whirlpool_temperature_c=(
+            DEFAULT_WHIRLPOOL_C if temperature is None else Decimal(str(temperature))
+        ),
+    )
+
+
 def _calculate(
     ingredients: list[tuple[object, Ingredient, IngredientLot | None]],
     equipment: EquipmentProfile,
@@ -514,27 +541,7 @@ def _calculate(
     colors = []
     for line, ingredient, lot in ingredients:
         if ingredient.category == "HOP" and line.use_stage in {"BOIL", "FIRST_WORT", "WHIRLPOOL"}:
-            line_alpha = getattr(line, "hop_alpha_acid_percent", None)
-            if lot and lot.hop_alpha_acid_percent is not None:
-                alpha = lot.hop_alpha_acid_percent
-            elif line_alpha is not None:
-                alpha = Decimal(str(line_alpha))
-            else:
-                alpha = Decimal(str(ingredient.attributes["alpha_acid_percent"]))
-            temperature = getattr(line, "whirlpool_temperature_c", None)
-            ibu += hop_addition_ibu(
-                line.amount,
-                alpha,
-                line.use_stage,
-                Decimal(line.timing_minutes or 0),
-                og,
-                batch_liters,
-                pellet=(ingredient.attributes or {}).get("form", "pellet") != "leaf",
-                whirlpool_minutes=Decimal(getattr(equipment, "whirlpool_minutes", 0) or 0),
-                whirlpool_temperature_c=(
-                    DEFAULT_WHIRLPOOL_C if temperature is None else Decimal(str(temperature))
-                ),
-            )
+            ibu += hop_line_ibu(line, ingredient, lot, og, batch_liters, equipment)
         if ingredient.category == "FERMENTABLE":
             colors.append(
                 (line.amount, Decimal(str(ingredient.attributes.get("color_lovibond", 0))))
@@ -646,6 +653,10 @@ def create_recipe_design(db: Session, user: User, command) -> dict:
     sequences = [step.sequence for step in command.process_steps]
     if len(sequences) != len(set(sequences)):
         raise DomainError("Process step sequences must be unique")
+    mash_steps = getattr(command, "mash_steps", None)
+    mash_temperature_c = command.target_mash_temperature_c
+    if mash_steps:
+        mash_temperature_c = mash_steps[0].temperature_c
     resolved = []
     for line in command.ingredients:
         ingredient = _ingredient_and_unit(db, user, line.ingredient_id, line.unit)
@@ -660,7 +671,7 @@ def create_recipe_design(db: Session, user: User, command) -> dict:
         command.apparent_attenuation,
         command.mash_ratio_liters_per_kg,
         command.grain_temperature_c,
-        command.target_mash_temperature_c,
+        mash_temperature_c,
         command.target_carbonation_volumes,
     )
     recipe = Recipe(owner_id=user.id, name=command.name.strip())
@@ -709,6 +720,9 @@ def create_recipe_design(db: Session, user: User, command) -> dict:
         db.add(
             WaterProfileTarget(recipe_version_id=version.id, **command.water_profile.model_dump())
         )
+    if hasattr(command, "mash_steps"):  # the recipe editor's create form
+        db.flush()
+        apply_process(db, user, version, command)
     audit(db, user.id, "RECIPE_VERSION_CREATED", "RecipeVersion", version.id, {"version_number": 1})
     db.commit()
     return _response(db, user, recipe, version)
@@ -718,6 +732,11 @@ def get_recipe_design(db: Session, user: User, version_id: uuid.UUID) -> dict:
     version = get_owned_version(db, user, version_id)
     recipe = db.get(Recipe, version.recipe_id)
     return _response(db, user, recipe, version)
+
+
+def _scaled_note(liters: Decimal, equipment_name: str) -> str:
+    gallons = (liters / Decimal("3.785411784")).quantize(Decimal("0.1"))
+    return f"Scaled to {gallons} gal ({liters.quantize(Decimal('0.1'))} L) on {equipment_name}"
 
 
 def clone_recipe_version(db: Session, user: User, version_id: uuid.UUID, command) -> dict:
@@ -847,6 +866,8 @@ def clone_recipe_version(db: Session, user: User, version_id: uuid.UUID, command
         calculation_outputs=outputs,
         model_versions=source.model_versions,
         notes=source.notes,
+        change_note=(command.change_note or "").strip()
+        or _scaled_note(command.target_batch_liters, equipment.name),
     )
     db.add(version)
     db.flush()
