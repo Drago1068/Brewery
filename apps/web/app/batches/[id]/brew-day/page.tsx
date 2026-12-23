@@ -34,12 +34,12 @@ import { formatGravity, loadGravityUnit, saveGravityUnit } from "@/lib/gravity";
 import { formatTemp } from "@/lib/process";
 import { formatVolume, type RecipeDesign } from "@/lib/recipe";
 import { clientStorage, loadTempUnit, loadUnits, saveTempUnit } from "@/lib/settings";
+import { FermentationCard } from "@/app/components/fermentation-card";
 import { CancelBrew } from "@/app/components/cancel-brew";
 import { InfoTip } from "@/app/components/info-tip";
 import { FermentTab, WaterTab, YeastTab } from "@/app/recipes/[id]/process-tabs";
 
 import { PlannedVsActualCard } from "../planned-vs-actual";
-import { FermentLog } from "./ferment";
 import { Entries, StepRow, TimersPanel, type DayProps } from "./parts";
 import { StockCard } from "./stock-card";
 
@@ -409,7 +409,7 @@ export default function BrewDayPage() {
             {shown === "ferment" && (
               <>
                 {tabSteps("ferment")}
-                <FermentLog batchId={id} fermentation={design?.process?.fermentation} progress={progress} now={now} units={units} judge={judge} />
+                <FermentationCard batchId={id} units={units} version={`${data.progress.done.pitch} ${progress.done.pitch} ${unsaved}`} />
                 <section className="card compact-card" aria-label="Final gravity">
                   <h3 className="process-heading">Final gravity</h3>
                   <Entries keys={["fg"]} {...day} />

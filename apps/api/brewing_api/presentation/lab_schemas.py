@@ -4,6 +4,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 from pydantic import (
+    AwareDatetime,
     BaseModel,
     ConfigDict,
     Field,
@@ -66,6 +67,7 @@ class BatchUpdate(BaseModel):
     notes: str | None = Field(default=None, max_length=4000)
     rating: int | None = Field(default=None, ge=1, le=5)
     review: str | None = Field(default=None, max_length=8000)
+    fermenter: str | None = Field(default=None, max_length=40)
 
 
 class BatchResponse(BatchCreate):
@@ -74,6 +76,9 @@ class BatchResponse(BatchCreate):
     packaging: str | None = None
     rating: int | None = None
     review: str | None = None
+    fermenter: str | None = None
+    # brewing, fermenting, finished (final gravity in, not packaged) or packaged.
+    stage: str | None = None
     # Filled on the batch list so the Brews and Batches screens can name each recipe.
     recipe_name: str | None = None
     version_number: int | None = None
@@ -148,6 +153,27 @@ class ReadingCreate(BaseModel):
     gravity: Decimal | None = Field(default=None, ge=Decimal("0.980"), le=Decimal("1.200"))
     temperature_c: Decimal | None = Field(default=None, ge=-10, le=60)
     comment: str | None = Field(default=None, max_length=500)
+    taken_at: AwareDatetime | None = Field(default=None, description="Now when left out")
+
+
+class ImportedReading(BaseModel):
+    """One row of a Tilt log file. The phone or computer reads the file, because the times
+    in it are in that device's own time zone."""
+
+    taken_at: AwareDatetime
+    gravity: Decimal | None = Field(default=None, ge=Decimal("0.980"), le=Decimal("1.200"))
+    temperature_c: Decimal | None = Field(default=None, ge=-10, le=60)
+    device: str | None = Field(default=None, max_length=60)
+    comment: str | None = Field(default=None, max_length=500)
+
+
+class ReadingImport(BaseModel):
+    readings: list[ImportedReading] = Field(min_length=1, max_length=20000)
+
+
+class FermentationStart(BaseModel):
+    fermenter: str | None = Field(default=None, max_length=40)
+    pitched_at: AwareDatetime | None = Field(default=None, description="Now when left out")
 
 
 class ReadingResponse(BaseModel):
@@ -158,6 +184,7 @@ class ReadingResponse(BaseModel):
     temperature_c: Decimal | None
     source: str
     device: str | None
+    fermenter: str | None = None
     comment: str | None
 
 
@@ -195,3 +222,67 @@ class BrewDayUpdate(BaseModel):
     notes: dict[BrewDayKey, BrewDayNote | None] = Field(default_factory=dict, max_length=50)
     entries: dict[BrewDayKey, Decimal | None] = Field(default_factory=dict, max_length=20)
     today: date | None = Field(default=None, description="The phone's local date")
+
+
+class OldSession(BaseModel):
+    id: uuid.UUID
+    started_at: datetime | None
+
+
+class WaitingBatch(BaseModel):
+    id: uuid.UUID
+    label: str
+    recipe_name: str | None
+
+
+class FermentationStep(BaseModel):
+    name: str
+    temperature_c: float
+
+
+class CurvePoint(BaseModel):
+    at: datetime
+    gravity: Decimal
+
+
+class FermentationRow(BaseModel):
+    """One batch in a fermenter: where it is and when it should be done."""
+
+    id: uuid.UUID
+    label: str
+    recipe_name: str
+    version_number: int
+    recipe_version_id: uuid.UUID
+    fermenter: str | None
+    fermenter_volume_liters: Decimal | None
+    stage: str
+    status: Literal["waiting", "fermenting", "stalled", "stable", "finished"]
+    warnings: list[str]
+    pitched_at: datetime | None
+    days: float | None
+    og: Decimal | None
+    fg: Decimal | None
+    gravity: Decimal | None
+    temperature_c: Decimal | None
+    drop_24h: float | None
+    last_reading_at: datetime | None
+    last_source: str | None
+    schedule: FermentationStep | None
+    expected_fg: Decimal | None
+    expected_days: float
+    history_batches: int
+    tilt_offset_points: float
+    finish_at: datetime | None
+    finish_early: datetime | None
+    finish_late: datetime | None
+
+
+class FermentationDetail(FermentationRow):
+    curve: list[CurvePoint]
+    readings: list[ReadingResponse]
+
+
+class FermentationOverview(BaseModel):
+    batches: list[FermentationRow]
+    waiting: list[WaitingBatch]
+    old_sessions: list[OldSession]

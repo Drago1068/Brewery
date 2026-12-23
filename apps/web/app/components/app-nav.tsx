@@ -20,8 +20,13 @@ export const NAV_ITEMS: Item[] = [
   },
   {
     href: "/brews", label: "Active Brews", short: "Brews",
-    match: (p) => p.startsWith("/brews") || p.startsWith("/brew/") || p.startsWith("/ferment") || BREW_DAY.test(p),
+    match: (p) => p.startsWith("/brews") || p.startsWith("/brew/") || BREW_DAY.test(p),
     icon: svg(<><path d="M7 3h8v3l3 4v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9l3-4z" /><path d="M4 13h14" /></>),
+  },
+  {
+    href: "/fermentation", label: "Fermentation", short: "Ferment",
+    match: (p) => p.startsWith("/ferment"),
+    icon: svg(<><path d="M7 3h10M8 3v9l4 6 4-6V3" /><path d="M12 18v3M8 9h8" /></>),
   },
   {
     href: "/batches", label: "Batches", short: "Batches",

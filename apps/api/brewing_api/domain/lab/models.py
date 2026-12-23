@@ -106,6 +106,8 @@ class LabBatch(UuidTimestampMixin, Base):
     rating: Mapped[int | None] = mapped_column(Integer)
     review: Mapped[str | None] = mapped_column(Text)
     packaging: Mapped[str | None] = mapped_column(String(16))
+    # Fermenter number or name ("3", "FV2"); each reading keeps the one it was taken in.
+    fermenter: Mapped[str | None] = mapped_column(String(40))
 
 
 class Tasting(UuidTimestampMixin, Base):
@@ -155,6 +157,7 @@ class LabReading(UuidTimestampMixin, Base):
     temperature_c: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     source: Mapped[str] = mapped_column(String(24), nullable=False)
     device: Mapped[str | None] = mapped_column(String(60))
+    fermenter: Mapped[str | None] = mapped_column(String(40))
     comment: Mapped[str | None] = mapped_column(Text)
     raw: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
 

@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { ApiError, apiFetch } from "@/lib/api";
-import type { FermentationSessionSummary } from "@/lib/fermentation";
 import { formatGravity, loadGravityUnit } from "@/lib/gravity";
 import { isActive, measuredResults, type ListedBatch } from "@/lib/lab";
 import { formatVolume } from "@/lib/recipe";
@@ -16,7 +15,6 @@ export default function Brews() {
   const router = useRouter();
   const [batches, setBatches] = useState<ListedBatch[]>();
   const [activeBrewId, setActiveBrewId] = useState<string>();
-  const [fermentationId, setFermentationId] = useState<string>();
   const [error, setError] = useState("");
   const [gravity] = useState(() => loadGravityUnit(clientStorage()));
   const [units] = useState(() => loadUnits(clientStorage()));
@@ -25,12 +23,10 @@ export default function Brews() {
     Promise.all([
       apiFetch<ListedBatch[]>("/lab/batches"),
       apiFetch<{ id: string } | null>("/brew-sessions/active"),
-      apiFetch<FermentationSessionSummary[]>("/fermentation-sessions"),
     ])
-      .then(([items, active, fermentations]) => {
+      .then(([items, active]) => {
         setBatches(items);
         setActiveBrewId(active?.id);
-        setFermentationId(fermentations.find((item) => item.status !== "CLOSED" && item.status !== "ABORTED")?.id);
       })
       .catch((reason) => {
         if (reason instanceof ApiError && reason.status === 401) router.replace("/login");
@@ -39,8 +35,9 @@ export default function Brews() {
   }, [router]);
 
   if (!batches) return <div className="page-shell compact-page">{error ? <div className="alert error" role="alert">{error}</div> : <p className="muted">Loading brews…</p>}</div>;
-  const active = batches.filter(isActive);
-  const done = batches.length - active.length;
+  const active = batches.filter((batch) => batch.stage === "brewing");
+  const done = batches.filter((batch) => !isActive(batch)).length;
+  const fermenting = batches.length - active.length - done;
 
   return (
     <div className="page-shell compact-page">
@@ -54,15 +51,9 @@ export default function Brews() {
           <button className="secondary" onClick={() => router.push(`/brew/${activeBrewId}`)}>Open it</button>
         </section>
       )}
-      {fermentationId && (
-        <section className="active-banner">
-          <div><span className="pulse" /> Fermentation worksheet open</div>
-          <button className="secondary" onClick={() => router.push(`/ferment/${fermentationId}`)}>Resume fermentation</button>
-        </section>
-      )}
       <div className="recipe-table brew-table" role="table" aria-label="Batches">
         {active.length === 0 && (
-          <div className="empty-row">No active batches. Open a recipe and press Start brew day.</div>
+          <div className="empty-row">No brew days open. Open a recipe and press Start brew day.</div>
         )}
         {active.map((batch) => {
           const result = measuredResults(batch.og, batch.fg);
@@ -80,6 +71,11 @@ export default function Brews() {
           );
         })}
       </div>
+      {fermenting > 0 && (
+        <p className="muted">
+          Once the yeast is in, batches move to <Link href="/fermentation">Fermentation</Link> ({fermenting}).
+        </p>
+      )}
       {done > 0 && (
         <p className="muted">
           Packaged batches move to <Link href="/batches">Batches</Link> ({done}), where you rate and review them.
