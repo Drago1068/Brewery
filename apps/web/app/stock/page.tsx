@@ -55,6 +55,18 @@ export default function StockPage() {
         <BeerSmithUpload onDone={(message) => { setNote(message); setReload((n) => n + 1); }} />
       </div>
       {note && <p className={note.startsWith("Import failed") ? "field-error" : "ok-text"} role="status">{note}</p>}
+      {inStock.length === 0 && (
+        <section className="card empty-inventory">
+          <h2>No inventory yet</h2>
+          <p>Bring in what BeerSmith has on hand:</p>
+          <ol>
+            <li>Click <strong>Update from BeerSmith</strong> (top right).</li>
+            <li>Pick your BeerSmith backup <strong>.zip</strong>, or the Grain, Hops, Yeast and Misc <strong>.bsmx</strong> files.</li>
+            <li>A green line appears under the title and the tabs fill up. Only ingredient amounts and prices come in; recipes are not touched.</li>
+          </ol>
+          <p className="muted small">Or add things one at a time: tick Whole library, open an ingredient and click Receive a lot.</p>
+        </section>
+      )}
       {low.length > 0 && !lowTab && (
         <button type="button" className="low-banner" onClick={() => { setTab("low"); setLimit(PAGE); }}>
           {low.length} {low.length === 1 ? "ingredient is" : "ingredients are"} at or below the alert level: {low.slice(0, 4).map((row) => row.name).join(", ")}{low.length > 4 ? "…" : ""}. Show them
