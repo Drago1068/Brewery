@@ -36,7 +36,7 @@ export default function Batches() {
     <div className="page-shell compact-page">
       <div className="list-head">
         <h1>Batches <InfoTip topic="batchList" label="batches" /> <span className="muted">{shown.length === all.length ? all.length : `${shown.length} of ${all.length}`}</span></h1>
-        <Link className="tool-button" href="/brews">Active brews</Link>
+        <div className="qa-start"><Link className="tool-button" href="/qa">QA panels</Link><Link className="tool-button" href="/brews">Active brews</Link></div>
       </div>
       <div className="list-filters">
         <input type="search" aria-label="Search batches" placeholder="Search recipe, batch or review" value={query} onChange={(event) => setQuery(event.target.value)} />
