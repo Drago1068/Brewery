@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 
+import { InfoTip } from "@/app/components/info-tip";
+
 import {
   CARBONATION_METHODS,
   DEFAULT_CARBONATION,
@@ -31,7 +33,7 @@ const grams = (g: number, units: UnitSystem) => (units === "metric" || g < 28.35
 const smallVolume = (liters: number, units: UnitSystem) => (units === "metric" ? `${liters.toFixed(2)} L` : `${(liters / LITERS_PER_GAL).toFixed(2)} gal`);
 
 function NotSet({ what, editHref }: { what: string; editHref: string }) {
-  return <p className="muted process-empty">No {what} saved for this version. <Link href={editHref}>Edit</Link> to add one; the numbers below use common defaults.</p>;
+  return <p className="muted process-empty">No {what} saved for this version. <Link href={editHref}>Edit</Link> to add one{what === "yeast starter" ? " (Edit > Yeast starter and pitch rate > Make a yeast starter)" : what === "water profile" ? " (Edit > Water profile and salts)" : ""}; the numbers below use common defaults.</p>;
 }
 
 export function MashTab({ process, calc, editHref, units }: Props) {
@@ -46,7 +48,7 @@ export function MashTab({ process, calc, editHref, units }: Props) {
         <div><dt>Sparge water</dt><dd>{formatVolume(calc.sparge_liters, units)}</dd></div>
         <div><dt>Pre-boil</dt><dd>{formatVolume(calc.pre_boil_liters, units)}</dd></div>
       </dl>
-      <h3 className="process-heading">Mash steps</h3>
+      <h3 className="process-heading">Mash steps <InfoTip topic="mash" label="mash" /></h3>
       {steps.length === 0 ? (
         <NotSet what="mash schedule" editHref={editHref} />
       ) : (
@@ -73,7 +75,7 @@ export function FermentTab({ process, batchLiters, editHref, units }: Props) {
   const primer = PRIMERS.find((p) => p.key === (carbonation.primer ?? "corn_sugar"))!;
   return (
     <section className="card compact-card process-card" aria-label="Fermentation and carbonation">
-      <h3 className="process-heading">Fermentation{fermentation?.profile ? ` · ${fermentation.profile}` : ""}</h3>
+      <h3 className="process-heading">Fermentation{fermentation?.profile ? ` · ${fermentation.profile}` : ""} <InfoTip topic="fermentation" label="fermentation" /></h3>
       {!fermentation || fermentation.steps.length === 0 ? (
         <NotSet what="fermentation schedule" editHref={editHref} />
       ) : (
@@ -88,7 +90,7 @@ export function FermentTab({ process, batchLiters, editHref, units }: Props) {
           <div role="row" className="process-total"><strong>Grain to glass</strong><span /><span>{totalDays(fermentation)} days</span></div>
         </div>
       )}
-      <h3 className="process-heading">Carbonation</h3>
+      <h3 className="process-heading">Carbonation <InfoTip topic="carbonation" label="carbonation" /></h3>
       {!process.carbonation && <NotSet what="carbonation plan" editHref={editHref} />}
       <dl className="spec-list">
         <div><dt>Method</dt><dd>{method}</dd></div>
@@ -119,6 +121,7 @@ export function YeastTab({ process, calc, batchLiters, editHref, units }: Props)
   const enough = plan.total >= plan.needed;
   return (
     <section className="card compact-card process-card" aria-label="Yeast and starter">
+      <h3 className="process-heading">Yeast and starter <InfoTip topic="starter" label="yeast starter" /></h3>
       {!process.yeast_starter && <NotSet what="yeast starter" editHref={editHref} />}
       <dl className="spec-list">
         <div><dt>Pitch rate</dt><dd>{starter.pitch_rate} M cells/mL/°P</dd></div>
@@ -166,7 +169,7 @@ export function WaterTab({ process, calc, batchLiters, editHref, units }: Props)
       </div>
       {plan && (
         <>
-          <h3 className="process-heading">Salts for {formatVolume(liters, units)} of water</h3>
+          <h3 className="process-heading">Salts for {formatVolume(liters, units)} of water <InfoTip topic="salts" label="salts" /></h3>
           {plan.salts.length === 0 ? <p className="muted">Your source water already matches the target.</p> : (
             <div className="process-table" role="table" aria-label="Salt additions">
               {plan.salts.map((salt) => <div role="row" key={salt.key}><strong>{salt.label}</strong><span /><span>{salt.grams.toFixed(1)} g</span></div>)}

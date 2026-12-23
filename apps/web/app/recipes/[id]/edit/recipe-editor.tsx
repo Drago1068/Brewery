@@ -9,13 +9,15 @@ import { USE_STAGES, type Ingredient } from "@/lib/designer";
 import { applyDraft, type BatchDiagnosis, type DraftChange } from "@/lib/diagnosis";
 import { presetMash, MASH_PRESETS } from "@/lib/process";
 import { type RecipeDesign } from "@/lib/recipe";
-import { previewLines, yeastAttenuation, type Preview } from "@/lib/recipeDesign";
+import { SALT_LIBRARY_NAME, findSalt, previewLines, yeastAttenuation, type Preview } from "@/lib/recipeDesign";
 import { newEditLine, toDisplay, toEditLines, toPayloadLines, volumeToLiters, type EditLine } from "@/lib/recipeEdit";
 import { clientStorage, loadUnits } from "@/lib/settings";
 
 import { IngredientPicker } from "./ingredient-picker";
 import { LiveStats } from "./live-stats";
-import { ProcessEditor, draftPayload, toDraft, type ProcessDraft } from "./process-editor";
+import { InfoTip } from "@/app/components/info-tip";
+
+import { ProcessEditor, draftPayload, toDraft, type ProcessDraft, type SaltPlan } from "./process-editor";
 
 type Equipment = { id: string; name: string; is_default: boolean; default_batch_liters: string };
 type StyleName = { name: string; code: string; category: string };
@@ -161,6 +163,37 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
     if (att !== undefined && !attenuationTouched) setAttenuation(String(Number((att * 100).toFixed(1))));
   }
 
+  /** Water tool: replace the recipe's salt lines with the amounts that hit the target. */
+  async function applySalts(salts: SaltPlan) {
+    setError("");
+    try {
+      let items = catalog;
+      const picked: { item: Ingredient; grams: number }[] = [];
+      for (const salt of salts) {
+        let item = findSalt(items, salt.key);
+        if (!item) {
+          item = await apiFetch<Ingredient>("/ingredients", {
+            method: "POST",
+            body: JSON.stringify({ name: SALT_LIBRARY_NAME[salt.key], category: "WATER_ADDITION", canonical_unit: "g", attributes: {} }),
+          });
+          items = [...items, item];
+        }
+        picked.push({ item, grams: salt.grams });
+      }
+      const saltIds = new Set(["gypsum", "cacl2", "epsom", "nacl"].map((key) => findSalt(items, key)?.id).filter(Boolean));
+      setCatalog(items);
+      setLines((current) => [
+        ...current.filter((line) => !saltIds.has(line.ingredient_id)),
+        ...picked.map(({ item, grams }, index) => {
+          const line = newEditLine(item, `salt-${Date.now()}-${index}`, units);
+          return { ...line, use_stage: "MASH", amount: toDisplay(grams, line.display_unit) };
+        }),
+      ]);
+    } catch (cause) {
+      setError((cause as Error).message);
+    }
+  }
+
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!design) return;
@@ -226,17 +259,17 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
           )}
           <div className="edit-fields">
             <label className="wide">Name<input name="name" defaultValue={design.name} maxLength={160} required placeholder={creating ? "e.g. House Pale Ale" : undefined} /></label>
-            <label className="wide">Style<input name="style_name" list="bjcp-styles" value={style} onChange={(e) => setStyle(e.target.value)} maxLength={160} placeholder="Pick a BJCP style" /></label>
+            <label className="wide"><span>Style <InfoTip topic="style" label="style" /></span><input name="style_name" list="bjcp-styles" value={style} onChange={(e) => setStyle(e.target.value)} maxLength={160} placeholder="Pick a BJCP style" /></label>
             <datalist id="bjcp-styles">{styles.map((item) => <option key={item.name} value={item.name}>{item.code} · {item.category}</option>)}</datalist>
-            <label className="wide">Equipment
+            <label className="wide"><span>Equipment <InfoTip topic="equipment" label="equipment" /></span>
               <select aria-label="Equipment profile" value={equipmentId} onChange={(e) => setEquipmentId(e.target.value)}>
                 {!equipmentId && <option value="">No equipment</option>}
                 {equipment.map((item) => <option key={item.id} value={item.id}>{item.name}{item.is_default ? " (default)" : ""}</option>)}
               </select>
             </label>
-            <label>Batch ({volumeUnit})<input name="batch_gal" inputMode="decimal" value={batch} onChange={(e) => setBatch(e.target.value)} /></label>
-            <label>Boil (min)<input name="boil" inputMode="numeric" value={boil} onChange={(e) => setBoil(e.target.value)} /></label>
-            <label>Attenuation %<input name="attenuation" inputMode="decimal" value={attenuation} onChange={(e) => { setAttenuation(e.target.value); setAttenuationTouched(true); }} /></label>
+            <label><span>Batch ({volumeUnit}) <InfoTip topic="batch" label="batch size" /></span><input name="batch_gal" inputMode="decimal" value={batch} onChange={(e) => setBatch(e.target.value)} /></label>
+            <label><span>Boil (min) <InfoTip topic="boil" label="boil" /></span><input name="boil" inputMode="numeric" value={boil} onChange={(e) => setBoil(e.target.value)} /></label>
+            <label><span>Attenuation % <InfoTip topic="attenuation" label="attenuation" /></span><input name="attenuation" inputMode="decimal" value={attenuation} onChange={(e) => { setAttenuation(e.target.value); setAttenuationTouched(true); }} /></label>
           </div>
         </div>
 
@@ -245,7 +278,7 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
         <section className="card compact-card">
           <div className="edit-table" role="table" aria-label="Ingredients">
             <div className="edit-row edit-header" role="row">
-              <span>Ingredient</span><span>Amount</span><span>Use</span><span>Min</span><span>AA %</span><span>%/IBU</span><span />
+              <span>Ingredients <InfoTip topic="ingredients" label="ingredients" /></span><span>Amount</span><span>Use</span><span>Min</span><span>AA %</span><span>%/IBU <InfoTip topic="share" label="share" /></span><span />
             </div>
             {lines.map((line) => {
               const item = byId.get(line.ingredient_id);
@@ -278,7 +311,20 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
           </div>
         </section>
 
-        {draft && <ProcessEditor draft={draft} units={units} change={changeProcess} />}
+        {draft && (
+          <ProcessEditor
+            draft={draft}
+            units={units}
+            change={changeProcess}
+            context={{
+              totalLiters: Number(preview?.outputs?.total_liquor_liters) || undefined,
+              mashLiters: Number(preview?.outputs?.strike_liters) || undefined,
+              batchLiters: Number(volumeToLiters(batch, units)) || undefined,
+              og: Number(preview?.outputs?.og) || undefined,
+              onApplySalts: applySalts,
+            }}
+          />
+        )}
 
         <div className="edit-save">
           {!creating && <label>What changed (saved with v-next)<input name="change_note" required maxLength={500} defaultValue={diagnosis?.diagnosis.change_note.slice(0, 500) ?? ""} placeholder="e.g. +1 oz Citra whirlpool, mash 2°F lower" /></label>}

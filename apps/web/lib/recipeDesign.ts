@@ -122,3 +122,19 @@ export function previewLines(lines: EditLine[]): { ingredients: object[]; keys: 
   }
   return { ingredients, keys };
 }
+
+const SALT_NAMES: Record<string, string[]> = {
+  gypsum: ["gypsum", "calcium sulfate"],
+  cacl2: ["calcium chloride", "cacl"],
+  epsom: ["epsom", "magnesium sulfate"],
+  nacl: ["table salt", "canning salt", "kosher salt", "sodium chloride", "nacl"],
+};
+export const SALT_LIBRARY_NAME: Record<string, string> = {
+  gypsum: "Gypsum (Calcium Sulfate)", cacl2: "Calcium Chloride", epsom: "Epsom Salt (MgSO4)", nacl: "Salt (NaCl)",
+};
+
+/** The brewer's library ingredient for a water salt (by name), weighed in grams. */
+export function findSalt(catalog: Ingredient[], key: string): Ingredient | undefined {
+  const names = SALT_NAMES[key] ?? [];
+  return catalog.find((item) => item.canonical_unit === "g" && ["WATER_ADDITION", "MISCELLANEOUS"].includes(item.category) && names.some((name) => fold(item.name).includes(name)));
+}

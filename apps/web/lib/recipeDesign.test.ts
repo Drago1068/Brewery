@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Ingredient } from "@/lib/designer";
-import { formatRange, ingredientSpec, previewLines, rangeMark, searchIngredients, yeastAttenuation } from "./recipeDesign";
+import { findSalt, formatRange, ingredientSpec, previewLines, rangeMark, searchIngredients, yeastAttenuation } from "./recipeDesign";
 import type { EditLine } from "@/lib/recipeEdit";
 
 const malt: Ingredient = { id: "m", name: "Caramel/Crystal Malt - 60L", category: "FERMENTABLE", canonical_unit: "g", attributes: { color_lovibond: "60", potential_ppg: "34.2" } };
@@ -65,5 +65,16 @@ describe("preview lines", () => {
     expect(result.keys).toEqual(["a", "c"]);
     expect(result.ingredients[0]).toMatchObject({ amount: "4535.9237", timing_minutes: null });
     expect(result.ingredients[1]).toMatchObject({ timing_minutes: 0, hop_alpha_acid_percent: "13.000" });
+  });
+});
+
+describe("water salts in the library", () => {
+  const salt = (id: string, name: string, unit: Ingredient["canonical_unit"] = "g"): Ingredient => ({ id, name, category: "WATER_ADDITION", canonical_unit: unit });
+  const library = [salt("g", "Gypsum (Calcium Sulfate)"), salt("e", "Epsom Salt (MgSO4)"), salt("c", "Calcium Chloride", "L"), salt("n", "Canning Salt")];
+  it("matches by name and weighed unit", () => {
+    expect(findSalt(library, "gypsum")?.id).toBe("g");
+    expect(findSalt(library, "epsom")?.id).toBe("e");
+    expect(findSalt(library, "nacl")?.id).toBe("n");
+    expect(findSalt(library, "cacl2")).toBeUndefined();
   });
 });

@@ -560,3 +560,24 @@ a.stock-line:hover { background:var(--ok-bg); }
   .sheet-grid section { break-inside:avoid; }
 }
 .list-head .tool-button { width:auto; }
+/* Info buttons */
+.info-tip { position:relative; display:inline-flex; vertical-align:middle; margin-left:5px; text-transform:none; letter-spacing:0; }
+.info-button { width:18px; height:18px; min-height:18px; padding:0; border-radius:50%; border:1.5px solid var(--muted); background:transparent; color:var(--muted); font:italic 800 11px/1 Georgia,serif; display:inline-grid; place-items:center; cursor:pointer; }
+.info-button:hover,.info-button[aria-expanded="true"] { border-color:var(--primary); color:var(--primary); }
+.info-pop { position:absolute; z-index:30; top:24px; left:-8px; width:min(280px,80vw); background:var(--surface); color:var(--ink); border:1px solid var(--line); box-shadow:var(--shadow); border-radius:10px; padding:8px 10px; font-weight:400; font-size:.82rem; line-height:1.35; font-family:inherit; font-style:normal; letter-spacing:0; text-transform:none; white-space:normal; text-align:left; }
+@media (max-width:600px) { .info-pop { position:fixed; left:12px; right:12px; top:auto; bottom:90px; width:auto; } }
+@media print { .info-tip { display:none; } }
+.salt-plan { display:grid; gap:6px; margin:8px 0; }
+.salt-plan h4 { margin:6px 0 0; font-size:.9rem; }
+.salt-result>div { background:var(--ok-bg); }
+.salt-plan .primary-tool { justify-self:start; width:auto; }
+.starter-plan { border-radius:10px; padding:8px 10px; margin:8px 0; display:grid; gap:4px; }
+.starter-plan.ok { background:var(--ok-bg); color:var(--ok-ink); }
+.starter-plan.short { background:var(--warn-bg); color:var(--warn-ink); }
+.starter-plan .tool-button { width:auto; min-height:30px; padding:2px 10px; margin-left:6px; }
+details>summary .info-tip { margin-left:6px; }
+.live-metric span { white-space:nowrap; }
+@media (max-width:860px) { .live-metric .info-tip { display:none; } }
+.live-metric .info-tip { display:inline-flex; margin-left:4px; }
+.live-metric .info-pop { display:block; white-space:normal; text-transform:none; letter-spacing:0; font-size:.82rem; font-weight:400; color:var(--ink); }
+.edit-header .info-pop { text-transform:none; letter-spacing:0; font-weight:400; color:var(--ink); }

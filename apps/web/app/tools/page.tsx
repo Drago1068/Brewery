@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 
+import { InfoTip } from "@/app/components/info-tip";
 import { clientStorage, loadUnits } from "@/lib/settings";
 import { abv, brixToSg, dilution, hydrometerCorrection, num, refractometerFg } from "@/lib/tools";
 
@@ -54,7 +55,7 @@ export default function Tools() {
       <div className="list-head"><h1>Brewing tools</h1><Link className="tool-button" href="/">Recipes</Link></div>
       <div className="tools-grid">
         <section className="card compact-card tool-card" aria-label="Refractometer">
-          <h2>Refractometer</h2>
+          <h2>Refractometer <InfoTip topic="refractometer" label="refractometer" /></h2>
           <div className="tool-fields">
             <Field label="Original °Bx" value={refr.ob} onChange={(v) => setRefr({ ...refr, ob: v })} placeholder="13.0" />
             <Field label="Current °Bx" value={refr.fb} onChange={(v) => setRefr({ ...refr, fb: v })} placeholder="6.5" />
@@ -69,7 +70,7 @@ export default function Tools() {
         </section>
 
         <section className="card compact-card tool-card" aria-label="Hydrometer temperature">
-          <h2>Hydrometer temperature</h2>
+          <h2>Hydrometer temperature <InfoTip topic="hydrometer" label="hydrometer temperature" /></h2>
           <div className="tool-fields">
             <Field label="Reading" value={hydro.reading} onChange={(v) => setHydro({ ...hydro, reading: v })} placeholder="1.050" />
             <Field label={`Sample ${tempUnit}`} value={hydro.temp} onChange={(v) => setHydro({ ...hydro, temp: v })} placeholder={metric ? "38" : "100"} />
@@ -79,7 +80,7 @@ export default function Tools() {
         </section>
 
         <section className="card compact-card tool-card" aria-label="Alcohol">
-          <h2>Alcohol and attenuation</h2>
+          <h2>Alcohol and attenuation <InfoTip topic="alcohol" label="alcohol and attenuation" /></h2>
           <div className="tool-fields">
             <Field label="OG" value={gravity.og} onChange={(v) => setGravity({ ...gravity, og: v })} placeholder="1.050" />
             <Field label="FG" value={gravity.fg} onChange={(v) => setGravity({ ...gravity, fg: v })} placeholder="1.010" />
@@ -92,7 +93,7 @@ export default function Tools() {
         </section>
 
         <section className="card compact-card tool-card" aria-label="Dilution and boil-off">
-          <h2>Hit your gravity</h2>
+          <h2>Hit your gravity <InfoTip topic="dilution" label="hit your gravity" /></h2>
           <div className="tool-fields">
             <Field label={`Wort (${volUnit})`} value={dil.volume} onChange={(v) => setDil({ ...dil, volume: v })} placeholder={metric ? "45" : "12"} />
             <Field label="Measured SG" value={dil.current} onChange={(v) => setDil({ ...dil, current: v })} placeholder="1.058" />

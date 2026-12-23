@@ -1,0 +1,30 @@
+/** Short help text behind the (i) buttons on recipe screens, in brewer's terms. */
+export const INFO = {
+  style: "The BJCP style the recipe aims for. Its ranges colour the numbers above the ingredients: green inside the style, amber outside.",
+  equipment: "Your brewhouse: efficiency, losses and boil-off. It sets OG, water volumes and strike temperature. Change the default in Settings > Equipment.",
+  batch: "Volume into the fermenter. Water and grain amounts are worked out for this size.",
+  boil: "Boil length in minutes. Longer boils evaporate more water and change hop IBUs.",
+  attenuation: "How much of the sugar the yeast eats (apparent attenuation). It sets the FG. Picking a yeast fills in its average; change it if you know your yeast runs drier or sweeter.",
+  og: "Original gravity: sugar in the wort before fermentation, from the grain bill and your equipment's efficiency.",
+  fg: "Final gravity: what's left after fermentation, from the OG and the attenuation.",
+  abv: "Alcohol by volume, (OG − FG) × 131.25.",
+  ibu: "Bitterness from the hops (Tinseth), counting boil, first-wort and whirlpool additions.",
+  srm: "Beer colour (Morey) from the malts' Lovibond ratings. The glass shows roughly how it will look.",
+  bugu: "Bitterness to sugar balance (IBU ÷ gravity points). About 0.5 is malty, 0.75 balanced, 1.0 or more is hoppy.",
+  share: "For grain: its share of the grist by weight. For hops: the IBU that addition gives.",
+  ingredients: "Amounts are for this batch size. Search the library with + Add ingredient; New adds an ingredient you don't have yet.",
+  mash: "Rests in order with temperature and time. The first rest sets the strike water temperature. 148–152°F is fermentable and dry, 154–158°F fuller.",
+  mashPh: "Target pH of the mash, measured at room temperature. 5.2–5.6 is normal; 5.4 is a good default.",
+  fermentation: "Temperature schedule after pitching, step by step. The total days drive the Active Brews calendar.",
+  carbonation: "CO₂ level in volumes. Keg: shows the regulator psi at your fridge temperature. Bottle: shows the priming sugar for the batch.",
+  starter: "Works out how many yeast cells you need for this OG and batch, how many your packs have (liquid yeast loses about 0.7% a day), and how big a starter makes up the difference.",
+  water: "Pick a target profile and enter your source water report (ppm). The app works out the salts that get your source closest to the target for the recipe's total water.",
+  salts: "Grams of each salt for all the brewing water. Add them to the mash and sparge water in proportion to volume, or press the button to put them in the ingredient list.",
+  sheet: "A printable page for brew day, with boxes to tick and blanks for your actual readings.",
+  refractometer: "Brix readings need a correction once alcohol is present. Original Brix is the wort before pitching; current Brix is today's reading.",
+  hydrometer: "Hydrometers read right only at their calibration temperature (usually 60°F / 15.6°C). Enter the sample temperature to correct a warm reading.",
+  alcohol: "ABV from OG and FG. The strong beer formula is closer above about 7% ABV.",
+  dilution: "How much water to add (or boil off) to move your measured gravity to the target, for this volume of wort.",
+} as const;
+
+export type InfoKey = keyof typeof INFO;
