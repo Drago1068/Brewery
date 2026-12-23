@@ -315,7 +315,7 @@ a.recipe-row:hover { background:var(--ok-bg); }
 .top-nav a.active svg { color:var(--accent); }
 .bottom-nav { display:none; }
 .brand-mark { color:var(--accent); }
-@media (max-width:760px) {
+@media (max-width:900px) {
   .site-header { height:52px; padding:0 14px; flex-direction:row !important; align-items:center !important; }
   .top-nav { display:none; }
   .bottom-nav { display:grid; grid-template-columns:repeat(7,1fr); position:fixed; left:0; right:0; bottom:0; z-index:30; background:color-mix(in srgb,var(--surface) 96%,transparent); backdrop-filter:blur(12px); border-top:1px solid var(--line); padding:4px 4px calc(4px + env(safe-area-inset-bottom)); }
@@ -675,8 +675,8 @@ h1 .info-tip, h2 .info-tip { vertical-align:middle; }
  .brew-day-page .bd-items { columns:1; }
 }
 
-/* Seven menu items need the room their icons take on a tablet. */
-@media (min-width:761px) and (max-width:1120px) { .top-nav { gap:0; }.top-nav svg { display:none; }.top-nav a { padding:8px; font-size:.85rem; } }
+/* Seven menu items need the room their icons take on a small laptop; tablets use the bottom bar. */
+@media (min-width:901px) and (max-width:1240px) { .top-nav { gap:0; }.top-nav svg { display:none; }.top-nav a { padding:8px; font-size:.85rem; } }
 /* Fermentation */
 .ferment-page .card>p:last-child { margin-bottom:0; }
 .ferment-page h2 { font-size:1.05rem; margin:0 0 8px; }.ferment-page .card { margin-bottom:10px; }.ferment-page .ferment-heading { margin:16px 0 8px; }
