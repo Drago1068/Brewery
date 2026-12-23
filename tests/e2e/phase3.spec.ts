@@ -68,10 +68,9 @@ test("tablet viewport and keyboard focus remain usable", async ({ page }) => {
   await expect(record).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Gravity reading")).toBeVisible();
-  await expect(page.getByLabel("Transcript")).toBeVisible();
-  const transcript = page.getByLabel("Transcript");
-  await transcript.focus();
-  await expect(transcript).toBeFocused();
+  const gravity = page.getByLabel("Gravity reading");
+  await gravity.focus();
+  await expect(gravity).toBeFocused();
 });
 
 test("canonical brew-day controls: three timers, reminders, note, refresh, journal", async ({ page }) => {

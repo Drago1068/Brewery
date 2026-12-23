@@ -343,7 +343,7 @@ GRAMS_PER_LB = Decimal("453.59237")
 def _amount(item: dict) -> str:
     value = Decimal(item["amount"])
     # Salts and acids are weighed and measured small.
-    if item["unit"] == "g" and item["category"] == "WATER_ADDITION":
+    if item["unit"] == "g" and item.get("category") == "WATER_ADDITION":
         return f"{value:.1f} g"
     if item["unit"] == "L" and value < Decimal("0.5"):
         return f"{value * 1000:.0f} mL"
