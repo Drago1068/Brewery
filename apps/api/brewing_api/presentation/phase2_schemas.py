@@ -352,6 +352,9 @@ class RecipeCreateRequest(RecipeDesignCreate):
     carbonation: CarbonationInput | None = None
     yeast_starter: YeastStarterInput | None = None
     water: WaterInput | None = None
+    # Set when this recipe started from an AI recipe idea (ideas start at 1).
+    ideas_id: uuid.UUID | None = None
+    idea_number: int = Field(default=1, ge=1)
 
 
 class RecipeVersionSummary(BaseModel):

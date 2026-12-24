@@ -929,6 +929,7 @@ def brewable_recipes(db: Session, user: User) -> list[dict]:
         rating = ratings.get(recipe.id)
         result.append(
             {
+                "recipe_id": recipe.id,
                 "version_id": version.id,
                 "name": recipe.name,
                 "style_name": version.style_name,

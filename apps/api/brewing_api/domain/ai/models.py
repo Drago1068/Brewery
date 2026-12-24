@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import JSON, ForeignKey, String, Uuid
+from sqlalchemy import JSON, ForeignKey, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from brewing_api.domain.common import UuidTimestampMixin
@@ -49,3 +49,21 @@ class BatchDiagnosis(UuidTimestampMixin, Base):
     accepted_version_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("recipe_versions.id", ondelete="SET NULL")
     )
+
+
+class RecipeIdeas(UuidTimestampMixin, Base):
+    """One "what should I brew?" answer: picks from the brewer's own recipes and new
+    recipes from the inventory. A new one becomes a recipe only when the brewer saves it
+    in the editor; the idea then keeps that version's id."""
+
+    __tablename__ = "recipe_ideas"
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    model: Mapped[str] = mapped_column(String(80), nullable=False)
+    wish: Mapped[str | None] = mapped_column(String(300))
+    max_buy: Mapped[int | None] = mapped_column(Integer)
+    # my_recipes (recipe ids) and new_recipes (lines in stored units, our own numbers).
+    ideas: Mapped[dict] = mapped_column(JSON, nullable=False)
+    context: Mapped[dict] = mapped_column(JSON, nullable=False)
