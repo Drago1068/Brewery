@@ -83,6 +83,7 @@ def shelf(authenticated_client):
 
 
 def test_off_without_a_key(authenticated_client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "gemini_api_key", None)
     monkeypatch.setattr(get_settings(), "anthropic_api_key", None)
     assert authenticated_client.get(f"{API}/recipe-ideas").json() == {"enabled": False, "runs": []}
     refused = authenticated_client.post(f"{API}/recipe-ideas", json={})
@@ -211,20 +212,6 @@ def test_another_brewery_sees_no_ideas(shelf, maker):
     assert client.post(f"{API}/auth/brewery", json={"brewery_id": other}).status_code == 200
     assert client.get(f"{API}/recipe-ideas").json()["runs"] == []
     assert client.get(f"{API}/recipe-ideas/{run['id']}/new/1").status_code == 404
-
-
-def test_a_cut_off_answer_is_a_plain_message():
-    from types import SimpleNamespace
-
-    from brewing_api.application.ai_review import ask_claude
-    from brewing_api.application.errors import DomainError
-
-    def parse(**_):
-        raise ValueError("EOF while parsing")
-
-    client = SimpleNamespace(beta=SimpleNamespace(messages=SimpleNamespace(parse=parse)))
-    with pytest.raises(DomainError, match="incomplete"):
-        ask_claude(client, "m", "s", "p", IdeasAnswer, "recipe ideas")
 
 
 def test_long_libraries_are_cut_to_what_the_brewer_uses(shelf, maker, monkeypatch):

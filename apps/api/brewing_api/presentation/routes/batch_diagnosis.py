@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, ConfigDict
 
 from brewing_api.application import batch_diagnosis as service
-from brewing_api.application.errors import DomainError
+from brewing_api.application.ai_client import get_ai_client
 from brewing_api.platform.config import get_settings
 from brewing_api.presentation.dependencies import CurrentUser, Db
 
@@ -26,14 +26,7 @@ class DiagnosisResponse(BaseModel):
 
 
 def get_diagnoser() -> service.Diagnoser:
-    settings = get_settings()
-    if not settings.anthropic_api_key:
-        raise DomainError(
-            "AI diagnosis is off. Set ANTHROPIC_API_KEY on the server to turn it on.",
-            503,
-            code="AI_REVIEW_OFF",
-        )
-    return service.AnthropicDiagnoser(settings.anthropic_api_key, settings.ai_review_model)
+    return service.AiDiagnoser(get_ai_client(get_settings(), "AI diagnosis"))
 
 
 Diagnoser = Annotated[service.Diagnoser, Depends(get_diagnoser)]

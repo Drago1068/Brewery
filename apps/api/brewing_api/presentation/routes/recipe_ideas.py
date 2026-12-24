@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from brewing_api.application import recipe_ideas as service
-from brewing_api.application.errors import DomainError
+from brewing_api.application.ai_client import ai_enabled, get_ai_client
 from brewing_api.platform.config import get_settings
 from brewing_api.presentation.dependencies import CurrentUser, Db
 
@@ -23,14 +23,7 @@ class IdeasRequest(BaseModel):
 
 
 def get_idea_maker() -> service.IdeaMaker:
-    settings = get_settings()
-    if not settings.anthropic_api_key:
-        raise DomainError(
-            "AI recipe ideas are off. Set ANTHROPIC_API_KEY on the server to turn them on.",
-            503,
-            code="AI_REVIEW_OFF",
-        )
-    return service.AnthropicIdeaMaker(settings.anthropic_api_key, settings.ai_review_model)
+    return service.AiIdeaMaker(get_ai_client(get_settings(), "Asking the AI for ideas"))
 
 
 IdeaMaker = Annotated[service.IdeaMaker, Depends(get_idea_maker)]
@@ -48,7 +41,7 @@ def create_ideas(command: IdeasRequest, db: Db, user: CurrentUser, maker: IdeaMa
 @router.get("/recipe-ideas")
 def list_ideas(db: Db, user: CurrentUser) -> dict:
     """The latest ideas, newest first, and whether the AI is switched on."""
-    enabled = bool(get_settings().anthropic_api_key)
+    enabled = ai_enabled(get_settings())
     return {"enabled": enabled, "runs": service.list_ideas(db, user)}
 
 

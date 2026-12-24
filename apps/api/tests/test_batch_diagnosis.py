@@ -138,6 +138,7 @@ def batch(authenticated_client, design):  # noqa: F811
 def test_diagnosis_is_off_without_a_key(authenticated_client, batch, monkeypatch):
     from brewing_api.platform.config import get_settings
 
+    monkeypatch.setattr(get_settings(), "gemini_api_key", None)
     monkeypatch.setattr(get_settings(), "anthropic_api_key", None)
     response = authenticated_client.post(f"{LAB}/batches/{batch['id']}/diagnoses")
     assert response.status_code == 503

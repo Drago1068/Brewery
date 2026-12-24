@@ -32,6 +32,8 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:18101,http://web:3000}
       PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:18101}
       MEDIA_ROOT: /var/lib/brewing/media
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:
       - brewing_media:/var/lib/brewing/media

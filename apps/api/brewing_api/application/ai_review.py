@@ -1,4 +1,4 @@
-"""AI recipe review: one Claude call over the recipe, its checks, its taste target
+"""AI recipe review: one AI call over the recipe, its checks, its taste target
 and every tasting of its batches.
 
 Advice only. The review is stored next to the version and never edits it; the
@@ -8,6 +8,7 @@ Reviewer interface so it can be swapped or faked in tests.
 
 from __future__ import annotations
 
+import json
 import uuid
 from decimal import Decimal
 from typing import Literal, Protocol
@@ -17,8 +18,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from brewing_api.application.ai_client import AiClient
 from brewing_api.application.brewing_core import get_owned_version
-from brewing_api.application.errors import DomainError
 from brewing_api.application.recipe_checks import run_checks
 from brewing_api.domain.ai.models import AiReview
 from brewing_api.domain.identity.models import User
@@ -204,57 +205,14 @@ def build_context(db: Session, user: User, version_id: uuid.UUID) -> dict:
     }
 
 
-def ask_claude(
-    client, model: str, system: str, prompt: str, output_format, what: str, max_tokens: int = 16000
-):
-    """One structured-output call to Claude; API failures become DomainErrors the app
-    shows as plain messages. ``what`` names the task in those messages."""
-    import anthropic
-
-    try:
-        response = client.beta.messages.parse(
-            model=model,
-            max_tokens=max_tokens,
-            system=system,
-            thinking={"type": "adaptive"},
-            output_config={"effort": "high"},
-            # On a policy decline, let the API retry on its default fallback model.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
-            messages=[{"role": "user", "content": prompt}],
-            output_format=output_format,
-        )
-    except anthropic.AuthenticationError as exc:
-        raise DomainError("The AI key was rejected; check ANTHROPIC_API_KEY", 502) from exc
-    except anthropic.RateLimitError as exc:
-        raise DomainError("The AI service is busy; try again in a minute", 503) from exc
-    except anthropic.APIStatusError as exc:
-        raise DomainError(f"The AI service failed ({exc.status_code})", 502) from exc
-    except anthropic.APIConnectionError as exc:
-        raise DomainError("Could not reach the AI service", 502) from exc
-    except ValueError as exc:  # cut off mid-answer, so it doesn't fit the format
-        raise DomainError(f"The AI {what} came back incomplete; try again", 502) from exc
-    if response.stop_reason == "refusal":
-        raise DomainError(f"The AI declined the {what}", 502)
-    if response.parsed_output is None:
-        raise DomainError(f"The AI {what} came back incomplete ({response.stop_reason})", 502)
-    return response.parsed_output
-
-
-class AnthropicReviewer:
-    """Claude via the official SDK, with structured output so the review always parses."""
-
-    def __init__(self, api_key: str, model: str) -> None:
-        import anthropic
-
-        self._client = anthropic.Anthropic(api_key=api_key)
-        self.model = model
+class AiReviewer:
+    def __init__(self, client: AiClient) -> None:
+        self._client = client
+        self.model = client.model
 
     def review(self, context: dict) -> RecipeReview:
-        import json
-
         prompt = "Review this recipe version.\n\n" + json.dumps(context, indent=1, default=str)
-        return ask_claude(self._client, self.model, SYSTEM_PROMPT, prompt, RecipeReview, "review")
+        return self._client.ask(SYSTEM_PROMPT, prompt, RecipeReview, "review")
 
 
 def request_review(db: Session, user: User, version_id: uuid.UUID, reviewer: Reviewer) -> AiReview:

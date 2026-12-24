@@ -50,6 +50,7 @@ def version_id(authenticated_client, recipe_payload):
 def test_review_is_off_without_a_key(authenticated_client, version_id, monkeypatch):
     from brewing_api.platform.config import get_settings
 
+    monkeypatch.setattr(get_settings(), "gemini_api_key", None)
     monkeypatch.setattr(get_settings(), "anthropic_api_key", None)
     response = authenticated_client.post(f"/api/v1/recipe-versions/{version_id}/ai-reviews")
     assert response.status_code == 503

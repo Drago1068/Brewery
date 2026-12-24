@@ -19,7 +19,9 @@ class Settings(BaseSettings):
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
     public_origin: str = "http://localhost:18101"
     media_root: str = "/var/lib/brewing/media"
-    # AI recipe review stays off until a key is set (ANTHROPIC_API_KEY).
+    # The AI features stay off until a key is set. Gemini is used when both keys are.
+    gemini_api_key: str | None = None
+    gemini_model: str = "gemini-4-hydrogen"
     anthropic_api_key: str | None = None
     ai_review_model: str = "claude-opus-5-5"
 
