@@ -30,6 +30,7 @@ import { ReviewCard } from "./review";
 import { ExperimentCard } from "@/app/components/experiment-card";
 import { FermentationCard } from "@/app/components/fermentation-card";
 import { InfoTip } from "@/app/components/info-tip";
+import { LearnCard } from "@/app/components/learn-card";
 
 const SOURCE_LABELS: Record<TastingSource, string> = { self: "My tasting", panel: "Panel", competition: "Competition" };
 
@@ -154,6 +155,8 @@ export default function BatchPage() {
       {!batch.packaged_on && review}
 
       {(batch.og || batch.packaged_on || detail.tastings.length > 0) && <DiagnosisCard batchId={batch.id} versionId={batch.recipe_version_id} />}
+
+      <LearnCard path={`batches/${batch.id}`} title="Learn from this batch" />
 
       <section className="card" aria-labelledby="tastings-heading">
         <div className="section-heading"><div><div className="eyebrow">Lab</div><h2 id="tastings-heading">Tastings <InfoTip topic="tastings" label="tastings" /></h2></div></div>

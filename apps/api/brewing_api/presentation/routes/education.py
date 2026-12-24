@@ -5,7 +5,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, ConfigDict, Field
 
 from brewing_api.application import education as service
-from brewing_api.presentation.dependencies import CurrentUser, Db
+from brewing_api.presentation.dependencies import CurrentPerson, CurrentUser, Db
 
 router = APIRouter(prefix="/education", tags=["education"])
 
@@ -31,10 +31,10 @@ def placement_quiz(_user: CurrentUser) -> dict:
 
 
 @router.post("/placement", response_model=PlacementResponse, status_code=201)
-def submit_placement(command: PlacementSubmission, db: Db, user: CurrentUser):
-    return service.submit(db, user, command.answers)
+def submit_placement(command: PlacementSubmission, db: Db, person: CurrentPerson):
+    return service.submit(db, person, command.answers)
 
 
 @router.get("/placement/latest", response_model=PlacementResponse)
-def latest_placement(db: Db, user: CurrentUser):
-    return service.latest(db, user)
+def latest_placement(db: Db, person: CurrentPerson):
+    return service.latest(db, person)

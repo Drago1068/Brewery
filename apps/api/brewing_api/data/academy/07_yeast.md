@@ -1,0 +1,142 @@
+# Yeast
+id: yeast
+topic: yeast
+summary: Choosing a strain, pitching enough healthy cells and reusing yeast safely.
+
+## yeast-pitch | How much yeast to pitch
+minutes: 6
+level: 2
+! Rate x volume in mL x degrees Plato gives the cells you need.
+! Too little yeast causes more trouble than too much.
+Pitch rate is counted in million cells per milliliter per degree Plato:
+- **Ales:** about 0.75
+- **Strong ales, over about 1.070:** 1.0
+- **Lagers:** about 1.5
+
+For 10 gallons (37,850 mL) of 15°P ale: 0.75 million x 37,850 x 15 = about 425 billion cells.
+
+**Too few cells** grow many times over. That gives more esters and fusels, a slow start and sometimes a stalled finish. **Too many** can give a bland beer with less ester character and tired yeast in later generations.
+
+A fresh liquid pack holds roughly 100 to 200 billion cells, depending on the maker. It loses about 0.7% a day in the fridge, faster if warm. An 11 g sachet of dry yeast holds at least 70 to 200 billion, and dry yeast keeps for years.
+
+**Count what is alive.** Viability is the share of living cells. Vitality is how fit they are. Old yeast can be alive and still start slowly.
+
+Sprinkle dry yeast on the wort or rehydrate it as the maker says, and keep it within about 18°F of the wort temperature to avoid shock.
+> Home: for a 10-gallon lager, several dry sachets are often cheaper and easier than a large starter.
+> Pro: count cells with a hemocytometer and methylene blue. It takes ten minutes and removes the guesswork.
+> Try: Let the Yeast tab work out the cells for one of your recipes. | /
+?1 About how many cells does a 5-gallon (18,900 mL), 12°P ale need at 0.75?
+- 17 billion
+* 170 billion
+- 1,700 billion
+- 75 billion
+= 0.75 million x 18,900 x 12 = about 170 billion.
+?2 Which beer needs the highest pitch rate?
+- A mild at 1.034
+- A pale ale at 1.050
+- A wheat beer at 1.048
+* A lager at 1.050
+= Cold fermentation is slower, so lagers need about twice as many cells as ales.
+?3 What is a typical result of pitching far too little yeast?
+* A slow start, more fusels and a risk of stalling
+- A cleaner, blander beer that finishes too early
+- Higher mash efficiency
+- Lower bitterness
+= The yeast has to grow many more generations, which produces by-products and drains its reserves.
+?4 What does viability tell you?
+- How fast the yeast settles
+- Which strain it is
+* The share of cells that are alive
+- The highest alcohol level it can survive
+= A pack at 60% viability needs more volume, or a starter, to reach the same live count.
+
+## yeast-strain | Choosing a strain
+minutes: 5
+level: 1
+! Read four numbers: attenuation, flocculation, temperature range, alcohol tolerance.
+! The strain is an ingredient. Changing it changes the beer.
+Yeast makes hundreds of flavor compounds, and strains differ widely. A yeast sheet tells you most of what you need.
+
+- **Attenuation:** how much of the sugar it eats, given as a range. Low 70s leaves body, 80 and up finishes dry.
+- **Flocculation:** how readily it clumps and drops. High gives clear beer quickly but can quit early. Low stays hazy.
+- **Temperature range:** the lower end is cleaner, the upper end fruitier.
+- **Alcohol tolerance:** matters for strong beers.
+
+The main families:
+- **American ale:** clean, dry, lets hops speak.
+- **English ale:** fruity, less dry, drops bright. Many hazy IPA strains come from here.
+- **Belgian and saison:** spicy, fruity and often very dry. Saison strains can stall and then finish slowly.
+- **Wheat:** banana (isoamyl acetate) and clove (4-vinyl guaiacol).
+- **Lager:** clean, some sulfur that fades, cold fermented.
+- **Kveik:** ferments very warm, often 85 to 100°F, and fast.
+
+Strains marked **POF+** make clove and pepper phenols. Strains marked **diastatic** (STA1) slowly ferment dextrins that others leave. If one gets into your packaged beer it can over-carbonate for months, so keep it away from other gear.
+> Home: learn two or three strains well before you try the next ten.
+> Pro: treat diastatic strains as a contamination risk. Use separate hoses and gaskets, and test for STA1.
+> Try: Look at the yeasts in your inventory and find each one's attenuation. | /stock
+?1 Which strain trait mostly decides how clear the beer gets without filtering?
+- Alcohol tolerance
+* Flocculation
+- Attenuation
+- Temperature range
+= Yeast that clumps well falls out and leaves the beer bright.
+?2 You swap a 75% yeast for an 83% yeast and change nothing else. What happens?
+- Higher FG, a sweeter beer and a bit less alcohol
+- More bitterness units
+* Lower FG, a drier beer and a bit more alcohol
+- A darker color
+= More of the sugar ferments.
+?3 What is the danger of a diastatic strain in a brewery?
+- It cannot ferment maltose, so every beer it touches ends sweet
+- It kills hops
+- It makes beer too clear
+* It can keep fermenting in the package and over-carbonate it
+= It makes an enzyme that turns dextrins into sugar, long after normal yeast has stopped.
+?4 Clove in a wheat beer comes mostly from what?
+- Wheat malt that was kilned too hot
+* A phenol made by POF+ yeast
+- Too much sulfate
+- Old hops
+= The yeast turns ferulic acid from the grain into 4-vinyl guaiacol.
+
+## yeast-reuse | Starters, harvesting and repitching
+minutes: 6
+level: 3
+! Make a starter at about 1.036 and keep it moving.
+! Reuse healthy yeast from normal-strength beers within a week or two.
+A **starter** is a small beer made to grow yeast. Use dry malt extract at about 1.036 (9°P): 100 g per liter of water. Boil, cool, pitch and keep it on a stir plate for 24 to 48 hours. Strong starters stress the yeast. If the starter is large, chill it and pour off the spent beer before pitching.
+
+**Harvesting.** The best yeast is the creamy middle layer: not the first cells to drop, which are old or lazy and mixed with trub, and not the last. Take it soon after fermentation ends, store it at 33 to 38°F and vent the container.
+
+**Good donors** are beers under about 1.060, with moderate hops and a clean fermentation. High alcohol, heavy dry hops and dark malts wear yeast out.
+
+**How long.** In the fridge, slurry loses strength quickly. Use it within a week, two at most, or wake it with a starter. Many breweries reuse a culture 8 to 10 times and then return to a fresh one, because strains drift and bacteria build up.
+
+**Check before reuse:** smell it, look at viability, look for bacteria under a microscope and compare fermentation times with the last batch. When in doubt, throw it out. Yeast is cheaper than beer.
+> Home: a simpler way is to make the starter 0.5 L too big and save that part in a sanitized jar for next time.
+> Pro: record source, generation, viability and density for each brink. Acid washing (pH 2.0 to 2.2, cold, 1 to 2 hours) kills many bacteria but not wild yeast.
+> Try: Plan a starter in the recipe editor's Yeast section. | /
+?1 Why is a starter made at about 1.036 and not 1.080?
+- Yeast cannot ferment any wort stronger than about 1.040
+* The aim is healthy growth without stressing the yeast
+- Malt extract cannot make 1.080
+- To save bitterness
+= Moderate gravity grows strong cells. High gravity teaches them to struggle.
+?2 Which beer is the best source of yeast to reuse?
+- A 1.080 double IPA with a big dry hop
+- A barleywine
+* A 1.048 pale ale that fermented well
+- An imperial stout
+= Low alcohol and modest hops leave the yeast in good shape.
+?3 What does acid washing not remove?
+- Lactic bacteria
+- Most bacteria
+* Wild yeast
+- Acid-sensitive cells
+= Wild yeast resists acid about as well as brewing yeast does. Only a fresh culture fixes that.
+?4 Which part of the settled yeast should you harvest?
+- The first layer out of the cone
+* The creamy middle layer
+- The last thin layer
+- The foam from day one
+= The first contains trub and early droppers, the last holds slow settlers. The middle is most representative.

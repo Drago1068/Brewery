@@ -17,7 +17,12 @@ from brewing_api.domain.brew_day.models import (
     BrewWaiver,
 )
 from brewing_api.domain.brew_sessions.models import BrewSession, BrewStage, BrewTimer
-from brewing_api.domain.education.models import PlacementResult
+from brewing_api.domain.education.models import (
+    AcademyCard,
+    AcademyLesson,
+    AcademyTest,
+    PlacementResult,
+)
 from brewing_api.domain.equipment.models import EquipmentProfile
 from brewing_api.domain.fermentation.models import (
     FermentationAction,
@@ -71,6 +76,9 @@ from brewing_api.domain.recipes.models import (
 from brewing_api.domain.styles.models import StyleGuideline
 
 __all__ = [
+    "AcademyCard",
+    "AcademyLesson",
+    "AcademyTest",
     "Account",
     "AiReview",
     "BatchDiagnosis",

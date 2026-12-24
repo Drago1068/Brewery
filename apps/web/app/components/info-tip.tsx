@@ -2,12 +2,14 @@
 
 import { MouseEvent, useEffect, useId, useRef, useState } from "react";
 
+import { LESSON_FOR, lessonHref } from "@/lib/academy";
 import { INFO, type InfoKey } from "@/lib/info";
 
 /** A small (i) button that opens a short explanation beside a title or field. */
 export function InfoTip({ topic, label }: { topic: InfoKey; label?: string }) {
   const [open, setOpen] = useState(false);
   const id = useId();
+  const lesson = LESSON_FOR[topic];
   const box = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
@@ -29,7 +31,7 @@ export function InfoTip({ topic, label }: { topic: InfoKey; label?: string }) {
   return (
     <span className="info-tip" ref={box}>
       <button type="button" className="info-button" aria-label={`About ${label ?? topic}`} aria-expanded={open} aria-controls={id} onClick={toggle}>i</button>
-      {open && <span id={id} role="note" className="info-pop">{INFO[topic]}</span>}
+      {open && <span id={id} role="note" className="info-pop">{INFO[topic]}{lesson && <> <a href={lessonHref(lesson)} target="_blank" rel="noopener">Learn more</a></>}</span>}
     </span>
   );
 }

@@ -40,3 +40,11 @@ def current_user(
 
 
 CurrentUser = Annotated[User, Depends(current_user)]
+
+
+def current_person(signed_in: CurrentSignIn, _brewery: CurrentUser) -> SignedIn:
+    """The person and the brewery they have open, for what belongs to a person: study progress."""
+    return signed_in
+
+
+CurrentPerson = Annotated[SignedIn, Depends(current_person)]

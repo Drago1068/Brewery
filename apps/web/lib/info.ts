@@ -81,6 +81,11 @@ export const INFO = {
   experimentFair: "Apart from the change, both beers should have gone the same way. This compares what you measured, allowing for the difference the recipes plan. An orange line means something else was different too.",
   experimentVerdict: "Counts the answers of all triangle tests between the two batches. If more people find the odd cup than luck explains (under 5% likely), the change can be tasted. Favorites count only from tasters who found the odd cup.",
   experimentDecision: "Your call, written down for next time. Making a beer the current version saves it as the recipe's newest version, so your next brew uses it.",
+  academy: "A brewing course in short lessons, from grain to glass. Each lesson has a check, each module a test, and there is one exam for the whole course. Recipes, brew days and batches point to the lessons that fit them. Your progress is your own; other people who sign in have theirs.",
+  academyReview: "Questions you answered before come back after 1, 3, 7, 21, 60 and 120 days, as long as you get them right. A missed one comes back the next day. A few minutes a week keeps the whole course fresh.",
+  academyRetention: "How many questions you still got right a week or more after you last saw them, over the last six months. It shows what stayed, not what you just read.",
+  academyTeam: "Progress of everyone who can open this brewery. Add people in Settings. Only you, the first sign-in, can see this.",
+  ownLesson: "Your own lessons sit in the course next to the built-in ones. When you change the text or a question, people who passed it see that it was updated and its questions come back for review.",
 } as const;
 
 export type InfoKey = keyof typeof INFO;

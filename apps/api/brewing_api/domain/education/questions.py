@@ -142,7 +142,7 @@ QUESTIONS: tuple[Question, ...] = (
         "hops-3",
         "hops",
         3,
-        "Heavy dry hopping can raise the final gravity and alcohol of a finished beer. Why?",
+        "Heavy dry hopping can lower the FG and raise the alcohol of a finished beer. Why?",
         (
             "Hop sugars ferment",
             "Hop enzymes break down residual dextrins that the yeast then ferments (hop creep)",
