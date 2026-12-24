@@ -49,6 +49,7 @@ from brewing_api.domain.inventory.models import (
     SafetyStockPolicy,
 )
 from brewing_api.domain.lab.models import (
+    Experiment,
     LabBatch,
     LabReading,
     QaPanel,
@@ -94,6 +95,7 @@ __all__ = [
     "BreweryMember",
     "Deviation",
     "EquipmentProfile",
+    "Experiment",
     "FermentationAction",
     "FermentationAdditionCorrection",
     "FermentationAdditionEvent",

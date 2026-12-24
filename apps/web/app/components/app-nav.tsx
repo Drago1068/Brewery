@@ -30,7 +30,7 @@ export const NAV_ITEMS: Item[] = [
   },
   {
     href: "/batches", label: "Batches", short: "Batches",
-    match: (p) => ((p === "/batches" || p.startsWith("/batches/")) && !BREW_DAY.test(p)) || p === "/qa" || p.startsWith("/qa/"),
+    match: (p) => ((p === "/batches" || p.startsWith("/batches/")) && !BREW_DAY.test(p)) || p === "/qa" || p.startsWith("/qa/") || p.startsWith("/experiments"),
     icon: svg(<><path d="M6 3h12l-1.5 17a1.5 1.5 0 0 1-1.5 1.4H9a1.5 1.5 0 0 1-1.5-1.4z" /><path d="M6.6 9h10.8" /><path d="M12 13.5l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z" /></>),
   },
   {

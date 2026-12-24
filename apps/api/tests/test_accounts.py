@@ -63,10 +63,23 @@ def test_every_route_keeps_breweries_apart(active_mash):
         f"{API}/lab/batches/{batch['id']}/qa-panels",
         json={"kind": "true_to_brand", "pass_percent": 75},
     )
+    planned = client.post(
+        f"{API}/lab/experiments",
+        json={
+            "control_version_id": batch["recipe_version_id"],
+            "change": {"kind": "process", "text": "Closed transfer"},
+            "design": "split",
+        },
+    )
+    assert planned.status_code == 201, planned.text
     lists = [p for m, p in _routes() if m == "GET" and "{" not in p and "/metrics/" not in p]
     before = {path: client.get(path) for path in lists}
     home_ids = set().union(*(_ids(r.json()) for r in before.values() if r.status_code == 200))
-    for link in (f"/lab/batches/{batch['id']}", f"/brew-sessions/{active_mash['session_id']}"):
+    for link in (
+        f"/lab/batches/{batch['id']}",
+        f"/lab/experiments/{planned.json()['id']}",
+        f"/brew-sessions/{active_mash['session_id']}",
+    ):
         home_ids |= _ids(client.get(f"{API}{link}").json())
     assert len(home_ids) > 15
 

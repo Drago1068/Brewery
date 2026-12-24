@@ -8,7 +8,7 @@ import { InfoTip } from "@/app/components/info-tip";
 import { QaResultBadge } from "@/app/components/qa-result";
 import { ApiError, apiFetch } from "@/lib/api";
 import { offFlavorLabel } from "@/lib/lab";
-import { KIND_LABEL, nextOpenSeat, offFlavorRows, pourRows, type QaPanel } from "@/lib/qa";
+import { KIND_LABEL, nextOpenSeat, offFlavorRows, pourRows, preferenceText, type QaPanel, type QaPreference } from "@/lib/qa";
 
 /** One QA panel: result, pass-around taster form, pour sheet and every answer. */
 export default function QaPanelPage() {
@@ -24,6 +24,7 @@ export default function QaPanelPage() {
   const [ttb, setTtb] = useState<boolean>();
   const [seat, setSeat] = useState<number>();
   const [picked, setPicked] = useState("");
+  const [liked, setLiked] = useState<QaPreference>();
   const [ticked, setTicked] = useState<string[]>([]);
   const [comment, setComment] = useState("");
   const [peek, setPeek] = useState(false);
@@ -59,13 +60,14 @@ export default function QaPanelPage() {
           true_to_brand: panel.kind === "true_to_brand" ? ttb ?? null : null,
           seat: panel.kind === "triangle" ? currentSeat?.seat ?? null : null,
           picked_code: panel.kind === "triangle" ? picked : null,
+          preference: panel.kind === "triangle" ? liked ?? null : null,
           off_flavors: ticked,
           comment: comment || null,
         }),
       });
       setPanel(updated);
       setSaved(`Saved ${taster}'s answer. Pass it to the next taster.`);
-      setTaster(""); setTtb(undefined); setSeat(undefined); setPicked(""); setTicked([]); setComment("");
+      setTaster(""); setTtb(undefined); setSeat(undefined); setPicked(""); setLiked(undefined); setTicked([]); setComment("");
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (cause) {
       setFormError((cause as Error).message);
@@ -87,13 +89,15 @@ export default function QaPanelPage() {
 
   // While tasters pass the device round, hide the running result so nobody is swayed by it.
   const showResults = panel.status === "closed" || peek;
+  // The names of the beers often give away what was changed.
+  const hideNames = panel.kind === "triangle" && !showResults;
   const ready = taster.trim() && (panel.kind === "true_to_brand" ? ttb !== undefined : Boolean(picked && currentSeat));
   return (
     <div className="page-shell compact-page qa-page">
       <header className="recipe-head">
         <div className="recipe-title">
-          <div className="eyebrow"><Link href="/qa">QA panels</Link> · <Link href={`/batches/${panel.batch_id}`}>{panel.batch_label}</Link></div>
-          <h1>{panel.title}</h1>
+          <div className="eyebrow"><Link href="/qa">QA panels</Link> · <Link href={`/batches/${panel.batch_id}`}>{hideNames ? "Batch" : panel.batch_label}</Link></div>
+          <h1>{hideNames ? "Triangle test" : panel.title}</h1>
           <p className="muted">{KIND_LABEL[panel.kind]} · {panel.held_on}{panel.status === "closed" ? " · closed" : ""}</p>
         </div>
         <div className="qa-actions">
@@ -114,6 +118,7 @@ export default function QaPanelPage() {
       {showResults && <section className={`card qa-summary ${summary.result}`} aria-labelledby="qa-result-heading">
         <h2 id="qa-result-heading">Result <QaResultBadge kind={panel.kind} summary={summary} /> <InfoTip topic="qaResult" label="result" /></h2>
         <p>{summary.message}</p>
+        {panel.kind === "triangle" && preferenceText(summary, panel.setup.sample_a ?? "A", panel.setup.sample_b ?? "B") && <p>{preferenceText(summary, panel.setup.sample_a ?? "A", panel.setup.sample_b ?? "B")}</p>}
         <div className="qa-stats">
           <div><span>Tasters</span><strong>{summary.responses}</strong></div>
           {panel.kind === "true_to_brand" ? (
@@ -168,7 +173,7 @@ export default function QaPanelPage() {
             ) : seats.length > 0 && (
               <>
                 <label>Seat
-                  <select value={currentSeat?.seat ?? ""} onChange={(event) => { setSeat(Number(event.target.value)); setPicked(""); }}>
+                  <select value={currentSeat?.seat ?? ""} onChange={(event) => { setSeat(Number(event.target.value)); setPicked(""); setLiked(undefined); }}>
                     {seats.map((item) => <option key={item.seat} value={item.seat} disabled={item.answered}>Seat {item.seat}{item.answered ? " (done)" : ""}</option>)}
                   </select>
                 </label>
@@ -180,6 +185,14 @@ export default function QaPanelPage() {
                     ))}
                   </fieldset>
                 ) : <p className="muted">Every seat has answered.</p>}
+                {picked && (
+                  <fieldset className="qa-choice">
+                    <legend>Which do you like better?</legend>
+                    {([["odd", `Cup ${picked}`], ["pair", "The other two"], ["none", "No favorite"]] as [QaPreference, string][]).map(([key, label]) => (
+                      <button type="button" key={key} aria-pressed={liked === key} className={liked === key ? "chip selected-ok" : "chip"} onClick={() => setLiked(liked === key ? undefined : key)}>{label}</button>
+                    ))}
+                  </fieldset>
+                )}
               </>
             )}
             <fieldset className="off-flavors">

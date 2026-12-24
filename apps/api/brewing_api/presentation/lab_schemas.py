@@ -77,6 +77,8 @@ class BatchResponse(BatchCreate):
     rating: int | None = None
     review: str | None = None
     fermenter: str | None = None
+    wort_share: Decimal | None = None
+    brewed_with_id: uuid.UUID | None = None
     # brewing, fermenting, finished (final gravity in, not packaged) or packaged.
     stage: str | None = None
     # Filled on the batch list so the Brews and Batches screens can name each recipe.

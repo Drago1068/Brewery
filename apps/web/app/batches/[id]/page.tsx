@@ -27,6 +27,7 @@ import { QaCard } from "./qa-card";
 import { DiagnosisCard } from "./diagnosis";
 import { PlannedVsActualCard } from "./planned-vs-actual";
 import { ReviewCard } from "./review";
+import { ExperimentCard } from "@/app/components/experiment-card";
 import { FermentationCard } from "@/app/components/fermentation-card";
 import { InfoTip } from "@/app/components/info-tip";
 
@@ -137,6 +138,8 @@ export default function BatchPage() {
           )}
         </div>
       </section>
+
+      <ExperimentCard batchId={batch.id} />
 
       {batch.packaged_on && review}
 

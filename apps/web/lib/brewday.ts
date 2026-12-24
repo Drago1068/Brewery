@@ -69,6 +69,8 @@ export type BrewDay = {
     mash_ph: string | null;
     boil_minutes: number;
   };
+  /** One of two fermenters filled on the same brew day. */
+  split?: { second: boolean; other_batch_id: string; other_label: string } | null;
   progress: Progress;
   planned_vs_actual: PlannedVsActual;
 };

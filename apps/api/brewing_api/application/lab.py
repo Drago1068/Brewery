@@ -15,6 +15,7 @@ from brewing_api.application.errors import ConflictError, NotFoundError
 from brewing_api.application.events import audit
 from brewing_api.application.lab_readings import set_fermenter
 from brewing_api.application.planned_vs_actual import planned_vs_actual
+from brewing_api.application.split_brew import share_brew_day
 from brewing_api.domain.identity.models import User
 from brewing_api.domain.lab.models import (
     SCORE_SECTIONS,
@@ -91,6 +92,7 @@ def update_batch(db: Session, user: User, batch_id: uuid.UUID, command) -> LabBa
             set_fermenter(db, batch, command.fermenter)
         else:
             setattr(batch, field, getattr(command, field))
+    share_brew_day(db, batch)
     audit(
         db,
         user.id,

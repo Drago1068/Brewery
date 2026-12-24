@@ -108,6 +108,12 @@ class LabBatch(UuidTimestampMixin, Base):
     packaging: Mapped[str | None] = mapped_column(String(16))
     # Fermenter number or name ("3", "FV2"); each reading keeps the one it was taken in.
     fermenter: Mapped[str | None] = mapped_column(String(40))
+    # Split brew day: this fermenter's part of the wort (0.5), and for the second
+    # fermenter the batch whose brew day made it (see split_brew).
+    wort_share: Mapped[Decimal | None] = mapped_column(Numeric(4, 3))
+    brewed_with_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("lab_batches.id", ondelete="SET NULL"), index=True
+    )
 
 
 class Tasting(UuidTimestampMixin, Base):
@@ -203,5 +209,45 @@ class QaResponse(UuidTimestampMixin, Base):
     true_to_brand: Mapped[bool | None] = mapped_column(Boolean)
     picked_code: Mapped[str | None] = mapped_column(String(8))
     correct: Mapped[bool | None] = mapped_column(Boolean)
+    # Triangle: which they liked better, the "odd" cup, the "pair", or "none".
+    preference: Mapped[str | None] = mapped_column(String(8))
     off_flavors: Mapped[list] = mapped_column(JSON, default=list, nullable=False)
     comment: Mapped[str | None] = mapped_column(Text)
+
+
+class Experiment(UuidTimestampMixin, Base):
+    """A planned experiment: a recipe brewed as it is (control) and with one thing changed
+    (variant), compared blind, ending in the brewer's decision."""
+
+    __tablename__ = "lab_experiments"
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    # What the brewer expects the change to do, written down before tasting.
+    expectation: Mapped[str | None] = mapped_column(Text)
+    # {"kind": ..., "text": "Citra dry hop 4.00 oz to 8.00 oz"}
+    change: Mapped[dict] = mapped_column(JSON, nullable=False)
+    # "split": one brew day, two fermenters. "separate": two brew days.
+    design: Mapped[str] = mapped_column(String(12), nullable=False)
+    planned_tasters: Mapped[int] = mapped_column(Integer, nullable=False)
+    control_version_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("recipe_versions.id", ondelete="RESTRICT"), nullable=False
+    )
+    variant_version_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("recipe_versions.id", ondelete="RESTRICT"), nullable=False
+    )
+    control_batch_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("lab_batches.id", ondelete="SET NULL"), index=True
+    )
+    variant_batch_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("lab_batches.id", ondelete="SET NULL"), index=True
+    )
+    decision: Mapped[str | None] = mapped_column(String(16))
+    conclusion: Mapped[str | None] = mapped_column(Text)
+    decided_on: Mapped[date | None] = mapped_column(Date)
+    # The copy saved when the decision made the chosen version current again.
+    result_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("recipe_versions.id", ondelete="SET NULL")
+    )

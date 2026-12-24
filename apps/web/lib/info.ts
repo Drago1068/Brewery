@@ -74,6 +74,13 @@ export const INFO = {
   qaTaster: "Pass the phone or tablet to each taster in turn. They type their name, answer, and press Save; the form clears for the next one.",
   pourSheet: "For the person pouring: which beer goes in each coded cup at each seat. Keep it hidden from tasters.",
   qaResult: "True to brand passes when the share of yes answers reaches the pass mark and no off-flavor is ticked by a third or more of tasters. A triangle test shows a difference when enough tasters pick the odd cup that chance alone (1 in 3) is under 5% likely.",
+  experiments: "A planned experiment brews a recipe as it is (A) and with one thing changed (B), then checks by blind tasting whether people can tell them apart. Change one thing at a time, or you won't know what made the difference.",
+  experimentChange: "The app copies the recipe and changes only this, so nothing else can slip in. The copy becomes the recipe's next version; the original stays as it is.",
+  experimentDesign: "Split brew: one brew day fills two fermenters, so both beers start from the same wort. It is the fairest test, and works for yeast, dry hops and fermentation temperature. Changes in the mash or boil need two brew days.",
+  experimentTasters: "In a triangle test each taster gets three cups and picks the odd one. More tasters can show smaller differences. One person can do several rounds, but then the answer is only about that person.",
+  experimentFair: "Apart from the change, both beers should have gone the same way. This compares what you measured, allowing for the difference the recipes plan. An orange line means something else was different too.",
+  experimentVerdict: "Counts the answers of all triangle tests between the two batches. If more people find the odd cup than luck explains (under 5% likely), the change can be tasted. Favorites count only from tasters who found the odd cup.",
+  experimentDecision: "Your call, written down for next time. Making a beer the current version saves it as the recipe's newest version, so your next brew uses it.",
 } as const;
 
 export type InfoKey = keyof typeof INFO;

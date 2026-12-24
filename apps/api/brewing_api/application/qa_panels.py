@@ -176,6 +176,7 @@ def add_response(db: Session, user: User, panel_id: uuid.UUID, command) -> dict:
         response.seat = plan["seat"]
         response.picked_code = command.picked_code
         response.correct = command.picked_code == plan["odd_code"]
+        response.preference = command.preference
     db.add(response)
     db.commit()
     return panel_detail(db, user, panel.id)
@@ -243,7 +244,9 @@ def summarize(panel: QaPanel, responses: list[QaResponse]) -> dict:
     else:
         correct = sum(1 for r in responses if r.correct)
         needed = triangle_critical(count)
-        summary.update({"correct": correct, "needed": needed})
+        summary.update(
+            {"correct": correct, "needed": needed, "preferred": preferences(panel, responses)}
+        )
         if count == 0:
             summary.update({"result": "waiting", "message": "No answers yet."})
         elif needed is None:
@@ -271,6 +274,41 @@ def summarize(panel: QaPanel, responses: list[QaResponse]) -> dict:
                 }
             )
     return summary
+
+
+def preferences(panel: QaPanel, responses: list[QaResponse]) -> dict[str, int]:
+    """Which beer the tasters who found the odd cup liked better. The others could not
+    tell the beers apart, so their preference says nothing about them."""
+    votes = {"A": 0, "B": 0, "none": 0}
+    samples = {
+        cup["code"]: cup["sample"]
+        for plan in (panel.setup or {}).get("seats", [])
+        for cup in plan["cups"]
+    }
+    for response in responses:
+        if not response.correct or response.preference is None:
+            continue
+        odd = samples[response.picked_code]
+        if response.preference == "none":
+            votes["none"] += 1
+        else:
+            votes[odd if response.preference == "odd" else ("B" if odd == "A" else "A")] += 1
+    return votes
+
+
+def triangle_odds(tasters: int, share: float = 0.5) -> dict:
+    """How many must pick the odd cup, and how likely the test is to show a difference
+    that `share` of people can really taste (the rest guess right one time in three)."""
+    needed = triangle_critical(tasters)
+    p = share + (1 - share) / 3
+    chance = (
+        0.0
+        if needed is None
+        else sum(
+            comb(tasters, k) * p**k * (1 - p) ** (tasters - k) for k in range(needed, tasters + 1)
+        )
+    )
+    return {"tasters": tasters, "needed": needed, "chance_percent": round(chance * 100)}
 
 
 def _panel_view(db: Session, panel: QaPanel, responses: list[QaResponse], full: bool) -> dict:
@@ -305,6 +343,7 @@ def _panel_view(db: Session, panel: QaPanel, responses: list[QaResponse], full: 
                 "true_to_brand": r.true_to_brand,
                 "picked_code": r.picked_code,
                 "correct": r.correct,
+                "preference": r.preference,
                 "off_flavors": r.off_flavors or [],
                 "comment": r.comment,
                 "created_at": r.created_at,

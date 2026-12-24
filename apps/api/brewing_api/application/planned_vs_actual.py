@@ -48,6 +48,9 @@ def planned_vs_actual(version: RecipeVersion, batch: LabBatch) -> dict:
     planned_fg = _dec(outputs.get("fg_estimate"))
     planned_abv = _dec(outputs.get("abv_percent_estimate"))
     planned_volume = _dec(outputs.get("batch_liters")) or version.batch_size_liters
+    share = getattr(batch, "wort_share", None)
+    if planned_volume and share:
+        planned_volume *= share
     planned_att = None
     if planned_og and planned_fg and planned_og > 1:
         planned_att = (planned_og - planned_fg) / (planned_og - 1) * 100
