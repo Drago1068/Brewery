@@ -26,14 +26,19 @@ def _answer(text: str, reason: str = "STOP") -> dict:
 
 @pytest.fixture
 def google(monkeypatch):
-    fake = SimpleNamespace(status=200, body=_answer(json.dumps(REVIEW)), requests=[])
+    fake = SimpleNamespace(
+        status=200, body=_answer(json.dumps(REVIEW)), requests=[], overloaded=set(), waits=[]
+    )
 
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
             sent = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             fake.requests.append((self.path, self.headers.get("x-goog-api-key"), sent))
-            body = json.dumps(fake.body).encode()
-            self.send_response(fake.status)
+            status, body = fake.status, fake.body
+            if any(model in self.path for model in fake.overloaded):
+                status, body = 503, {"error": {"code": 503, "message": "High demand"}}
+            body = json.dumps(body).encode()
+            self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -44,6 +49,7 @@ def google(monkeypatch):
 
     server = HTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr("brewing_api.application.ai_client.time.sleep", fake.waits.append)
     monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", f"http://127.0.0.1:{server.server_port}")
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     yield fake
@@ -94,8 +100,8 @@ def test_answer_formats_follow_googles_schema_rule(answer):
         (403, "Permission denied", "check GEMINI_API_KEY"),
         (404, "models/x is not found", "check GEMINI_MODEL"),
         (429, "Quota exceeded", "free daily limit"),
-        (503, "Overloaded", "busy"),
-        (500, "Internal", r"failed \(500\)"),
+        (503, "Overloaded", "servers are overloaded"),
+        (501, "Unknown", r"failed \(501\)"),
     ],
 )
 def test_google_failures_are_plain_messages(google, status, error, message):
@@ -118,6 +124,24 @@ def test_unusable_answers_are_plain_messages(google, body, message):
     google.body = body
     with pytest.raises(DomainError, match=message):
         _ask()
+
+
+def test_an_overloaded_model_is_tried_again_and_then_the_backup_answers(google):
+    google.overloaded = {"main-model"}
+    client = GeminiClient("the-key", "main-model", "backup-model")
+    assert client.ask("s", "p", RecipeReview, "review").summary == "Clean."
+    asked = [path.rsplit("/", 1)[1].split(":")[0] for path, *_ in google.requests]
+    assert asked == ["main-model"] * 3 + ["backup-model"]
+    assert client.model == "backup-model"  # saved with the answer
+    assert google.waits == [0, 2, 5, 0]
+
+
+def test_a_used_up_limit_is_not_retried(google):
+    google.status = 429
+    google.body = {"error": {"code": 429, "message": "Quota exceeded"}}
+    with pytest.raises(DomainError, match="limit for this AI key"):
+        GeminiClient("the-key", "main-model", "backup-model").ask("s", "p", RecipeReview, "review")
+    assert len(google.requests) == 1
 
 
 def test_unreachable_google_is_a_plain_message(monkeypatch):

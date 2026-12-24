@@ -479,7 +479,10 @@ def resolve_draft(changes: list[RecipeChange], refs: dict) -> list[dict]:
 class AiDiagnoser:
     def __init__(self, client: AiClient) -> None:
         self._client = client
-        self.model = client.model
+
+    @property
+    def model(self) -> str:
+        return self._client.model
 
     def diagnose(self, context: dict) -> Diagnosis:
         prompt = "Diagnose this batch and draft the next version.\n\n" + json.dumps(
