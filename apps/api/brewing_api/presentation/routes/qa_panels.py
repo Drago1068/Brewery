@@ -37,6 +37,7 @@ class QaAnswer(BaseModel):
     true_to_brand: bool | None = None
     seat: int | None = Field(default=None, ge=1, le=60)
     picked_code: str | None = Field(default=None, max_length=8)
+    preference: Literal["odd", "pair", "none"] | None = None
     off_flavors: list[OffFlavor] = Field(default_factory=list, max_length=len(OFF_FLAVORS))
     comment: str | None = Field(default=None, max_length=2000)
 
@@ -50,6 +51,13 @@ def create_panel(batch_id: uuid.UUID, command: QaPanelCreate, db: Db, user: Curr
 @router.get("/qa-panels")
 def list_panels(db: Db, user: CurrentUser, batch_id: uuid.UUID | None = None) -> list[dict]:
     return service.list_panels(db, user, batch_id)
+
+
+@router.get("/triangle-odds")
+def triangle_odds(_user: CurrentUser) -> list[dict]:
+    """Per number of tasters: how many must be right, and how often the test would show a
+    difference that half of people can taste."""
+    return [service.triangle_odds(count) for count in range(3, 61)]
 
 
 @router.get("/qa-panels/{panel_id}")

@@ -22,6 +22,7 @@ from brewing_api.application.events import audit
 from brewing_api.application.lab import _owned_batch
 from brewing_api.application.recipe_rating import recipe_ratings
 from brewing_api.application.recipes import get_owned_version, list_owned_recipes
+from brewing_api.application.split_brew import in_fermenter
 from brewing_api.domain.identity.models import User
 from brewing_api.domain.ingredients.models import Ingredient, IngredientLot, Supplier
 from brewing_api.domain.inventory.models import (
@@ -868,6 +869,24 @@ def _needs(db: Session, version_ids: list[uuid.UUID]) -> dict[uuid.UUID, dict[uu
 TYPE_ORDER = {"FERMENTABLE": 0, "ADJUNCT": 0, "HOP": 1, "YEAST": 2}
 
 
+def _batch_needs(db: Session, batch: LabBatch) -> dict[uuid.UUID, Decimal]:
+    """The batch's ingredients. On a split brew day the first fermenter takes the whole
+    wort's grain and hops; each takes its share of what goes in after the boil."""
+    if batch.wort_share is None:
+        return _needs(db, [batch.recipe_version_id])[batch.recipe_version_id]
+    needs: dict[uuid.UUID, Decimal] = defaultdict(lambda: ZERO)
+    for ingredient_id, amount, use_stage in db.execute(
+        select(
+            RecipeIngredient.ingredient_id, RecipeIngredient.amount, RecipeIngredient.use_stage
+        ).where(RecipeIngredient.recipe_version_id == batch.recipe_version_id)
+    ):
+        if in_fermenter(use_stage):
+            needs[ingredient_id] += amount * batch.wort_share
+        elif batch.brewed_with_id is None:
+            needs[ingredient_id] += amount
+    return needs
+
+
 def _need_lines(needed: dict, rows: dict[uuid.UUID, dict]) -> list[dict]:
     """Needed against on hand, with what the missing part would cost at the last price."""
     lines = []
@@ -931,7 +950,7 @@ def batch_stock(db: Session, user: User, batch_id: uuid.UUID) -> dict:
     """What this batch's recipe needs against what is on hand: the shopping list,
     and once taken, which lots went into it."""
     batch = _owned_batch(db, user, batch_id)
-    needed = _needs(db, [batch.recipe_version_id])[batch.recipe_version_id]
+    needed = _batch_needs(db, batch)
     ingredients = {
         i.id: i for i in db.scalars(select(Ingredient).where(Ingredient.id.in_(list(needed))))
     }

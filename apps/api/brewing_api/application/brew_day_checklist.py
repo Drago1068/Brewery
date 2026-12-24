@@ -22,6 +22,12 @@ from brewing_api.application.errors import DomainError
 from brewing_api.application.events import audit
 from brewing_api.application.lab import _owned_batch
 from brewing_api.application.planned_vs_actual import planned_vs_actual
+from brewing_api.application.split_brew import (
+    in_fermenter,
+    share_brew_day,
+    share_of,
+    split_view,
+)
 from brewing_api.domain.identity.models import User
 from brewing_api.domain.ingredients.models import Ingredient
 from brewing_api.domain.recipes.models import (
@@ -63,11 +69,13 @@ def _s(value) -> str | None:
     return None if value is None else str(value)
 
 
-def _item(line: RecipeIngredient, ingredient: Ingredient | None) -> dict:
+def _item(line: RecipeIngredient, ingredient: Ingredient | None, share: Decimal) -> dict:
+    # A split wort: each fermenter gets its share of what goes in after the boil.
+    amount = line.amount * share if share != 1 and in_fermenter(line.use_stage) else line.amount
     return {
         "name": ingredient.name if ingredient else "Ingredient",
         "category": ingredient.category if ingredient else None,
-        "amount": str(line.amount),
+        "amount": str(amount),
         "unit": line.unit,
         "use_stage": line.use_stage,
         "minutes": line.timing_minutes,
@@ -96,6 +104,7 @@ def build_steps(
     version: RecipeVersion,
     process_steps: list[RecipeProcessStep],
     lines: list[tuple[RecipeIngredient, Ingredient | None]],
+    share: Decimal = Decimal(1),
 ) -> list[dict]:
     """Ordered checklist: prep, mash, lauter, boil (additions by time), whirlpool,
     chill and pitch, then what comes later (dry hops)."""
@@ -103,7 +112,7 @@ def build_steps(
     boil = version.boil_duration_minutes or 60
     by_stage: dict[str, list[dict]] = {}
     for line, ingredient in lines:
-        by_stage.setdefault(line.use_stage, []).append(_item(line, ingredient))
+        by_stage.setdefault(line.use_stage, []).append(_item(line, ingredient, share))
 
     steps: list[dict] = []
 
@@ -195,7 +204,7 @@ def build_steps(
         "chill",
         "chill",
         "Chill and transfer to the fermenter",
-        planned_volume_liters=outputs.get("batch_liters") or _s(version.batch_size_liters),
+        planned_volume_liters=_fermenter_liters(version, share),
         measure=["og", "fermenter_volume_liters"],
     )
     add(
@@ -211,14 +220,21 @@ def build_steps(
     return steps
 
 
-def _planned(version: RecipeVersion) -> dict:
+def _fermenter_liters(version: RecipeVersion, share: Decimal) -> str | None:
+    whole = (version.calculation_outputs or {}).get("batch_liters") or version.batch_size_liters
+    if whole is None or share == 1:
+        return _s(whole)
+    return str(Decimal(str(whole)) * share)
+
+
+def _planned(version: RecipeVersion, share: Decimal) -> dict:
     outputs = version.calculation_outputs or {}
     return {
         "strike_liters": outputs.get("strike_liters"),
         "strike_temperature_c": outputs.get("strike_temperature_c"),
         "preboil_volume_liters": outputs.get("pre_boil_liters"),
         "postboil_volume_liters": outputs.get("post_boil_liters"),
-        "fermenter_volume_liters": outputs.get("batch_liters") or _s(version.batch_size_liters),
+        "fermenter_volume_liters": _fermenter_liters(version, share),
         "mash_ph": _s(version.target_mash_ph),
         "boil_minutes": version.boil_duration_minutes or 60,
     }
@@ -255,7 +271,7 @@ def _steps(db: Session, batch) -> list[dict]:
             .order_by(RecipeIngredient.amount.desc())
         ).tuples()
     )
-    return build_steps(version, process_steps, lines)
+    return build_steps(version, process_steps, lines, share_of(batch))
 
 
 def checklist(db: Session, user: User, batch_id: uuid.UUID) -> dict:
@@ -269,7 +285,8 @@ def checklist(db: Session, user: User, batch_id: uuid.UUID) -> dict:
         "recipe_name": recipe.name,
         "version_number": version.version_number,
         "steps": _steps(db, batch),
-        "planned": _planned(version),
+        "planned": _planned(version, share_of(batch)),
+        "split": split_view(db, batch),
         "progress": _progress(batch),
         "planned_vs_actual": planned_vs_actual(version, batch),
     }
@@ -331,6 +348,7 @@ def update(db: Session, user: User, batch_id: uuid.UUID, command) -> dict:
         # The phone sends its local date: brewing runs past midnight UTC in the US.
         batch.brew_date = command.today or utc_now().date()
     batch.brew_day = record
+    share_brew_day(db, batch)
     audit(db, user.id, "BREW_DAY_UPDATED", "LabBatch", batch.id)
     db.commit()
     return checklist(db, user, batch_id)

@@ -362,6 +362,13 @@ export default function BrewDayPage() {
         ))}
       </div>
 
+      {data.split && (
+        <p className="split-note">
+          {data.split.second
+            ? <>This fermenter is filled from the brew day of <Link href={`/batches/${data.split.other_batch_id}/brew-day`}>{data.split.other_label}</Link>. Do the mash and boil there; they show up here. Here you only pitch the yeast and add what&apos;s listed under Ferment.</>
+            : <>One brew day, two fermenters. Half of this wort goes to <Link href={`/batches/${data.split.other_batch_id}/brew-day`}>{data.split.other_label}</Link>, which gets this brew day copied to it. Yeast and dry hops here are for one fermenter.</>}
+        </p>
+      )}
       {error && <div className="alert error" role="alert">{error}</div>}
       {unsaved && <p className="muted small bd-unsaved">Not saved yet. Changes are kept on this device and sent when the connection is back.</p>}
 

@@ -269,6 +269,12 @@ def _result(db: Session, batch: LabBatch, version: RecipeVersion, summary: dict)
     }
 
 
+def batch_result(db: Session, batch: LabBatch) -> dict:
+    """One batch's measured and tasted results, as the compare table shows them."""
+    version = db.get(RecipeVersion, batch.recipe_version_id)
+    return _result(db, batch, version, _summaries(db, [batch.id]).get(batch.id, {}))
+
+
 def _rank(batch: LabBatch, summary: dict) -> tuple:
     """Best = highest rating, then best scoresheet total, then closest to target."""
     return (batch.rating or 0, summary.get("best_score") or 0, summary.get("best_match") or 0)

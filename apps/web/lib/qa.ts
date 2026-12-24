@@ -13,8 +13,11 @@ export type QaSummary = {
   percent?: number | null;
   correct?: number;
   needed?: number | null;
+  /** What the tasters who found the odd cup liked better. */
+  preferred?: { A: number; B: number; none: number };
 };
 
+export type QaPreference = "odd" | "pair" | "none";
 export type QaCup = { code: string; sample: "A" | "B" };
 export type QaSeat = { seat: number; cups: QaCup[]; odd_code: string; answered?: boolean };
 
@@ -38,6 +41,7 @@ export type QaResponse = {
   true_to_brand: boolean | null;
   picked_code: string | null;
   correct: boolean | null;
+  preference?: QaPreference | null;
   off_flavors: string[];
   comment: string | null;
 };
@@ -99,4 +103,11 @@ export function offFlavorRows(summary: QaSummary): { key: string; count: number;
       percent: summary.responses ? Math.round((count * 100) / summary.responses) : 0,
       flagged: summary.flagged_off_flavors.includes(key),
     }));
+}
+
+/** "4 liked Batch 12, 2 liked Gold, 1 had no favorite", or nothing when nobody said. */
+export function preferenceText(summary: QaSummary, sampleA: string, sampleB: string): string {
+  const votes = summary.preferred;
+  if (!votes || votes.A + votes.B + votes.none === 0) return "";
+  return `Of those who found the odd cup, ${votes.A} liked ${sampleA} better, ${votes.B} liked ${sampleB} better and ${votes.none} had no favorite.`;
 }

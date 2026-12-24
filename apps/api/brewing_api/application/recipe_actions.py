@@ -23,7 +23,7 @@ from brewing_api.domain.equipment.models import EquipmentProfile
 from brewing_api.domain.identity.models import User
 from brewing_api.domain.ingredients.models import Ingredient
 from brewing_api.domain.inventory.models import InventoryReservation
-from brewing_api.domain.lab.models import LabBatch, SensoryTarget
+from brewing_api.domain.lab.models import Experiment, LabBatch, SensoryTarget
 from brewing_api.domain.recipes.models import (
     Recipe,
     RecipeIngredient,
@@ -88,7 +88,7 @@ def _owned_recipe(db: Session, user: User, recipe_id: uuid.UUID) -> Recipe:
 
 
 def _brewed_counts(db: Session, version_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
-    """Batches, brew sessions and stock reservations per version (anything that
+    """Batches, brew sessions, stock reservations and experiments per version (anything that
     makes a version part of the brewing record)."""
     counts: dict[uuid.UUID, int] = {version_id: 0 for version_id in version_ids}
     if not version_ids:
@@ -101,6 +101,9 @@ def _brewed_counts(db: Session, version_ids: list[uuid.UUID]) -> dict[uuid.UUID,
         )
         for version_id, count in rows:
             counts[version_id] += count
+    for column in (Experiment.control_version_id, Experiment.variant_version_id):
+        for version_id in db.scalars(select(column).where(column.in_(version_ids))):
+            counts[version_id] += 1
     return counts
 
 
