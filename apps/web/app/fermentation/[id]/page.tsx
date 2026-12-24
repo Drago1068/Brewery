@@ -14,6 +14,7 @@ import { formatTemp, tempLabel } from "@/lib/process";
 import { clientStorage, loadTempUnit, loadUnits } from "@/lib/settings";
 import { FermentationChart } from "@/app/components/fermentation-chart";
 import { InfoTip } from "@/app/components/info-tip";
+import { LearnCard } from "@/app/components/learn-card";
 import { GuideNote } from "@/app/batches/[id]/brew-day/parts";
 
 import { TiltPanel } from "./tilt";
@@ -159,6 +160,8 @@ export default function FermentationLogPage() {
           {detail.tilt_offset_points !== 0 && <p className="small muted">Your Tilt reads {Math.abs(detail.tilt_offset_points).toFixed(0)} points {detail.tilt_offset_points < 0 ? "higher" : "lower"} than your meter, so the numbers above, the chart and the forecast shift it to match. The log shows what the Tilt sent.</p>}
         </section>
       )}
+
+      <LearnCard path={`batches/${id}`} title="Learn at this stage" />
 
       {detail.stage !== "packaged" && (
         <section className="card compact-card" aria-labelledby="add-heading">

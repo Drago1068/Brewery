@@ -21,6 +21,7 @@ import {
 import { clientStorage, loadUnits } from "@/lib/settings";
 
 import { InfoTip } from "@/app/components/info-tip";
+import { LearnCard } from "@/app/components/learn-card";
 import { RecipeStars } from "@/app/components/recipe-stars";
 import { SrmSwatch } from "@/app/components/srm-swatch";
 
@@ -259,6 +260,8 @@ export default function RecipePage() {
           )}
         </div>
       </div>
+
+      <LearnCard path={`recipe-versions/${id}`} title="Learn for this recipe" />
     </div>
   );
 }

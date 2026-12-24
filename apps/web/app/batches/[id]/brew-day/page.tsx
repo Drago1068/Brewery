@@ -37,6 +37,7 @@ import { clientStorage, loadTempUnit, loadUnits, saveTempUnit } from "@/lib/sett
 import { FermentationCard } from "@/app/components/fermentation-card";
 import { CancelBrew } from "@/app/components/cancel-brew";
 import { InfoTip } from "@/app/components/info-tip";
+import { LearnCard } from "@/app/components/learn-card";
 import { FermentTab, WaterTab, YeastTab } from "@/app/recipes/[id]/process-tabs";
 
 import { PlannedVsActualCard } from "../planned-vs-actual";
@@ -426,6 +427,7 @@ export default function BrewDayPage() {
                 {process ? <FermentTab {...process} /> : noRecipe}
               </>
             )}
+            {shown !== "timer" && <LearnCard key={shown} path={`batches/${id}?step=${shown}`} title="Learn for this step" newTab />}
             {shown === "timer" && <TimersPanel steps={steps} extras={extras} alarmsHref={alarmsHref} heading={false} {...day} />}
             {shown === "results" && (
               <>

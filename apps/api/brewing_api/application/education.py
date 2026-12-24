@@ -11,6 +11,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from brewing_api.application.auth import SignedIn
 from brewing_api.application.errors import DomainError, NotFoundError
 from brewing_api.application.events import audit
 from brewing_api.domain.education.models import PlacementResult
@@ -21,7 +22,6 @@ from brewing_api.domain.education.questions import (
     QUIZ_VERSION,
     TOPICS,
 )
-from brewing_api.domain.identity.models import User
 
 PLACED = {0: "Foundations", 1: "Foundations", 2: "Intermediate", 3: "Advanced"}
 NEXT_STEP = {
@@ -94,14 +94,15 @@ def score(answers: dict[str, int | None]) -> tuple[list[dict], str]:
     return results, overall
 
 
-def submit(db: Session, user: User, answers: dict[str, int | None]) -> PlacementResult:
+def submit(db: Session, signed_in: SignedIn, answers: dict[str, int | None]) -> PlacementResult:
     for question_id, choice in answers.items():
         question = BY_ID.get(question_id)
         if question is not None and choice is not None and not 0 <= choice < len(question.options):
             raise DomainError(f"Answer for {question_id} is not one of its options")
     topic_results, overall = score(answers)
     result = PlacementResult(
-        owner_id=user.id,
+        owner_id=signed_in.brewery.id,
+        account_id=signed_in.account.id,
         quiz_version=QUIZ_VERSION,
         answers=answers,
         topic_results=topic_results,
@@ -109,19 +110,31 @@ def submit(db: Session, user: User, answers: dict[str, int | None]) -> Placement
     )
     db.add(result)
     db.flush()
-    audit(db, user.id, "PLACEMENT_COMPLETED", "PlacementResult", result.id, {"overall": overall})
+    audit(
+        db,
+        signed_in.brewery.id,
+        "PLACEMENT_COMPLETED",
+        "PlacementResult",
+        result.id,
+        {"overall": overall},
+    )
     db.commit()
     db.refresh(result)
     return result
 
 
-def latest(db: Session, user: User) -> PlacementResult:
-    result = db.scalar(
+def find_latest(db: Session, signed_in: SignedIn) -> PlacementResult | None:
+    """The person's own latest result, whichever brewery was open when they took the quiz."""
+    return db.scalar(
         select(PlacementResult)
-        .where(PlacementResult.owner_id == user.id)
+        .where(PlacementResult.account_id == signed_in.account.id)
         .order_by(PlacementResult.created_at.desc())
         .limit(1)
     )
+
+
+def latest(db: Session, signed_in: SignedIn) -> PlacementResult:
+    result = find_latest(db, signed_in)
     if result is None:
         raise NotFoundError("No placement quiz taken yet")
     return result

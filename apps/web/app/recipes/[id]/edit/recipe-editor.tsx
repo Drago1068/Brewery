@@ -17,6 +17,7 @@ import { clientStorage, loadUnits } from "@/lib/settings";
 import { IngredientPicker } from "./ingredient-picker";
 import { LiveStats } from "./live-stats";
 import { InfoTip } from "@/app/components/info-tip";
+import { LearnCard } from "@/app/components/learn-card";
 
 import { ProcessEditor, draftPayload, toDraft, type ProcessDraft, type SaltPlan } from "./process-editor";
 
@@ -253,6 +254,7 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
 
   if (!design) return <div className="page-shell recipe-page">{error ? <div className="alert error" role="alert">{error}</div> : <p>Loading recipe…</p>}</div>;
   const byId = new Map(catalog.map((item) => [item.id, item]));
+  const firstTemp = Number(draft?.fermentation?.steps[0]?.temp);
   const info = new Map(previewKeys.map((key, index) => [key, preview?.lines[index]]));
 
   return (
@@ -342,6 +344,22 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
             }}
           />
         )}
+
+        <LearnCard
+          path="draft"
+          title="Learn for this recipe"
+          newTab
+          draft={{
+            ingredients: previewLines(lines).ingredients,
+            style_name: style.trim() || null,
+            og: Number(preview?.outputs?.og) || undefined,
+            abv: Number(preview?.outputs?.abv_percent_estimate) || undefined,
+            srm: Number(preview?.outputs?.color_srm_estimate) || undefined,
+            ibu: Number(preview?.outputs?.ibu_estimate) || undefined,
+            ferment_c: firstTemp && Number.isFinite(firstTemp) ? (units === "metric" ? firstTemp : (firstTemp - 32) / 1.8) : undefined,
+            water_target: Object.values(draft?.water?.target ?? {}).some(Boolean),
+          }}
+        />
 
         <div className="edit-save">
           {!creating && <label>What changed (saved with v-next)<input name="change_note" required maxLength={500} defaultValue={diagnosis?.diagnosis.change_note.slice(0, 500) ?? ""} placeholder="e.g. +1 oz Citra whirlpool, mash 2°F lower" /></label>}
