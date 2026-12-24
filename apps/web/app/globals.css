@@ -771,3 +771,9 @@ h1 .info-tip, h2 .info-tip { vertical-align:middle; }
   .exp-fields,.exp-choices { grid-template-columns:1fr; }.exp-fields .wide,.exp-fields p { grid-column:auto; }
   .exp-sides { grid-template-columns:1fr; gap:0; }
 }
+
+/* AI recipe ideas on "What can I brew?" */
+.ideas { margin-bottom:14px; }.ideas .list-filters select { flex:1 1 170px; min-width:0; max-width:100%; }.ideas .list-filters .primary { min-height:40px; padding:0 16px; }
+.idea-card a { color:var(--primary); }.idea-text { margin:0; font-size:.88rem; }
+.idea-card summary { cursor:pointer; color:var(--primary); font-weight:700; font-size:.85rem; }
+.ai-review .idea-lines { margin:8px 0; gap:2px; font-size:.86rem; }.ai-review .idea-checks { gap:2px; font-size:.84rem; color:var(--warn-ink); }

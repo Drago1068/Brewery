@@ -122,8 +122,14 @@ arrive. Readings sent while it is away from home are lost.
 
 ## Add the AI key later
 
-Get a key at console.anthropic.com (**API Keys > Create Key**). Then connect
-with SSH and run, replacing `sk-ant-...` with your key:
+The key turns on the recipe review, batch diagnosis and recipe ideas. It is paid
+separately from a Claude subscription.
+
+1. Sign in at platform.claude.com, open **Billing** and click **Buy credits**.
+2. Open platform.claude.com/keys/api-keys, click **Create key**, name it
+   `Brewery` and copy it. The key is shown only once.
+
+Then connect with SSH and run, replacing `sk-ant-...` with your key:
 
 ```sh
 cd /volume1/docker/brewery

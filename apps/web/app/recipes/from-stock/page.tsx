@@ -12,6 +12,8 @@ import { formatVolume } from "@/lib/recipe";
 import { clientStorage, loadUnits } from "@/lib/settings";
 import { buyCost, formatStock, type Brewable } from "@/lib/stock";
 
+import { RecipeIdeas } from "./ideas";
+
 const PAGE = 40;
 
 /** The brewer's own recipes ranked by how little there is to buy. */
@@ -42,6 +44,7 @@ export default function FromStockPage() {
     <div className="page-shell compact-page">
       <p className="crumb"><Link href="/">Recipes</Link> · <Link href="/stock">Inventory</Link></p>
       <div className="list-head"><h1>What can I brew? <InfoTip topic="brewable" label="what can I brew" /> <span className="muted">{ready} ready now</span></h1></div>
+      <RecipeIdeas units={units} />
       <div className="list-filters">
         <input type="search" aria-label="Search recipes" placeholder="Search name or style" value={query} onChange={(event) => setQuery(event.target.value)} />
         <select aria-label="How much to buy" value={atMost} onChange={(event) => setAtMost(event.target.value)}>

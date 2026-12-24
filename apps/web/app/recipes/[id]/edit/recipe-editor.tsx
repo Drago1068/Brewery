@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
 import { USE_STAGES, type Ingredient } from "@/lib/designer";
 import { applyDraft, type BatchDiagnosis, type DraftChange } from "@/lib/diagnosis";
+import { ideaFromSearch, ideaNotes, ideaProcess, type IdeaSource, type NewIdea } from "@/lib/ideas";
 import { presetMash, MASH_PRESETS } from "@/lib/process";
 import { type RecipeDesign } from "@/lib/recipe";
 import { SALT_LIBRARY_NAME, findSalt, previewLines, yeastAttenuation, type Preview } from "@/lib/recipeDesign";
@@ -40,7 +41,7 @@ function blankProcess() {
 
 /** The recipe editor (BeerSmith style, live numbers). With `versionId` it saves the next
  * version of that recipe (Brewfather style, the old version is never changed); without it
- * it creates a new recipe. */
+ * it creates a new recipe, blank or from an AI recipe idea (?ideas=<id>&idea=<n>). */
 export function RecipeEditor({ versionId }: { versionId?: string }) {
   const router = useRouter();
   const creating = !versionId;
@@ -63,6 +64,7 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
   const [draft, setDraft] = useState<ProcessDraft>();
   const [dirty, setDirty] = useState<Set<string>>(new Set());
   const [diagnosis, setDiagnosis] = useState<BatchDiagnosis>();
+  const [idea, setIdea] = useState<{ source: IdeaSource; idea: NewIdea }>();
   const [aiKeys, setAiKeys] = useState<Set<string>>(new Set());
   const [byHand, setByHand] = useState<DraftChange[]>([]);
   const [preview, setPreview] = useState<Preview>();
@@ -78,16 +80,24 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
   useEffect(() => {
     // ?diagnosis=<id>: open an AI batch diagnosis draft on top of this version.
     const diagnosisId = versionId ? new URLSearchParams(window.location.search).get("diagnosis") : null;
+    const ideaSource = versionId ? null : ideaFromSearch(window.location.search);
     Promise.all([
       versionId ? apiFetch<Design>(`/recipe-designs/${versionId}`) : Promise.resolve(undefined),
       apiFetch<Ingredient[]>("/ingredients"), apiFetch<Equipment[]>("/equipment-profiles"), apiFetch<StyleName[]>("/styles").catch(() => []),
       diagnosisId ? apiFetch<BatchDiagnosis>(`/lab/diagnoses/${diagnosisId}`) : Promise.resolve(undefined),
+      ideaSource ? apiFetch<NewIdea>(`/recipe-ideas/${ideaSource.ideas_id}/new/${ideaSource.idea_number}`) : Promise.resolve(undefined),
     ])
-      .then(([loaded, items, profiles, styleNames, diagnosed]) => {
+      .then(([loaded, items, profiles, styleNames, diagnosed, suggested]) => {
         setEquipment(profiles);
         setStyles(styleNames);
         const fallback = profiles.find((p) => p.is_default) ?? profiles[0];
-        const start: Design = loaded ?? {
+        const fromIdea: Design | undefined = suggested && {
+          recipe_id: "", version_id: "", version_number: 0, name: suggested.name, batch_size_liters: suggested.batch_size_liters,
+          calculations: { apparent_attenuation_assumption: suggested.attenuation }, ingredients: suggested.lines,
+          equipment_profile_id: suggested.equipment_profile_id, style_name: suggested.style_name, boil_duration_minutes: suggested.boil_minutes, notes: null,
+        };
+        if (suggested && ideaSource) setIdea({ source: ideaSource, idea: suggested });
+        const start: Design = loaded ?? fromIdea ?? {
           recipe_id: "", version_id: "", version_number: 0, name: "", batch_size_liters: fallback?.default_batch_liters ?? "",
           calculations: {}, ingredients: [], equipment_profile_id: fallback?.id ?? null, style_name: null, boil_duration_minutes: 60, notes: null,
         };
@@ -103,7 +113,7 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
           return index === -1 ? CATEGORY_ORDER.length : index;
         };
         let startLines = toEditLines([...start.ingredients].sort((a, b) => rank(a.ingredient_id) - rank(b.ingredient_id)), items, units);
-        let startDraft = loaded ? (loaded.process ? toDraft(loaded.process, units) : undefined) : toDraft(blankProcess(), units);
+        let startDraft = loaded ? (loaded.process ? toDraft(loaded.process, units) : undefined) : toDraft(suggested ? ideaProcess(suggested) : blankProcess(), units);
         if (!loaded) setDirty(new Set(PROCESS_KEYS));
         if (loaded && diagnosed && diagnosed.recipe_version_id === loaded.version_id) {
           const applied = applyDraft(startLines, startDraft, diagnosed.draft, units);
@@ -208,6 +218,7 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
     };
     if (!creating) body.change_note = text("change_note");
     if (diagnosis) body.diagnosis_id = diagnosis.id;
+    if (idea) { Object.assign(body, idea.source); body.notes = ideaNotes(idea.idea); }
     const liters = volumeToLiters(batch, units);
     if (batch.trim() || creating) {
       if (!liters) { setError(`Batch size must be a number of ${volumeUnit} above 0.`); return; }
@@ -255,6 +266,12 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
             <div className="alert ai-draft" role="status">
               <strong>Draft from the AI diagnosis.</strong> {diagnosis.draft.length - byHand.length} change{diagnosis.draft.length - byHand.length === 1 ? "" : "s"} filled in (marked AI). Check them, then save; nothing is changed until you do.
               {byHand.length > 0 && <div>Still to do by hand: {byHand.map((c) => c.change).join("; ")}</div>}
+            </div>
+          )}
+          {idea && (
+            <div className="alert ai-draft" role="status">
+              <strong>Draft from an AI recipe idea.</strong> {idea.idea.saved_version_id ? "You already saved this idea; saving again makes a second recipe." : "Check the amounts, then create the recipe; nothing is saved until you do."} Watch for: {idea.idea.watch_for}
+              {idea.idea.checks.length > 0 && <div>Check: {idea.idea.checks.join("; ")}</div>}
             </div>
           )}
           <div className="edit-fields">
@@ -331,7 +348,7 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
           {error && <p className="field-error" role="alert">{error}</p>}
           <div className="edit-buttons">
             <button className="primary" disabled={busy}>{busy ? "Saving…" : creating ? "Create recipe" : "Save as new version"}</button>
-            <Link className="tool-button" href={creating ? "/" : `/recipes/${versionId}`}>Cancel</Link>
+            <Link className="tool-button" href={idea ? "/recipes/from-stock" : creating ? "/" : `/recipes/${versionId}`}>Cancel</Link>
           </div>
         </div>
       </form>

@@ -16,6 +16,8 @@ BeerSmith library before rebuilding a recipe designer.
   AI recipe review, Education placement.
 - **Release 2** – phone brew day, Tilt and other sensor readings, planned vs actual.
 - **Release 3** – AI diagnosis and AI-drafted next version, compared with the best batch.
+- **AI recipe ideas** – "What can I brew?" picks from the brewer's recipes and drafts new
+  ones from the inventory; the app calculates the numbers.
 - **Release 4** – recipe designer parity with BeerSmith; professional quality tools.
 
 Rule that carries over: the software calculates, the AI interprets. Brewing numbers

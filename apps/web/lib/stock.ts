@@ -24,6 +24,7 @@ export type NeedLine = StockRow & { needed: string; short: string; buy_cost: str
 export type StockOptions = { suppliers: string[]; locations: string[]; spec_keys: Record<string, string[]> };
 export type Place = { id: string; name: string; in_stock: number };
 export type Brewable = {
+  recipe_id: string;
   version_id: string;
   name: string;
   style_name: string | null;

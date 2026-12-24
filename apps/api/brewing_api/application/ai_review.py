@@ -204,7 +204,9 @@ def build_context(db: Session, user: User, version_id: uuid.UUID) -> dict:
     }
 
 
-def ask_claude(client, model: str, system: str, prompt: str, output_format, what: str):
+def ask_claude(
+    client, model: str, system: str, prompt: str, output_format, what: str, max_tokens: int = 16000
+):
     """One structured-output call to Claude; API failures become DomainErrors the app
     shows as plain messages. ``what`` names the task in those messages."""
     import anthropic
@@ -212,7 +214,7 @@ def ask_claude(client, model: str, system: str, prompt: str, output_format, what
     try:
         response = client.beta.messages.parse(
             model=model,
-            max_tokens=16000,
+            max_tokens=max_tokens,
             system=system,
             thinking={"type": "adaptive"},
             output_config={"effort": "high"},
@@ -230,6 +232,8 @@ def ask_claude(client, model: str, system: str, prompt: str, output_format, what
         raise DomainError(f"The AI service failed ({exc.status_code})", 502) from exc
     except anthropic.APIConnectionError as exc:
         raise DomainError("Could not reach the AI service", 502) from exc
+    except ValueError as exc:  # cut off mid-answer, so it doesn't fit the format
+        raise DomainError(f"The AI {what} came back incomplete; try again", 502) from exc
     if response.stop_reason == "refusal":
         raise DomainError(f"The AI declined the {what}", 502)
     if response.parsed_output is None:
