@@ -79,7 +79,7 @@ It asks three things:
    step 2, or type the right one.
 2. **The password you will log in with.** At least 12 characters. Nothing shows
    while you type.
-3. **Anthropic API key.** This turns on the AI recipe review. Press Enter to
+3. **Gemini API key.** This turns on the AI features. Press Enter to
    skip it for now (see "Add the AI key later" below).
 
 It then writes all the settings to a file named `.env` (with random passwords
@@ -122,19 +122,24 @@ arrive. Readings sent while it is away from home are lost.
 
 ## Add the AI key later
 
-The key turns on the recipe review, batch diagnosis and recipe ideas. It is paid
-separately from a Claude subscription.
+The key turns on the recipe review, batch diagnosis and recipe ideas. It is a
+Google Gemini key; a Gemini app subscription does not include it.
 
-1. Sign in at platform.claude.com, open **Billing** and click **Buy credits**.
-2. Open platform.claude.com/keys/api-keys, click **Create key**, name it
-   `Brewery` and copy it. The key is shown only once.
+1. Sign in at aistudio.google.com/apikey and click **Create API key**, then copy
+   the key.
+2. Optional: on the same page click **Set up billing** next to the project. The
+   free tier works without it, but Google may then read and use what the app
+   sends to improve its products. With billing on it does not.
 
-Then connect with SSH and run, replacing `sk-ant-...` with your key:
+Then connect with SSH and run, replacing `your-key` with your key. The last line
+asks one tiny question and says whether the key works:
 
 ```sh
 cd /volume1/docker/brewery
-sed -i 's/^ANTHROPIC_API_KEY=.*/ANTHROPIC_API_KEY=sk-ant-.../' .env
-docker compose up -d
+sed -i '/^GEMINI_API_KEY=/d' .env
+echo 'GEMINI_API_KEY=your-key' >> .env
+docker compose up -d --wait
+docker compose exec api python -m brewing_api.check_ai
 ```
 
 ## Add another brewery or person

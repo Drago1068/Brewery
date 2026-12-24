@@ -23,13 +23,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from brewing_api.application.ai_client import AiClient
 from brewing_api.application.ai_review import (
     GRAMS_PER_LB,
     GRAMS_PER_OZ,
     LITERS_PER_GAL,
     _gravity,
     _tasting,
-    ask_claude,
 )
 from brewing_api.application.errors import NotFoundError
 from brewing_api.application.lab_readings import list_readings
@@ -476,18 +476,16 @@ def resolve_draft(changes: list[RecipeChange], refs: dict) -> list[dict]:
     return draft
 
 
-class AnthropicDiagnoser:
-    def __init__(self, api_key: str, model: str) -> None:
-        import anthropic
-
-        self._client = anthropic.Anthropic(api_key=api_key)
-        self.model = model
+class AiDiagnoser:
+    def __init__(self, client: AiClient) -> None:
+        self._client = client
+        self.model = client.model
 
     def diagnose(self, context: dict) -> Diagnosis:
         prompt = "Diagnose this batch and draft the next version.\n\n" + json.dumps(
             context, indent=1, default=str
         )
-        return ask_claude(self._client, self.model, SYSTEM_PROMPT, prompt, Diagnosis, "diagnosis")
+        return self._client.ask(SYSTEM_PROMPT, prompt, Diagnosis, "diagnosis")
 
 
 def request_diagnosis(

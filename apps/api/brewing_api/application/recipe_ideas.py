@@ -23,10 +23,10 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from brewing_api.application.ai_client import AiClient
 from brewing_api.application.ai_review import (
     GRAMS_PER_LB,
     GRAMS_PER_OZ,
-    ask_claude,
 )
 from brewing_api.application.batch_diagnosis import _c, _f, _gal
 from brewing_api.application.brewing_core import hop_line_ibu
@@ -510,26 +510,16 @@ def resolve_new(db: Session, user: User, idea: NewRecipe, refs: dict) -> dict | 
     }
 
 
-class AnthropicIdeaMaker:
-    def __init__(self, api_key: str, model: str) -> None:
-        import anthropic
-
-        self._client = anthropic.Anthropic(api_key=api_key)
-        self.model = model
+class AiIdeaMaker:
+    def __init__(self, client: AiClient) -> None:
+        self._client = client
+        self.model = client.model
 
     def suggest(self, context: dict) -> IdeasAnswer:
         prompt = "What should I brew next?\n\n" + json.dumps(
             context, default=str, ensure_ascii=False
         )
-        return ask_claude(
-            self._client,
-            self.model,
-            SYSTEM_PROMPT,
-            prompt,
-            IdeasAnswer,
-            "recipe ideas",
-            max_tokens=20000,
-        )
+        return self._client.ask(SYSTEM_PROMPT, prompt, IdeasAnswer, "recipe ideas")
 
 
 def request_ideas(

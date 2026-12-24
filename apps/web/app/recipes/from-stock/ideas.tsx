@@ -120,7 +120,7 @@ export function RecipeIdeas({ units }: { units: UnitSystem }) {
     <section className="card ideas" aria-labelledby="ideas-heading">
       <h2 id="ideas-heading">Ask for ideas <InfoTip topic="recipeIdeas" label="AI recipe ideas" /></h2>
       {ideas && !ideas.enabled && (
-        <p className="muted small">AI is off. To turn it on, create a key at platform.claude.com (paid separately from a Claude subscription), then paste it when the NAS update asks for the Anthropic API key.</p>
+        <p className="muted small">AI is off. To turn it on, create a key at aistudio.google.com/apikey, then paste it when the NAS update asks for the Gemini API key.</p>
       )}
       {ideas?.enabled && (
         <form className="list-filters" onSubmit={ask}>

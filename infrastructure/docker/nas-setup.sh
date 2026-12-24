@@ -30,8 +30,11 @@ while :; do
   echo "Too short, try again."
 done
 
-printf 'Anthropic API key for the AI recipe review (press Enter to skip): '
+printf 'Gemini API key for the AI features (nothing shows; press Enter to skip): '
+stty -echo 2>/dev/null || true
 read -r key
+stty echo 2>/dev/null || true
+echo
 
 db_password=$(rand 32)
 origin="http://$ip:18101"
@@ -55,7 +58,7 @@ NEXT_PUBLIC_APP_NAME=Brewing Platform
 API_INTERNAL_URL=http://api:8000
 BACKUP_DIR=$backups
 BEERSMITH_DIR=./import
-ANTHROPIC_API_KEY=$key
+GEMINI_API_KEY=$key
 EOF
 chmod 600 .env
 mkdir -p import "$backups"
