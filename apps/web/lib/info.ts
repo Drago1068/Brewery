@@ -62,6 +62,7 @@ export const INFO = {
   places: "Where you keep stock: a freezer, a shelf, a cold room. Set an ingredient's place on its page; a purchase can go somewhere else.",
   toBuy: "What this recipe needs against your inventory. Costs use the last price you paid.",
   brewable: "Your own recipes, the ones with the least to buy first. Every ingredient counts, salts and finings too.",
+  recipeIdeas: "Claude reads your inventory and your recipes, picks what to brew next and drafts new recipes from what you have. The app calculates the numbers. Nothing is saved until you open an idea in the editor and save it.",
   recipeStars: "Worked out from your batches. Each batch scores the average of your 1 to 5 stars and its tasting scores (50 points = 5 stars). The recipe is the average of its batches, all versions together.",
   stockHistory: "Every change to this ingredient's stock: counts, purchases, brew-day use and undos.",
   equipmentList: "Your brewhouse profiles: batch size, efficiency, losses and boil-off. The default is used for new recipes.",

@@ -1,6 +1,6 @@
 """Imports all model modules for SQLAlchemy/Alembic metadata discovery."""
 
-from brewing_api.domain.ai.models import AiReview, BatchDiagnosis
+from brewing_api.domain.ai.models import AiReview, BatchDiagnosis, RecipeIdeas
 from brewing_api.domain.audit.models import AuditEvent, BrewJournalEvent
 from brewing_api.domain.brew_day.models import (
     BrewAdditionCorrection,
@@ -81,6 +81,7 @@ __all__ = [
     "AcademyTest",
     "Account",
     "AiReview",
+    "RecipeIdeas",
     "BatchDiagnosis",
     "AuditEvent",
     "AuthSession",

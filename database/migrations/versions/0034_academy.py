@@ -3,7 +3,7 @@
 Placement results also get the person who took them, now that a brewery can have several.
 
 Revision ID: 0034_academy
-Revises: 0033_experiments
+Revises: 0035_recipe_ideas
 Create Date: 2026-12-24
 """
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "0034_academy"
-down_revision: str | None = "0033_experiments"
+down_revision: str | None = "0035_recipe_ideas"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

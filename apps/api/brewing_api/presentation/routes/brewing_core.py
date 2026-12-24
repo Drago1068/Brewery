@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query, status
 
 from brewing_api.application import brewing_core as service
+from brewing_api.application import recipe_ideas
 from brewing_api.presentation.dependencies import CurrentUser, Db
 from brewing_api.presentation.phase2_schemas import (
     EquipmentCreate,
@@ -127,7 +128,14 @@ def balances(db: Db, user: CurrentUser):
 
 @router.post("/recipe-designs", response_model=RecipeDesignResponse, status_code=201)
 def create_recipe_design(command: RecipeCreateRequest, db: Db, user: CurrentUser):
-    return service.create_recipe_design(db, user, command)
+    if command.ideas_id:  # refuse a wrong idea before anything is saved
+        recipe_ideas.get_idea(db, user, command.ideas_id, command.idea_number)
+    created = service.create_recipe_design(db, user, command)
+    if command.ideas_id:
+        recipe_ideas.mark_saved(
+            db, user, command.ideas_id, command.idea_number, created["version_id"]
+        )
+    return created
 
 
 @router.post("/recipe-calculations/preview")
