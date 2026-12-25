@@ -34,6 +34,7 @@ services:
       MEDIA_ROOT: /var/lib/brewing/media
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-4-hydrogen}
+      GEMINI_BACKUP_MODEL: ${GEMINI_BACKUP_MODEL-gemini-3.8-flash}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     volumes:
       - brewing_media:/var/lib/brewing/media

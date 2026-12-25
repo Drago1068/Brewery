@@ -43,7 +43,7 @@ export function AiReview({ versionId }: { versionId: string }) {
     <section className="card" aria-labelledby="ai-review-heading">
       <div className="section-heading">
         <div><div className="eyebrow">Advice only · never edits the recipe</div><h2 id="ai-review-heading">AI review <InfoTip topic="aiReview" label="AI review" /></h2></div>
-        <button className="secondary dark" onClick={ask} disabled={busy}>{busy ? "Reviewing… (up to a minute)" : latest ? "Review again" : "Ask for a review"}</button>
+        <button className="primary" onClick={ask} disabled={busy}>{busy ? "Reviewing… (can take a few minutes)" : latest ? "Review again" : "Ask for a review"}</button>
       </div>
       {error && <p className="field-error" role="alert">{error}</p>}
       {!latest && !error && <p className="muted">The review reads the numbers, checks, taste target and every tasting of this version, and suggests up to five changes for the next one.</p>}

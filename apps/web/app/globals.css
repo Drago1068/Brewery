@@ -225,6 +225,9 @@ a.recipe-row:hover { background:var(--ok-bg); }
 .tab-bar { display:flex; gap:4px; overflow-x:auto; border-bottom:2px solid var(--line); }
 .tab-bar button { min-height:40px; background:transparent; color:var(--muted); border-radius:10px 10px 0 0; padding:0 12px; white-space:nowrap; font-size:.9rem; }
 .tab-bar button.active { background:var(--primary); color:var(--on-primary); }
+/* The recipe page has too many tabs for one row: wrap them so none is hidden. */
+.all-tabs { flex-wrap:wrap; overflow:visible; border-bottom:0; }.all-tabs button { min-height:36px; border-radius:99px; border:1px solid var(--line); }
+.recipe-panel { scroll-margin-top:80px; }.recipe-panel .section-heading .primary { width:auto; }
 .ingredient-list { display:grid; gap:1px; background:var(--line); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
 .ingredient-list>div { display:grid; grid-template-columns:5.5rem 1fr auto; gap:10px; align-items:baseline; background:var(--surface); padding:7px 10px; font-size:.9rem; }
 .ingredient-list .amt { font-variant-numeric:tabular-nums; font-weight:750; }.ingredient-list .use { color:var(--muted); font-size:.8rem; text-align:right; }

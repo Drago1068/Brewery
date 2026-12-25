@@ -513,7 +513,10 @@ def resolve_new(db: Session, user: User, idea: NewRecipe, refs: dict) -> dict | 
 class AiIdeaMaker:
     def __init__(self, client: AiClient) -> None:
         self._client = client
-        self.model = client.model
+
+    @property
+    def model(self) -> str:
+        return self._client.model
 
     def suggest(self, context: dict) -> IdeasAnswer:
         prompt = "What should I brew next?\n\n" + json.dumps(

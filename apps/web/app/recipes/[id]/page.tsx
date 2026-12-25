@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 
 import { apiFetch } from "@/lib/api";
@@ -69,6 +69,7 @@ export default function RecipePage() {
   const [units] = useState(() => loadUnits(clientStorage()));
   const [tab, setTab] = useState<Tab>("recipe");
   const wide = useWide();
+  const panel = useRef<HTMLDivElement>(null);
   // Only shown after the data loads on the client, so the server render never reads storage.
   const [gravityUnit, setGravityUnit] = useState<GravityUnit>(() =>
     loadGravityUnit(typeof window === "undefined" ? undefined : window.localStorage),
@@ -91,6 +92,11 @@ export default function RecipePage() {
       .catch((cause: Error) => setError(cause.message));
     apiFetch<{ lines: NeedLine[] }>(`/recipe-versions/${id}/stock`).then((body) => setNeeds(body.lines)).catch(() => undefined);
   }, [id]);
+
+  function openAiReview() {
+    setTab("ai");
+    panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   function chooseGravityUnit(unit: GravityUnit) {
     setGravityUnit(unit);
@@ -176,7 +182,7 @@ export default function RecipePage() {
           </p>
         </div>
         <StartBrew versionId={id} batches={batches} />
-        <RecipeActions recipeId={design.recipe_id} versionId={id} name={design.name} equipmentId={design.equipment_profile_id} />
+        <RecipeActions recipeId={design.recipe_id} versionId={id} name={design.name} equipmentId={design.equipment_profile_id} onAiReview={openAiReview} />
       </header>
 
       <div className="vitals" aria-label="Recipe numbers">
@@ -193,8 +199,8 @@ export default function RecipePage() {
 
       <div className="recipe-layout">
         {wide && ingredients}
-        <div className="recipe-panel">
-          <div className="tab-bar" role="tablist" aria-label="Recipe sections">
+        <div className="recipe-panel" ref={panel}>
+          <div className="tab-bar all-tabs" role="tablist" aria-label="Recipe sections">
             {tabs.map(([key, label]) => (
               <button key={key} type="button" role="tab" aria-selected={shown === key} className={shown === key ? "active" : ""} onClick={() => setTab(key)}>{label}</button>
             ))}

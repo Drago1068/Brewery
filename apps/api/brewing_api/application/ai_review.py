@@ -208,7 +208,10 @@ def build_context(db: Session, user: User, version_id: uuid.UUID) -> dict:
 class AiReviewer:
     def __init__(self, client: AiClient) -> None:
         self._client = client
-        self.model = client.model
+
+    @property
+    def model(self) -> str:
+        return self._client.model
 
     def review(self, context: dict) -> RecipeReview:
         prompt = "Review this recipe version.\n\n" + json.dumps(context, indent=1, default=str)

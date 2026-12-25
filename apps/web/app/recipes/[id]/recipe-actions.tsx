@@ -12,7 +12,7 @@ type Equipment = { id: string; name: string; is_default: boolean; default_batch_
 
 /** Version picker plus Edit / Copy / Delete, as in Brewfather's recipe toolbar.
  * Edit always saves a new version; older versions stay as they were. */
-export function RecipeActions({ recipeId, versionId, name, equipmentId }: { recipeId: string; versionId: string; name: string; equipmentId?: string | null }) {
+export function RecipeActions({ recipeId, versionId, name, equipmentId, onAiReview }: { recipeId: string; versionId: string; name: string; equipmentId?: string | null; onAiReview: () => void }) {
   const router = useRouter();
   const [versions, setVersions] = useState<VersionSummary[]>([]);
   const [confirming, setConfirming] = useState(false);
@@ -89,6 +89,7 @@ export function RecipeActions({ recipeId, versionId, name, equipmentId }: { reci
           <span className="version-pill">v{current?.version_number ?? 1}</span>
         )}
         <Link className="tool-button" href={`/recipes/${versionId}/edit`}>Edit</Link>
+        <button type="button" className="tool-button" onClick={onAiReview}>AI review</button>
         <button type="button" className="tool-button" disabled={busy} onClick={copy}>Copy</button>
         <button type="button" className="tool-button" disabled={busy} aria-expanded={scaling} onClick={openScale}>Scale</button>
         <Link className="tool-button" href={`/experiments/new?version=${versionId}`}>Experiment</Link>
