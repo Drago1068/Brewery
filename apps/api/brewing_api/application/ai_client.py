@@ -58,36 +58,15 @@ class GeminiClient:
             self._plan = [(model, MAIN_WAITS, GEMINI_SECONDS)]
 
     def ask(self, system: str, prompt: str, output_format: type[Answer], what: str) -> Answer:
-        from google.genai import types
-
-        response = self._answer(system, prompt, output_format)
-        if not response.candidates:  # the prompt itself was blocked
-            raise DomainError(f"The AI declined the {what}", 502)
-        reason = response.candidates[0].finish_reason
-        if reason == types.FinishReason.STOP:
-            try:
-                return output_format.model_validate_json(response.text or "")
-            except ValidationError as exc:
-                raise DomainError(f"The AI {what} came back incomplete; try again", 502) from exc
-        if reason in (
-            types.FinishReason.SAFETY,
-            types.FinishReason.PROHIBITED_CONTENT,
-            types.FinishReason.BLOCKLIST,
-            types.FinishReason.SPII,
-            types.FinishReason.RECITATION,
-        ):
-            raise DomainError(f"The AI declined the {what}", 502)
-        raise DomainError(f"The AI {what} came back incomplete; try again", 502)
-
-    def _answer(self, system: str, prompt: str, output_format: type[Answer]):
-        """Google's raw answer. An overloaded model is tried again; one that stays
-        overloaded or hangs makes way for the backup model."""
+        """The first usable answer. A model that is overloaded or answers with nothing
+        usable is asked again; after its tries, or when it hangs, the backup is asked."""
         import httpx2
         from google.genai import errors, types
 
         start = time.monotonic()
         tries = [(model, wait, until) for model, waits, until in self._plan for wait in waits]
         hung = set()
+        incomplete = False
         for model, wait, until in tries:
             if model in hung:
                 continue
@@ -97,7 +76,7 @@ class GeminiClient:
                 continue
             self.model = model
             try:
-                return self._client.models.generate_content(
+                response = self._client.models.generate_content(
                     model=model,
                     contents=prompt,
                     config=types.GenerateContentConfig(
@@ -127,16 +106,63 @@ class GeminiClient:
                 hung.add(model)
             except httpx2.TransportError as exc:
                 raise DomainError("Could not reach the AI service", 502) from exc
+            else:
+                answer = self._read(response, output_format, what)
+                if answer is not None:
+                    return answer
+                incomplete = True
+        if incomplete:
+            raise DomainError(
+                f"The AI {what} kept coming back incomplete. Your key works; try again in a "
+                "few minutes",
+                502,
+            )
         raise DomainError(
             "Google's AI is overloaded or not answering right now. Your key and your limits "
             "are fine. The app already tried again; try once more in a few minutes",
             503,
         )
 
+    def _read(self, response, output_format: type[Answer], what: str) -> Answer | None:
+        """The answer in our format, or None when Google sent nothing usable: Gemini now
+        and then ends normally with no text, or stops partway."""
+        from google.genai import types
+
+        if response.prompt_feedback and response.prompt_feedback.block_reason:
+            raise DomainError(f"The AI declined the {what}", 502)
+        reason = response.candidates[0].finish_reason if response.candidates else None
+        if reason in (
+            types.FinishReason.SAFETY,
+            types.FinishReason.PROHIBITED_CONTENT,
+            types.FinishReason.BLOCKLIST,
+            types.FinishReason.SPII,
+            types.FinishReason.RECITATION,
+        ):
+            raise DomainError(f"The AI declined the {what}", 502)
+        text = response.text or ""
+        if reason == types.FinishReason.STOP:
+            try:
+                return output_format.model_validate_json(text)
+            except ValidationError:
+                pass
+        usage = response.usage_metadata
+        log.warning(
+            "Gemini %s sent no usable %s: finish %s, %s thinking and %s answer tokens, text %r",
+            self.model,
+            what,
+            getattr(reason, "value", reason),
+            usage and usage.thoughts_token_count,
+            usage and usage.candidates_token_count,
+            text[:200],
+        )
+        return None
+
     def _plain(self, exc) -> DomainError:
         # A wrong key is a 400 with "API key not valid", not a 401.
         if exc.code in (401, 403) or "api key" in (exc.message or "").lower():
-            return DomainError("The AI key was rejected; check GEMINI_API_KEY", 502)
+            return DomainError(
+                "The AI key was rejected; check GEMINI_API_KEY", 502, code="AI_KEY_REJECTED"
+            )
         if exc.code == 404:
             return DomainError(f"Google has no model named {self.model}; check GEMINI_MODEL", 502)
         if exc.code == 429:

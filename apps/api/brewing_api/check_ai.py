@@ -25,7 +25,10 @@ def main() -> int:
         client = get_ai_client(get_settings(), "AI")
         client.ask("Answer briefly.", "Which grain is most beer made from?", Check, "check")
     except DomainError as exc:
-        print(f"AI key: NOT WORKING. {exc}")
+        if exc.code in ("AI_KEY_REJECTED", "AI_REVIEW_OFF"):
+            print(f"AI key: NOT WORKING. {exc}")
+        else:
+            print(f"AI key: NOT CONFIRMED. {exc}")
         return 1
     print(f"AI key: WORKS (answers come from {client.model})")
     return 0
