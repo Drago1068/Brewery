@@ -33,6 +33,7 @@ def google(monkeypatch):
         overloaded=set(),
         hung=set(),
         silent=set(),
+        first=[],
         waits=[],
     )
 
@@ -45,6 +46,8 @@ def google(monkeypatch):
                 status, body = 503, {"error": {"code": 503, "message": "High demand"}}
             if any(model in self.path for model in fake.hung):
                 status, body = 504, {"error": {"code": 504, "message": "Deadline expired"}}
+            if fake.first:
+                body = fake.first.pop(0)
             if any(model in self.path for model in fake.silent):
                 threading.Event().wait(1.6)
             body = json.dumps(body).encode()
@@ -162,6 +165,24 @@ def test_a_silent_model_leaves_time_for_the_backup(google, monkeypatch):
     assert client.model == "backup-model"
 
 
+@pytest.mark.parametrize(
+    "useless",
+    [
+        _answer(""),
+        {"candidates": []},
+        {"candidates": [{"content": {"role": "model"}, "finishReason": "STOP"}]},
+        _answer('{"summary": "cut o', "MAX_TOKENS"),
+    ],
+)
+def test_a_useless_answer_is_asked_again_and_logged(google, caplog, useless):
+    google.first = [useless]
+    client = GeminiClient("the-key", "main-model", "backup-model")
+    assert client.ask("s", "p", RecipeReview, "review").summary == "Clean."
+    assert client.model == "main-model"
+    assert len(google.requests) == 2
+    assert "sent no usable review: finish " in caplog.text
+
+
 def test_a_used_up_limit_is_not_retried(google):
     google.status = 429
     google.body = {"error": {"code": 429, "message": "Quota exceeded"}}
@@ -206,3 +227,6 @@ def test_key_check_says_whether_the_key_works(google, monkeypatch, capsys):
     google.body = {"error": {"code": 400, "message": "API key not valid.", "status": "X"}}
     assert check_ai.main() == 1
     assert "NOT WORKING. The AI key was rejected" in capsys.readouterr().out
+    google.status, google.body = 200, _answer("")
+    assert check_ai.main() == 1
+    assert "NOT CONFIRMED" in capsys.readouterr().out
