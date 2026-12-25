@@ -3,7 +3,7 @@ request and reads the answer."""
 
 import json
 import threading
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import SimpleNamespace
 
 import pytest
@@ -27,7 +27,13 @@ def _answer(text: str, reason: str = "STOP") -> dict:
 @pytest.fixture
 def google(monkeypatch):
     fake = SimpleNamespace(
-        status=200, body=_answer(json.dumps(REVIEW)), requests=[], overloaded=set(), waits=[]
+        status=200,
+        body=_answer(json.dumps(REVIEW)),
+        requests=[],
+        overloaded=set(),
+        hung=set(),
+        silent=set(),
+        waits=[],
     )
 
     class Handler(BaseHTTPRequestHandler):
@@ -37,6 +43,10 @@ def google(monkeypatch):
             status, body = fake.status, fake.body
             if any(model in self.path for model in fake.overloaded):
                 status, body = 503, {"error": {"code": 503, "message": "High demand"}}
+            if any(model in self.path for model in fake.hung):
+                status, body = 504, {"error": {"code": 504, "message": "Deadline expired"}}
+            if any(model in self.path for model in fake.silent):
+                threading.Event().wait(1.6)
             body = json.dumps(body).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
@@ -47,7 +57,7 @@ def google(monkeypatch):
         def log_message(self, *_):
             pass
 
-    server = HTTPServer(("127.0.0.1", 0), Handler)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     monkeypatch.setattr("brewing_api.application.ai_client.time.sleep", fake.waits.append)
     monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", f"http://127.0.0.1:{server.server_port}")
@@ -100,7 +110,7 @@ def test_answer_formats_follow_googles_schema_rule(answer):
         (403, "Permission denied", "check GEMINI_API_KEY"),
         (404, "models/x is not found", "check GEMINI_MODEL"),
         (429, "Quota exceeded", "free daily limit"),
-        (503, "Overloaded", "servers are overloaded"),
+        (503, "Overloaded", "overloaded or not answering"),
         (501, "Unknown", r"failed \(501\)"),
     ],
 )
@@ -134,6 +144,22 @@ def test_an_overloaded_model_is_tried_again_and_then_the_backup_answers(google):
     assert asked == ["main-model"] * 3 + ["backup-model"]
     assert client.model == "backup-model"  # saved with the answer
     assert google.waits == [0, 2, 5, 0]
+
+
+def test_a_model_google_gives_up_on_is_left_for_the_backup(google):
+    google.hung = {"main-model"}
+    client = GeminiClient("the-key", "main-model", "backup-model")
+    assert client.ask("s", "p", RecipeReview, "review").summary == "Clean."
+    assert client.model == "backup-model"
+    assert len(google.requests) == 2
+
+
+def test_a_silent_model_leaves_time_for_the_backup(google, monkeypatch):
+    monkeypatch.setattr("brewing_api.application.ai_client.MAIN_SECONDS", 1.2)
+    google.silent = {"main-model"}
+    client = GeminiClient("the-key", "main-model", "backup-model")
+    assert client.ask("s", "p", RecipeReview, "review").summary == "Clean."
+    assert client.model == "backup-model"
 
 
 def test_a_used_up_limit_is_not_retried(google):
