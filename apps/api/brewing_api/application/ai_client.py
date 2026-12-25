@@ -24,6 +24,9 @@ log = logging.getLogger(__name__)
 # For all tries together. Below the web proxy's 300 s limit, so a slow answer ends in
 # our own message.
 GEMINI_SECONDS = 280
+# The main model's share of that time. A model can also hang without an answer, and the
+# backup then still needs time for its own.
+MAIN_SECONDS = 150
 # Google answers 500, 502 or 503 when a model is overloaded; the next try often works.
 OVERLOADED = {500, 502, 503}
 # Seconds to wait before each try: the main model first, then the backup model.
@@ -45,9 +48,14 @@ class GeminiClient:
 
         self._client = genai.Client(api_key=api_key)
         self.model = model
-        self._tries = [(model, wait) for wait in MAIN_WAITS]
+        # Each model with its waits and when it has to be done, in seconds from the start.
         if backup_model and backup_model != model:
-            self._tries += [(backup_model, wait) for wait in BACKUP_WAITS]
+            self._plan = [
+                (model, MAIN_WAITS, MAIN_SECONDS),
+                (backup_model, BACKUP_WAITS, GEMINI_SECONDS),
+            ]
+        else:
+            self._plan = [(model, MAIN_WAITS, GEMINI_SECONDS)]
 
     def ask(self, system: str, prompt: str, output_format: type[Answer], what: str) -> Answer:
         from google.genai import types
@@ -72,16 +80,21 @@ class GeminiClient:
         raise DomainError(f"The AI {what} came back incomplete; try again", 502)
 
     def _answer(self, system: str, prompt: str, output_format: type[Answer]):
-        """Google's raw answer, trying again and then on the backup model when overloaded."""
+        """Google's raw answer. An overloaded model is tried again; one that stays
+        overloaded or hangs makes way for the backup model."""
         import httpx2
         from google.genai import errors, types
 
-        deadline = time.monotonic() + GEMINI_SECONDS
-        for model, wait in self._tries:
+        start = time.monotonic()
+        tries = [(model, wait, until) for model, waits, until in self._plan for wait in waits]
+        hung = set()
+        for model, wait, until in tries:
+            if model in hung:
+                continue
             time.sleep(wait)
-            left = deadline - time.monotonic()
+            left = start + until - time.monotonic()
             if left <= 1:
-                break
+                continue
             self.model = model
             try:
                 return self._client.models.generate_content(
@@ -103,15 +116,20 @@ class GeminiClient:
                 log.warning(
                     "Gemini %s answered %s %s: %s", model, exc.code, exc.status, exc.message
                 )
-                if exc.code not in OVERLOADED:
+                if exc.code == 504:  # Google gave up on the model
+                    hung.add(model)
+                elif exc.code not in OVERLOADED:
                     raise self._plain(exc) from exc
-            except httpx2.TimeoutException as exc:
-                raise DomainError("The AI took too long to answer; try again", 504) from exc
+            except httpx2.ConnectTimeout as exc:
+                raise DomainError("Could not reach the AI service", 502) from exc
+            except httpx2.TimeoutException:
+                log.warning("Gemini %s gave no answer in %.0f s", model, left)
+                hung.add(model)
             except httpx2.TransportError as exc:
                 raise DomainError("Could not reach the AI service", 502) from exc
         raise DomainError(
-            "Google's AI servers are overloaded right now. Your key and your limits are fine. "
-            "The app already tried several times; try again in a few minutes",
+            "Google's AI is overloaded or not answering right now. Your key and your limits "
+            "are fine. The app already tried again; try once more in a few minutes",
             503,
         )
 
