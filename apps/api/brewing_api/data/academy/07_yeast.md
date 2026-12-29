@@ -4,8 +4,9 @@ topic: yeast
 summary: Choosing a strain, pitching enough healthy cells and reusing yeast safely.
 
 ## yeast-pitch | How much yeast to pitch
-minutes: 6
+minutes: 9
 level: 2
+revision: 2
 ! Rate x volume in mL x degrees Plato gives the cells you need.
 ! Too little yeast causes more trouble than too much.
 Pitch rate is counted in million cells per milliliter per degree Plato:
@@ -22,6 +23,25 @@ A fresh liquid pack holds roughly 100 to 200 billion cells, depending on the mak
 **Count what is alive.** Viability is the share of living cells. Vitality is how fit they are. Old yeast can be alive and still start slowly.
 
 Sprinkle dry yeast on the wort or rehydrate it as the maker says, and keep it within about 18°F of the wort temperature to avoid shock.
+
+### The chemistry of growth
+**Yeast must multiply.** A normal ale pitch of 10 million cells per mL grows to 40 to 60 million, a little over two doublings. Most flavor is a by-product of that growth, so the pitch rate sets how much there is.
+
+**What growth costs:**
+
+- **Carbon and energy** from sugar
+- **Nitrogen** from amino acids (FAN) for protein
+- **Oxygen** for sterols and fatty acids
+- **Zinc**, about 0.1 to 0.2 ppm. The enzyme that makes the alcohol, alcohol dehydrogenase, has zinc at its center. Malt has zinc, but most stays in the spent grain, so a yeast nutrient with zinc often helps more than extra sugar or salts.
+
+**Where fusels come from.** When yeast needs nitrogen it takes the amino group off an amino acid and has a leftover carbon chain. It gets rid of it as an alcohol. This is the **Ehrlich pathway**:
+
+~ leucine → keto acid + nitrogen → aldehyde + CO₂ → isoamyl alcohol
+Too few cells mean more growth per cell, more nitrogen traffic and more of these alcohols. Warmth speeds it all up. That is why low pitch and high temperature together give hot, solvent-like beer.
+
+**Reading viability.** Methylene blue is a dye that living cells turn colorless with their own chemistry. Dead cells stay blue. The stain tells you who is alive, not who is well fed. A cell keeps its reserve as **glycogen**, and a pack stored for months has burned it. It is alive, but it starts slowly because glycogen pays for the first sterols.
+
+**What it means for you.** Work out the loss: at 0.7% a day a 200 billion pack three months old holds near 105 billion. Use two packs or make a starter, which also refills the glycogen.
 > Home: for a 10-gallon lager, several dry sachets are often cheaper and easier than a large starter.
 > Pro: count cells with a hemocytometer and methylene blue. It takes ten minutes and removes the guesswork.
 > Try: Let the Yeast tab work out the cells for one of your recipes. | /
@@ -49,10 +69,23 @@ Sprinkle dry yeast on the wort or rehydrate it as the maker says, and keep it wi
 * The share of cells that are alive
 - The highest alcohol level it can survive
 = A pack at 60% viability needs more volume, or a starter, to reach the same live count.
+?5 Which metal sits at the center of the enzyme that makes the alcohol?
+- Iron
+- Sodium
+* Zinc
+- Calcium
+= Alcohol dehydrogenase needs zinc. Wort often runs short of it, at under 0.1 ppm.
+?6 Where does yeast get the carbon chain of isoamyl alcohol?
+* From an amino acid it stripped for nitrogen
+- From hop oils that it takes in during the lag phase
+- From the husk's tannins
+- From dead bacteria
+= In the Ehrlich pathway leucine gives up its nitrogen, and the leftover chain leaves the cell as isoamyl alcohol.
 
 ## yeast-strain | Choosing a strain
-minutes: 5
+minutes: 8
 level: 1
+revision: 2
 ! Read four numbers: attenuation, flocculation, temperature range, alcohol tolerance.
 ! The strain is an ingredient. Changing it changes the beer.
 Yeast makes hundreds of flavor compounds, and strains differ widely. A yeast sheet tells you most of what you need.
@@ -71,6 +104,22 @@ The main families:
 - **Kveik:** ferments very warm, often 85 to 100°F, and fast.
 
 Strains marked **POF+** make clove and pepper phenols. Strains marked **diastatic** (STA1) slowly ferment dextrins that others leave. If one gets into your packaged beer it can over-carbonate for months, so keep it away from other gear.
+
+### The chemistry that sets strains apart
+**Clove is one lost CO2.** Malt husks and wheat bring **ferulic acid**. POF+ yeasts have two working genes, *PAD1* and *FDC1*, and clip the acid group off:
+
+~ ferulic acid (C₁₀H₁₀O₄) → 4-vinyl guaiacol (C₉H₁₀O₂) + CO₂
+Most ale and lager strains carry broken copies and stay neutral. You can feed the reaction with a mash rest near 113°F, which frees more ferulic acid from the grain.
+
+**Banana needs two parts.** Isoamyl alcohol joins an acetate group, and the enzyme Atf1 makes the bond. The strain decides how much Atf1 it builds. The taste threshold for isoamyl acetate is near 1.2 ppm in lager, and wheat beers go several times over it.
+
+**Attenuation is mostly about maltotriose.** All brewing yeasts take glucose and maltose. Maltotriose, three glucose units, needs its own transport protein in the cell membrane. Strains with a good one reach 80% and more. Strains with a poor one, many English ales among them, leave some of it and finish sweeter.
+
+**Diastatic strains** carry *STA1*. They release a **glucoamylase** into the beer. It chops dextrins outside the cell, one glucose at a time, and every yeast nearby can eat the result.
+
+**Flocculation is hand-holding.** Proteins on one cell grip sugar chains (mannans) on the next, and calcium holds the protein in shape. While the wort is full of sugar, that sugar blocks the grip. When it runs out, the cells can catch each other. That is the reason yeast drops at the end and not earlier, and why very low calcium can leave a beer cloudy.
+
+**What it means for you.** If a flocculent English strain stops early, it has often left the sugar behind while sinking, with maltotriose still there. Rousing it and warming it a few degrees fixes that more often than new yeast does.
 > Home: learn two or three strains well before you try the next ten.
 > Pro: treat diastatic strains as a contamination risk. Use separate hoses and gaskets, and test for STA1.
 > Try: Look at the yeasts in your inventory and find each one's attenuation. | /stock
@@ -98,10 +147,23 @@ Strains marked **POF+** make clove and pepper phenols. Strains marked **diastati
 - Too much sulfate
 - Old hops
 = The yeast turns ferulic acid from the grain into 4-vinyl guaiacol.
+?5 What does a POF+ yeast remove from ferulic acid to make clove aroma?
+- Water
+- Oxygen
+* CO2
+- Nitrogen
+= It is a decarboxylation: C₁₀H₁₀O₄ loses CO₂ and becomes 4-vinyl guaiacol.
+?6 Why does yeast usually clump only at the end of fermentation?
+- The alcohol dissolves its cell wall
+* Sugar in the wort blocks the grip between cells until it is gone
+- Calcium appears only then
+- The rising bubbles tear clumps apart as fast as they can form
+= The gripping proteins bind sugars. While wort sugar fills them, they cannot hold a neighboring cell.
 
 ## yeast-reuse | Starters, harvesting and repitching
-minutes: 6
+minutes: 9
 level: 3
+revision: 2
 ! Make a starter at about 1.036 and keep it moving.
 ! Reuse healthy yeast from normal-strength beers within a week or two.
 A **starter** is a small beer made to grow yeast. Use dry malt extract at about 1.036 (9°P): 100 g per liter of water. Boil, cool, pitch and keep it on a stir plate for 24 to 48 hours. Strong starters stress the yeast. If the starter is large, chill it and pour off the spent beer before pitching.
@@ -113,6 +175,20 @@ A **starter** is a small beer made to grow yeast. Use dry malt extract at about 
 **How long.** In the fridge, slurry loses strength quickly. Use it within a week, two at most, or wake it with a starter. Many breweries reuse a culture 8 to 10 times and then return to a fresh one, because strains drift and bacteria build up.
 
 **Check before reuse:** smell it, look at viability, look for bacteria under a microscope and compare fermentation times with the last batch. When in doubt, throw it out. Yeast is cheaper than beer.
+
+### The chemistry of keeping yeast alive
+**Why a starter is weak and airy.** Strong wort pulls water out of cells by **osmosis**, and alcohol from a strong starter then damages their membranes. At 1.036 both stay low. Constant stirring drives out CO2 and brings in oxygen, so each cell can build a full stock of sterols. You are growing healthy membranes more than you are making beer.
+
+**Hungry yeast eats itself.** In the fridge the cell lives on **glycogen** and on **trehalose**, a sugar that also protects it from cold. The glycogen turns slowly into alcohol, CO2 and heat, and that is why a closed jar builds pressure. When it is gone the cell dies and its own enzymes digest it. This is **autolysis**:
+
+~ dead cell → amino acids + fatty acids + protein-cutting enzymes
+You notice it as meaty, soy-like or rubbery smells, a rising pH and weak foam, because the released protease cuts foam protein. Heat speeds it up a lot. Dead yeast in a warm fermenter cone is far worse than the same yeast at 34°F.
+
+**How acid washing works.** Yeast can pump acid out of its cells and stand pH 2.2 for an hour or two. Many beer bacteria cannot. Phosphoric acid is used because it is food grade and has little taste. The method has limits. It does not kill wild yeast, which has the same pumps, it is weaker against some lactic bacteria, and it hurts yeast that is already weak, warm or in strong alcohol.
+
+**Why generations drift.** Each harvest selects. Take the first drop and you breed early quitters. Take the last and you breed cells that never settle. Lager strains also throw *petite* mutants with broken mitochondria that ferment slowly and make more diacetyl.
+
+**What it means for you.** Measure the pH of slurry before you use it. Healthy slurry sits near the beer it came from, about 4 to 4.8. If it has climbed above 5, autolysis has started and it belongs in the drain.
 > Home: a simpler way is to make the starter 0.5 L too big and save that part in a sanitized jar for next time.
 > Pro: record source, generation, viability and density for each brink. Acid washing (pH 2.0 to 2.2, cold, 1 to 2 hours) kills many bacteria but not wild yeast.
 > Try: Plan a starter in the recipe editor's Yeast section. | /
@@ -140,3 +216,15 @@ A **starter** is a small beer made to grow yeast. Use dry malt extract at about 
 - The last thin layer
 - The foam from day one
 = The first contains trub and early droppers, the last holds slow settlers. The middle is most representative.
+?5 Harvested slurry was pH 4.4 and now reads 5.4. What has happened?
+- It has made lactic acid
+* Cells have died and spilled their contents
+- It has taken up oxygen from the jar's headspace
+- It is ready to pitch
+= Autolysis releases amino acids and other cell contents that raise the pH.
+?6 What does yeast live on in the refrigerator?
+- The alcohol around it
+- Dissolved oxygen
+- Hop oils
+* Its stored glycogen and trehalose
+= When these reserves run out, the cells die. Cold slows the use, so cold slurry lasts longer.

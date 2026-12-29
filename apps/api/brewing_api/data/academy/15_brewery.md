@@ -5,13 +5,14 @@ audience: pro
 summary: Hazards, energy, cooling, water and waste for the professional brewhouse. Useful for larger home setups too.
 
 ## brewery-safety | The hazards that hurt people
-minutes: 6
+minutes: 9
 level: 1
+revision: 2
 ! CO2 gives little warning. Ventilate, measure and never enter a tank alone.
 ! Lock out the power before you reach into a mill, auger or mash mixer.
 Brewing looks friendly and injures people every year, mostly in the same few ways.
 
-**CO2.** One volume of wort gives off dozens of volumes of CO2. It is heavier than air and collects in cellars, tanks and low corners. The US limit for a working day is 5,000 ppm (0.5%), and 40,000 ppm (4%) is immediately dangerous. High levels can knock you out within a breath or two. Fit alarms at knee to waist height, and never walk in to help someone who has collapsed without air supply. Many deaths in confined spaces are rescuers.
+**CO2.** One gallon of wort gives off about 20 gallons of CO2 gas. It is heavier than air and collects in cellars, tanks and low corners. The US limit for a working day is 5,000 ppm (0.5%), and 40,000 ppm (4%) is immediately dangerous. High levels can knock you out within a breath or two. Fit alarms at knee to waist height, and never walk in to help someone who has collapsed without air supply. Many deaths in confined spaces are rescuers.
 
 **Confined spaces.** Tanks, silos and grain bins need a permit, an air test, ventilation, a standby person and a rescue plan.
 
@@ -24,6 +25,27 @@ Brewing looks friendly and injures people every year, mostly in the same few way
 **Machines.** Lockout and tagout before any reach into moving parts.
 
 **Lifting and slipping.** A full half-barrel keg weighs about 160 lb. Use a lift or two people. Keep floors drained.
+
+### The chemistry of the hazards
+**How much gas a tank makes.** Close to half of the fermented extract leaves as CO2. A 10-barrel batch at 12°P gives off about 90 lb. As gas that is roughly 800 cubic feet, enough to fill a room of 10 by 10 by 8 feet. At 1.5 times the weight of air, it lies on the floor like water.
+
+**What CO2 does to you.** It is not only that oxygen is missing. In the blood CO2 turns into acid:
+
+~ CO₂ + H₂O ⇌ H₂CO₃ ⇌ H⁺ + HCO₃⁻
+Your brain steers breathing by that acid. At a few percent you breathe hard and get a headache. Near 10% you can pass out within minutes or faster, even with plenty of oxygen in the air. An oxygen meter alone is therefore not enough. Use a CO2 meter.
+
+**Carbon monoxide** from burners is different and has no warning at all. It holds on to hemoglobin over 200 times more strongly than oxygen does, so a small amount blocks the blood for hours.
+
+**Nitrogen** gives no signal either. It does not turn into acid, so the body does not notice that air is missing.
+
+**Why you add caustic to water.** Dissolving sodium hydroxide releases a lot of heat. A little caustic in much water only warms it. A little water on much caustic boils and spits.
+
+**Why bleach and acid must never meet:**
+
+~ HOCl + H⁺ + Cl⁻ → Cl₂ + H₂O
+Chlorine gas attacks the lungs at a few ppm. Ammonia with bleach makes chloramine gas, which is just as bad. Peracetic acid and caustic do not belong together either: the mix heats up and gives off oxygen.
+
+**What it means for you.** Read the safety data sheet of each product once, with the bottle in your hand, and write on the shelf what it must not touch.
 > Home: propane burners make carbon monoxide. Brew outdoors or with strong ventilation, and never in a closed garage. A fermenting chest freezer full of CO2 deserves respect too.
 > Pro: hold a ten-minute safety talk each week and write down near misses.
 > Try: Walk through your cellar and list where CO2 could collect. | /brews
@@ -52,10 +74,23 @@ src: Carbon dioxide exposure limits, NIOSH Pocket Guide | https://www.cdc.gov/ni
 - Mix it with acid first
 - Use boiling water and a lid
 = Water on concentrated caustic can boil and spit.
+?5 Why is an oxygen meter not enough in a fermentation cellar?
+- It works only outdoors
+* CO2 itself is harmful before the oxygen gets low
+- CO2 is lighter than oxygen and stays above the meter
+- Oxygen rises when CO2 rises
+= At 5% CO2 the air still has about 20% oxygen. The meter looks fine, but the acid in the blood is already dangerous.
+?6 What forms when an acid cleaner meets chlorine bleach?
+- Salt water only
+- Hydrogen
+* Chlorine gas
+- Carbon monoxide
+= Hydrogen ions turn hypochlorite back into chlorine gas, which burns the lungs.
 
 ## brewery-energy | Heat, cooling and glycol
-minutes: 7
+minutes: 10
 level: 3
+revision: 2
 ! 1 BTU warms 1 lb of water by 1°F. A gallon weighs 8.34 lb.
 ! Size the chiller for the worst day: crash cooling plus peak fermentation.
 **Heating.** BTU = gallons x 8.34 x rise in °F. To take 10 gallons from 60 to 160°F you need 10 x 8.34 x 100 = 8,340 BTU, plus losses. Boiling off 1 gallon takes about another 8,100 BTU. One kilowatt gives 3,412 BTU per hour.
@@ -69,6 +104,22 @@ level: 3
 **Glycol.** Food-grade **propylene glycol** at 30 to 35% protects to about 0 to 5°F and is run at 25 to 28°F. Too strong flows badly and cools worse. Too weak can freeze in the chiller. Check it with a refractometer twice a year. Never use ethylene glycol: it is toxic.
 
 If a tank cannot hold its temperature, check flow, solenoid and glycol temperature before you blame the chiller.
+
+### The chemistry of heat
+**Why fermentation is only warm.** Burn a glucose completely and you get about 2,800 kJ per mole. Turn it into two alcohols and about 2,730 of that is still inside the alcohol. That is why spirits burn. Yeast lives on the few percent left over, and part of that becomes the heat you have to cool:
+
+~ sugar → alcohol + CO₂ + about 280 BTU per pound of extract
+If yeast *breathed* the sugar instead, the heat would be more than twenty times as large and your tank would cook itself.
+
+**Why boiling costs so much.** Water molecules hold on to each other. Warming a pound of water from 60 to 212°F takes 152 BTU. Tearing that pound apart into steam takes **970**. So each percent of boil-off costs as much as heating the wort by nearly 10°F. That is the reason modern kettles aim for 4 to 6%.
+
+**Why glycol protects.** Dissolved molecules get in the way when water wants to form ice. The freezing point falls with the number of molecules, not their kind. Alcohol does the same in beer, so a 5% beer freezes near 28°F and a 10% beer near 25°F.
+
+**Why glycol goes bad.** In warm air propylene glycol slowly oxidizes to acids, mostly lactic and acetic. The pH falls and the mix starts to eat copper and steel. Good products contain phosphate to buffer it. Test the pH with the strength. If it has dropped below about 8, ask your supplier about more inhibitor or a change.
+
+**Set the glycol no colder than you need.** Glycol far below 28°F can freeze beer onto the tank wall. The ice layer then insulates, and cooling gets *slower*.
+
+**What it means for you.** Cut 1% of boil-off and measure DMS and hop use before and after. If the beer passes, you save on every brew from then on.
 > Home: the same sum tells you how long your element needs. 5,500 W brings 15 gallons from 60 to 160°F in about 40 minutes.
 > Pro: stagger crash cooling. Two tanks on the same day decide the size of your chiller.
 > Try: Check the strike water volume of a recipe and work out the BTU. | /
@@ -96,10 +147,23 @@ If a tank cannot hold its temperature, check flow, solenoid and glycol temperatu
 * Recovering heat from wort cooling for the next brew's hot water
 - A smaller mash paddle
 = Nearly all the heat in the hot wort can be passed on to clean water.
+?5 Where does most of the energy in the sugar go during fermentation?
+- Into heat
+- It leaves with the CO2 gas
+* It stays in the alcohol
+- Into new yeast
+= About 97% remains as chemical energy in the ethanol. Only a small part warms the tank.
+?6 Why does evaporating 1 lb of water cost more than heating it to boiling?
+- Steam is hotter than boiling water
+* The molecules must be pulled apart from each other
+- The sugar burns
+- The kettle has to expand
+= It takes 970 BTU to turn a pound into steam and only 152 to warm it from 60 to 212°F.
 
 ## brewery-environment | Water, wastewater and spent grain
-minutes: 5
+minutes: 8
 level: 2
+revision: 2
 ! Keep solids and beer out of the drain. That is most of the wastewater load.
 ! You cannot improve a water ratio that you do not measure.
 **Water use.** Small breweries often use 5 to 8 barrels of water per barrel of beer. Good ones get below 4. Cleaning and rinsing use the most. Measure with a meter on each area, stop hoses with a trigger, reuse the last rinse as the next first rinse, and recover cooling water.
@@ -113,6 +177,25 @@ level: 2
 **Spent grain** holds about 75 to 80% water and spoils within a day or two in summer. Most goes to cattle. Agree on pickup before the brew, and check the rules for animal feed.
 
 **CO2.** Buying less starts with fixing leaks and purging sensibly. Small recovery units now exist for craft sizes.
+
+### The chemistry down the drain
+**Why beer is such strong waste.** BOD asks how much oxygen microbes need to finish the job. For alcohol you can work it out:
+
+~ C₂H₅OH + 3 O₂ → 2 CO₂ + 3 H₂O
+Each gram of alcohol calls for 2.1 g of oxygen, and each gram of sugar or dextrin for about 1.1 g. A 5% beer has about 40 g of alcohol and 35 g of extract per liter. That adds up to roughly 120 g of oxygen, or 120,000 mg/L. A river holds only 8 to 10 mg/L. One liter of beer can therefore use up the oxygen in more than 10,000 liters of river water. This is what kills fish, not the alcohol itself.
+
+**BOD and COD.** BOD takes five days with live microbes. **COD** does it with a strong oxidizer in two hours and gives a higher number. In brewery water BOD is typically about 60 to 70% of COD, so you can steer daily by COD.
+
+**Neutralizing.** Acid and alkali cancel each other, and salt water is left:
+
+~ H⁺ + OH⁻ → H₂O + heat
+Because pH is logarithmic, the last step is touchy: near pH 7 a small splash moves it by several units. Large tanks and slow dosing help. Waste CO2 from fermentation can neutralize caustic too. It turns into soda and cannot push the pH too low.
+
+**Nutrients.** Yeast and trub are full of nitrogen, and acid cleaners leave phosphorus. Both feed algae, so many permits limit them.
+
+**Spent grain sours in a day** because lactic bacteria from the husk find it warm, wet and with sugar left. Cattle can still eat it when mildly sour. Mold is a different matter, so throw moldy grain away.
+
+**What it means for you.** Weigh the yeast and trub you collect for a week. At about 100,000 mg/L or more, each barrel you keep out of the drain is a sum you can take to whoever pays the sewer bill.
 > Home: spent grain makes good compost and dog biscuits, as long as there are no hops in it. Hops are poisonous to dogs.
 > Pro: put water, energy and CO2 per barrel on the wall each month.
 > Try: Note the water used on your next brew day, cleaning included. | /brews
@@ -140,3 +223,15 @@ level: 2
 - It tastes too bitter
 - It ferments in the bowl
 = Hops can cause a dangerous rise in body temperature in dogs.
+?5 Why does spilled beer harm a river?
+- Its alcohol poisons the fish directly
+- Its CO2 makes the river fizz
+* Microbes use up the oxygen in the water to break it down
+- Its hops block the light
+= Beer needs over 100 g of oxygen per liter, and river water holds only about 0.01 g.
+?6 What does CO2 turn leftover caustic into?
+- Chlorine
+* Soda, sodium carbonate or bicarbonate
+- A strong acid that must be neutralized
+- Pure sodium
+= It is a gentle way to bring the pH down, because the result cannot become strongly acidic.

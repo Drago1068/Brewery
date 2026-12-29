@@ -9,6 +9,8 @@ One file per module, so lessons can be written and reviewed without touching cod
     minutes: 6                  lesson fields, then takeaways, text and questions
     ! A takeaway shown on brew day and at the top of the lesson.
     Text, with **bold**, "- " lists, "1. " lists and "| a | b |" tables.
+    ### Heading                 starts a deeper part of the text, such as its chemistry
+    ~ A + B → C                 a formula on a line of its own
     > Home: / > Pro: / > Try: text | /page-in-the-app
     src: Title | https://...
     ?1 Question                 the number keeps a question's history when its wording changes

@@ -48,6 +48,16 @@ describe("academy", () => {
     ]);
   });
 
+  it("reads headings and formulas, each on its own line", () => {
+    expect(parseBody("Text.\n### The chemistry\nMore\ntext:\n~ A + B → C\nAfter.")).toEqual([
+      { kind: "p", text: "Text." },
+      { kind: "heading", text: "The chemistry" },
+      { kind: "p", text: "More text:" },
+      { kind: "formula", text: "A + B → C" },
+      { kind: "p", text: "After." },
+    ]);
+  });
+
   it("marks bold and italic and leaves other stars alone", () => {
     expect(inline("**Calcium** is *key*, 2 * 3 * 4")).toEqual([
       { text: "Calcium", style: "bold" }, { text: " is " }, { text: "key", style: "italic" }, { text: ", 2 * 3 * 4" },

@@ -53,7 +53,7 @@ def test_curriculum_is_complete():
     modules = built_in()
     assert len({m.id for m in modules}) == len(modules) == 16
     assert len(LESSONS) == sum(len(m.lessons) for m in modules) == 52
-    assert len(QUESTIONS) == sum(len(x.questions) for x in LESSONS.values()) == 208
+    assert len(QUESTIONS) == sum(len(x.questions) for x in LESSONS.values()) == 312
     for module in modules:
         assert module.topic in TOPICS, module.id
         assert module.summary and module.lessons
@@ -62,6 +62,9 @@ def test_curriculum_is_complete():
             assert lesson.takeaways, lesson.id
             assert all(url is None or url.startswith("https://") for _, url in lesson.sources)
             assert len(lesson.body.split()) > 120, lesson.id
+            # Every lesson ends with a deeper part on the chemistry behind it.
+            _, _, deeper = lesson.body.partition("\n### ")
+            assert len(deeper.split()) > 120 and "\n### " not in deeper, lesson.id
             assert 1 <= lesson.level <= 3
             assert lesson.home or lesson.pro, lesson.id
     # The living module names its sources and when each lesson was last checked against them.
@@ -76,7 +79,7 @@ def test_right_answers_cannot_be_guessed_by_position():
 def test_lesson_text_uses_only_what_the_page_can_show():
     for lesson in LESSONS.values():
         for line in lesson.body.split("\n"):
-            assert not re.match(r"(#|\?|\*(?!\*)|>|=|!|src:|<)", line), (lesson.id, line)
+            assert not re.match(r"(#(?!## )|\?|\*(?!\*)|>|=|!|src:|<)", line), (lesson.id, line)
         assert lesson.body.count("**") % 2 == 0, lesson.id
 
 
@@ -108,15 +111,15 @@ def test_answers_are_not_sent_with_the_questions(authenticated_client):
 
 def test_lesson_check_marks_the_lesson_done(authenticated_client):
     failed = _take(authenticated_client, "lesson", "water-ph", wrong=2)
-    assert (failed["correct"], failed["out_of"], failed["passed"]) == (2, 4, False)
+    assert (failed["correct"], failed["out_of"], failed["passed"]) == (4, 6, False)
     assert _lesson(authenticated_client, "water-ph")["status"] == "started"
     wrong = [r for r in failed["results"] if not r["correct"]]
     assert all(r["explanation"] and r["your_answer"] != r["right_answer"] for r in wrong)
 
     passed = _take(authenticated_client, "lesson", "water-ph", wrong=1)
-    assert passed["percent"] == 75 and passed["passed"]
+    assert passed["percent"] == 83 and passed["passed"]
     # A worse retake doesn't undo it.
-    _take(authenticated_client, "lesson", "water-ph", wrong=4)
+    _take(authenticated_client, "lesson", "water-ph", wrong=6)
     assert _lesson(authenticated_client, "water-ph")["status"] == "done"
     overview = authenticated_client.get(URL).json()
     assert overview["next"]["module_id"] == "water"
@@ -189,12 +192,12 @@ def test_questions_come_back_spaced_out_and_measure_retention(authenticated_clie
 
     clock = _later(client, 8)
     try:
-        assert client.get(URL).json()["review_due"] == 4
+        assert client.get(URL).json()["review_due"] == 6
         review = _take(client, "review", "review", wrong=1)
-        assert review["out_of"] == 4
+        assert review["out_of"] == 6
         after = client.get(URL).json()
         assert after["review_due"] == 0
-        assert after["retention"] == {"percent": 75, "asked": 4}
+        assert after["retention"] == {"percent": 83, "asked": 6}
     finally:
         clock.__exit__(None, None, None)
 

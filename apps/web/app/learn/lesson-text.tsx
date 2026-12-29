@@ -12,6 +12,8 @@ export function LessonText({ body }: { body: string }) {
     <div className="lesson-text">
       {parseBody(body).map((block, index) => {
         if (block.kind === "p") return <p key={index}><Line text={block.text} /></p>;
+        if (block.kind === "heading") return <h2 key={index}><Line text={block.text} /></h2>;
+        if (block.kind === "formula") return <p className="lesson-formula" key={index}>{block.text}</p>;
         if (block.kind === "table") {
           return (
             <div className="lesson-table" key={index}><table>

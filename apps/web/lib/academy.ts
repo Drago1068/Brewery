@@ -112,10 +112,13 @@ export function findLessons(modules: AcademyModule[], search: string): AcademyMo
 
 export type Block =
   | { kind: "p"; text: string }
+  | { kind: "heading"; text: string }
+  | { kind: "formula"; text: string }
   | { kind: "ul" | "ol"; items: string[] }
   | { kind: "table"; head: string[]; rows: string[][] };
 
-/** Lesson text to blocks: blank lines split paragraphs; "- ", "1. " and "| a | b |" lines make lists and tables. */
+/** Lesson text to blocks: blank lines split paragraphs; "- ", "1. " and "| a | b |" lines make lists and tables,
+ * "### " a heading and "~ " a formula on its own line. */
 export function parseBody(body: string): Block[] {
   const blocks: Block[] = [];
   let open = false; // whether the next plain line continues the last paragraph
@@ -123,6 +126,12 @@ export function parseBody(body: string): Block[] {
     const line = raw.trim();
     const last = blocks[blocks.length - 1];
     if (!line) { open = false; continue; }
+    const own = /^(###|~)\s+(.*)$/.exec(line);
+    if (own) {
+      blocks.push({ kind: own[1] === "~" ? "formula" : "heading", text: own[2] });
+      open = false;
+      continue;
+    }
     const item = /^(?:(-)|\d+\.)\s+(.*)$/.exec(line);
     if (item) {
       const kind = item[1] ? "ul" : "ol";
