@@ -85,6 +85,20 @@ export function progressOf(modules: AcademyModule[]) {
   };
 }
 
+/** Whether there is anything to reset. */
+export function hasProgress(data: Pick<Overview, "modules" | "exam" | "placement" | "review_due">): boolean {
+  return data.exam !== null || data.placement !== null || data.review_due > 0
+    || data.modules.some((module) => module.test !== null || module.lessons.some((lesson) => lesson.status !== "new"));
+}
+
+/** Where a half-finished test is kept in this browser tab. */
+export const openTestKey = (kind: TestKind, subject: string) => `${OPEN_TEST}${kind}:${subject}`;
+const OPEN_TEST = "academy-test:";
+
+export function forgetOpenTests(storage: Storage) {
+  Object.keys(storage).filter((key) => key.startsWith(OPEN_TEST)).forEach((key) => storage.removeItem(key));
+}
+
 /** Modules with only the lessons whose title matches; a module whose own title matches keeps all. */
 export function findLessons(modules: AcademyModule[], search: string): AcademyModule[] {
   const words = search.trim().toLowerCase();

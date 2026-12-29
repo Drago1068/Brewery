@@ -303,6 +303,35 @@ def test_progress_follows_the_person_and_own_lessons_stay_in_the_brewery(authent
     assert client.get(f"{URL}/lessons/{own['id']}").status_code == 404
 
 
+def test_reset_clears_only_your_own_progress(authenticated_client):
+    from tests.test_education import _answers as placement
+
+    client = authenticated_client
+    home = client.get(f"{API}/auth/me").json()["brewery_id"]
+    own = client.post(f"{URL}/own-lessons", json={**OWN, "module_id": "malt"}).json()
+    _add_person(client, [home])
+    assert _sign_in(client, "pat", "another-password-1").status_code == 200
+    _take(client, "module", "hops")
+    assert _sign_in(client, "brewer", "test-password-not-a-secret").status_code == 200
+    _take(client, "lesson", "water-ph")
+    _take(client, "module", "hops")
+    client.post(f"{API}/education/placement", json={"answers": placement({})})
+
+    assert client.delete(f"{URL}/progress").status_code == 204
+    clear = client.get(URL).json()
+    assert clear["next"]["id"] == "process-flow" and clear["placement"] is None
+    assert all(m["test"] is None for m in clear["modules"])
+    assert {x["status"] for m in clear["modules"] for x in m["lessons"]} == {"new"}
+    clock = _later(client, 30)
+    try:
+        assert client.get(URL).json()["review_due"] == 0
+    finally:
+        clock.__exit__(None, None, None)
+
+    assert _lesson(client, own["id"])["title"] == OWN["title"]
+    assert [r["modules_passed"] for r in client.get(f"{URL}/team").json()] == [[], ["Hops"]]
+
+
 # Lessons for what is on screen
 
 

@@ -96,6 +96,11 @@ def submit_test(kind: Kind, subject: str, command: Answers, db: Db, person: Curr
     return service.submit_test(db, person, kind, subject, command.answers)
 
 
+@router.delete("/progress", status_code=204, response_class=Response)
+def reset_progress(db: Db, person: CurrentPerson) -> None:
+    service.reset_progress(db, person)
+
+
 @router.get("/team")
 def team(db: Db, person: CurrentPerson) -> list[dict]:
     return service.team(db, person)
