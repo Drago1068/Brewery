@@ -9,6 +9,8 @@ import {
   LEVELS,
   STATUS_LABEL,
   findLessons,
+  forgetOpenTests,
+  hasProgress,
   lessonHref,
   progressOf,
   type AcademyModule,
@@ -20,7 +22,7 @@ import {
 import { useAcademy } from "./use-academy";
 
 export default function Academy() {
-  const { data, error } = useAcademy<Overview>("/academy");
+  const { data, error, reload } = useAcademy<Overview>("/academy");
   const [search, setSearch] = useState("");
 
   if (!data) return <div className="page-shell compact-page learn-page">{error ? <div className="alert error" role="alert">{error}</div> : <p className="muted">Loading the Academy…</p>}</div>;
@@ -88,7 +90,10 @@ export default function Academy() {
         <p className="small muted">{data.placement ? <>Placement quiz: {data.placement.level}. <Link href="/learn/placement">See your study plan</Link></> : <Link href="/learn/placement">Placement quiz: find your level in 24 questions</Link>}</p>
       </section>
 
-      {data.can_see_team && <Team />}
+      {/* A new key after a reset, so the table shows the new numbers. */}
+      {data.can_see_team && <Team key={String(hasProgress(data))} />}
+
+      {hasProgress(data) && <ResetProgress onReset={reload} />}
     </div>
   );
 }
@@ -126,6 +131,39 @@ function ModuleCard({ module, open }: { module: AcademyModule; open: boolean }) 
       <ul className="lesson-list">{module.lessons.map((lesson) => <LessonRow key={lesson.id} lesson={lesson} />)}</ul>
       <div className="button-row"><Link className="tool-button" href={`/learn/test/module/${module.id}`}>Module test{module.test ? ` · best ${module.test.percent}%` : ""}</Link></div>
     </details>
+  );
+}
+
+/** Starts the course over for the person signed in, after a second press. */
+function ResetProgress({ onReset }: { onReset: () => Promise<void> }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function reset() {
+    setBusy(true); setError("");
+    try {
+      await apiFetch("/academy/progress", { method: "DELETE" });
+      forgetOpenTests(window.sessionStorage);
+      window.scrollTo({ top: 0 });
+      await onReset();
+    } catch (reason) {
+      setError((reason as Error).message);
+      setBusy(false);
+    }
+  }
+
+  if (!asking) return <button type="button" className="tool-button danger" onClick={() => setAsking(true)}>Reset my progress</button>;
+  return (
+    <div className="card compact-card" role="alertdialog" aria-label="Reset my progress">
+      <h2 className="compact-title">Start the course over?</h2>
+      <p>This clears your completed lessons, test and exam scores, reviews and placement result, in every brewery you open. It can&apos;t be undone. Lessons your brewery added and other people&apos;s progress stay.</p>
+      {error && <p className="field-error" role="alert">{error}</p>}
+      <div className="button-row">
+        <button type="button" className="tool-button danger-solid" disabled={busy} onClick={reset}>{busy ? "Resetting…" : "Reset my progress"}</button>
+        <button type="button" className="tool-button" disabled={busy} onClick={() => setAsking(false)}>Keep my progress</button>
+      </div>
+    </div>
   );
 }
 

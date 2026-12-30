@@ -19,7 +19,7 @@ import uuid
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from brewing_api.application import education
@@ -33,7 +33,12 @@ from brewing_api.domain.education.curriculum import (
     built_in,
     shuffled,
 )
-from brewing_api.domain.education.models import AcademyCard, AcademyLesson, AcademyTest
+from brewing_api.domain.education.models import (
+    AcademyCard,
+    AcademyLesson,
+    AcademyTest,
+    PlacementResult,
+)
 from brewing_api.domain.identity.models import Account, BreweryMember, User
 from brewing_api.platform.time import utc_now
 
@@ -458,6 +463,25 @@ def _move_card(
     # Answering early proves little, so it neither earns a longer wait nor resets this one.
     card.answered_at = now
     card.revision = revision
+
+
+def reset_progress(db: Session, signed_in: SignedIn) -> None:
+    """Start the course over: this person's tests, reviews and placement, in every brewery."""
+    removed = {
+        table.__tablename__: db.execute(
+            delete(table).where(table.account_id == signed_in.account.id)
+        ).rowcount
+        for table in (AcademyTest, AcademyCard, PlacementResult)
+    }
+    audit(
+        db,
+        signed_in.brewery.id,
+        "ACADEMY_PROGRESS_RESET",
+        "Account",
+        signed_in.account.id,
+        removed,
+    )
+    db.commit()
 
 
 # The brewery's own lessons

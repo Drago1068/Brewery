@@ -85,6 +85,20 @@ export function progressOf(modules: AcademyModule[]) {
   };
 }
 
+/** Whether there is anything to reset. */
+export function hasProgress(data: Pick<Overview, "modules" | "exam" | "placement" | "review_due">): boolean {
+  return data.exam !== null || data.placement !== null || data.review_due > 0
+    || data.modules.some((module) => module.test !== null || module.lessons.some((lesson) => lesson.status !== "new"));
+}
+
+/** Where a half-finished test is kept in this browser tab. */
+export const openTestKey = (kind: TestKind, subject: string) => `${OPEN_TEST}${kind}:${subject}`;
+const OPEN_TEST = "academy-test:";
+
+export function forgetOpenTests(storage: Storage) {
+  Object.keys(storage).filter((key) => key.startsWith(OPEN_TEST)).forEach((key) => storage.removeItem(key));
+}
+
 /** Modules with only the lessons whose title matches; a module whose own title matches keeps all. */
 export function findLessons(modules: AcademyModule[], search: string): AcademyModule[] {
   const words = search.trim().toLowerCase();
@@ -98,10 +112,13 @@ export function findLessons(modules: AcademyModule[], search: string): AcademyMo
 
 export type Block =
   | { kind: "p"; text: string }
+  | { kind: "heading"; text: string }
+  | { kind: "formula"; text: string }
   | { kind: "ul" | "ol"; items: string[] }
   | { kind: "table"; head: string[]; rows: string[][] };
 
-/** Lesson text to blocks: blank lines split paragraphs; "- ", "1. " and "| a | b |" lines make lists and tables. */
+/** Lesson text to blocks: blank lines split paragraphs; "- ", "1. " and "| a | b |" lines make lists and tables,
+ * "### " a heading and "~ " a formula on its own line. */
 export function parseBody(body: string): Block[] {
   const blocks: Block[] = [];
   let open = false; // whether the next plain line continues the last paragraph
@@ -109,6 +126,12 @@ export function parseBody(body: string): Block[] {
     const line = raw.trim();
     const last = blocks[blocks.length - 1];
     if (!line) { open = false; continue; }
+    const own = /^(###|~)\s+(.*)$/.exec(line);
+    if (own) {
+      blocks.push({ kind: own[1] === "~" ? "formula" : "heading", text: own[2] });
+      open = false;
+      continue;
+    }
     const item = /^(?:(-)|\d+\.)\s+(.*)$/.exec(line);
     if (item) {
       const kind = item[1] ? "ul" : "ol";
