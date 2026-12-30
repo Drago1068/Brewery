@@ -75,6 +75,18 @@ services:
       retries: 20
     networks: [edge]
 
+  # The web address for people outside the home network. Off until
+  # infrastructure/docker/remote-access.sh turns it on (it adds COMPOSE_PROFILES to .env).
+  tailscale:
+    profiles: [remote]
+    restart: unless-stopped
+    image: tailscale/tailscale:v1.104.7
+    # No special rights: it only passes web requests on to the web container.
+    command: ["tailscaled", "--tun=userspace-networking", "--statedir=/var/lib/tailscale"]
+    volumes:
+      - tailscale_state:/var/lib/tailscale
+    networks: [edge]
+
   e2e:
     build:
       context: .
@@ -93,6 +105,7 @@ services:
 volumes:
   postgres_data:
   brewing_media:
+  tailscale_state:
 
 networks:
   internal:

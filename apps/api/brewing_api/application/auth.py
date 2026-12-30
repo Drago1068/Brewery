@@ -2,7 +2,7 @@ import hashlib
 import secrets
 import uuid
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from pwdlib import PasswordHash
 from sqlalchemy import func, select
@@ -15,6 +15,24 @@ from brewing_api.platform.config import Settings
 from brewing_api.platform.time import utc_now
 
 password_hash = PasswordHash.recommended()
+# Checked when the name is unknown, so the answer takes as long as for a real one.
+_NOBODY = password_hash.hash(secrets.token_urlsafe(16))
+
+MAX_WRONG_PASSWORDS = 10
+WRONG_PASSWORD_WINDOW = timedelta(minutes=10)
+_wrong_passwords: dict[str, list[datetime]] = {}
+
+
+def reset_wrong_passwords() -> None:
+    _wrong_passwords.clear()
+
+
+def _recent_wrong_passwords(key: str) -> list[datetime]:
+    cutoff = utc_now() - WRONG_PASSWORD_WINDOW
+    if len(_wrong_passwords) > 1000:  # Made-up names must not fill the memory.
+        for name in [k for k, stamps in _wrong_passwords.items() if stamps[-1] <= cutoff]:
+            del _wrong_passwords[name]
+    return [stamp for stamp in _wrong_passwords.get(key, []) if stamp > cutoff]
 
 
 @dataclass(frozen=True)
@@ -72,15 +90,25 @@ def member_breweries(db: Session, account_id: uuid.UUID) -> list[User]:
 
 
 def login(
-    db: Session, settings: Settings, username: str, password: str
+    db: Session, settings: Settings, username: str, password: str, origin: str = ""
 ) -> tuple[SignedIn, str, str]:
+    # Counted per address of the app, so guessing from outside doesn't lock the home network out.
+    key = f"{origin} {username.strip().lower()}"
+    wrong = _recent_wrong_passwords(key)
+    if len(wrong) >= MAX_WRONG_PASSWORDS:
+        wait = int((wrong[0] + WRONG_PASSWORD_WINDOW - utc_now()).total_seconds()) + 1
+        raise DomainError(
+            "Too many wrong passwords. Wait 10 minutes, then try again.",
+            429,
+            code="TOO_MANY_SIGN_INS",
+            extra={"retry_after": wait},
+        )
     account = find_account(db, username)
-    if (
-        account is None
-        or not account.is_active
-        or not password_hash.verify(password, account.password_hash)
-    ):
+    right = password_hash.verify(password, account.password_hash if account else _NOBODY)
+    if account is None or not account.is_active or not right:
+        _wrong_passwords[key] = [*wrong, utc_now()]
         raise DomainError("Invalid username or password", 401)
+    _wrong_passwords.pop(key, None)
     breweries = member_breweries(db, account.id)
     if not breweries:
         raise DomainError("This sign-in has no brewery yet", 403)

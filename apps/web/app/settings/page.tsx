@@ -230,6 +230,11 @@ export default function Settings() {
         <div className="setting-row"><span>Session</span><button type="button" className="tool-button danger" onClick={signOut}>Sign out</button></div>
       </section>
 
+      <section className="card compact-card settings-group" aria-labelledby="comments-heading">
+        <h2 id="comments-heading" className="compact-title">Comments</h2>
+        <div className="setting-row"><span>What reviewers and others wrote about the app, recipes and batches</span><Link className="tool-button" href="/comments">All comments</Link></div>
+      </section>
+
       {me.is_admin && <BreweriesAndPeople me={me} onSaved={flash} />}
 
       <section className="card compact-card settings-group" aria-labelledby="app-heading">

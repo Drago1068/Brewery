@@ -4,8 +4,9 @@ When this is done, the app runs on your NAS and you open it at
 `http://<NAS address>:18101` from your computer or your phone. The Tilt app can
 send readings to it too.
 
-It is for your home network only. Do not forward port 18101 on your router: the
-app runs over plain HTTP.
+It answers on your home network only. Do not forward port 18101 on your router:
+that address is plain HTTP. To let people outside your home in, use
+[a web address for reviewers](#a-web-address-for-reviewers).
 
 Time needed: about 30 minutes, most of it waiting for the first build.
 
@@ -207,6 +208,44 @@ sh infrastructure/docker/restore.sh ../brewery-backups/brewing-20261216-030000.d
 ```
 
 It asks you to type `RESTORE` before it changes anything.
+
+## A web address for reviewers
+
+This gives the app an encrypted web address (`https://...ts.net`) that works
+anywhere, through Tailscale's free Personal plan. Nothing changes on your router,
+and your home address keeps working. Anyone can open the sign-in page, so give
+every person their own sign-in with a strong password.
+
+1. Connect to the NAS with SSH as in Step 3, then run:
+
+   ```sh
+   cd /volume1/docker/brewery
+   sh infrastructure/docker/remote-access.sh on
+   ```
+
+2. Open the link it prints and sign in to Tailscale (a Google, Microsoft or
+   Apple account works), then click **Connect**.
+3. It prints a second link the first time. Open it and turn on **Funnel**.
+4. It prints your web address. The first time, wait up to 10 minutes for it.
+5. Open <https://login.tailscale.com/admin/machines>, click the **...** button
+   beside **brewery** and choose **Disable key expiry**. Otherwise the web
+   address stops working after about six months.
+6. In the app, open **Settings > Breweries and people > + New person**. Check
+   the brewery they may see and **Review only**. They can look at everything in
+   that brewery and comment, but not change anything.
+
+Reviewers press **Comment** at the top of any screen. You read and tick off the
+comments under **Settings > Comments > All comments**.
+
+After 10 wrong passwords for a name within 10 minutes, the web address refuses
+that name until the 10 minutes have passed. Signing in at home still works.
+
+To turn the web address off again:
+
+```sh
+cd /volume1/docker/brewery
+sh infrastructure/docker/remote-access.sh off
+```
 
 ## Stop or start the app
 

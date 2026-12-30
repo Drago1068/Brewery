@@ -691,7 +691,7 @@ h1 .info-tip, h2 .info-tip { vertical-align:middle; }
 }
 
 /* Seven menu items need the room their icons take on a small laptop; tablets use the bottom bar. */
-@media (min-width:901px) and (max-width:1240px) { .top-nav { gap:0; }.top-nav svg { display:none; }.top-nav a { padding:8px; font-size:.85rem; } }
+@media (min-width:901px) and (max-width:1400px) { .top-nav { gap:0; }.top-nav svg { display:none; }.top-nav a { padding:8px; font-size:.85rem; } }
 /* Fermentation */
 .ferment-page .card>p:last-child { margin-bottom:0; }
 .ferment-page h2 { font-size:1.05rem; margin:0 0 8px; }.ferment-page .card { margin-bottom:10px; }.ferment-page .ferment-heading { margin:16px 0 8px; }
@@ -816,3 +816,14 @@ h1 .info-tip, h2 .info-tip { vertical-align:middle; }
 .idea-card a { color:var(--primary); }.idea-text { margin:0; font-size:.88rem; }
 .idea-card summary { cursor:pointer; color:var(--primary); font-weight:700; font-size:.85rem; }
 .ai-review .idea-lines { margin:8px 0; gap:2px; font-size:.86rem; }.ai-review .idea-checks { gap:2px; font-size:.84rem; color:var(--warn-ink); }
+
+/* Comments on any screen */
+.comments { flex:none; display:flex; align-items:center; gap:10px; }.comments .tool-button { display:inline-flex; align-items:center; gap:6px; }
+.review-badge { border-radius:99px; padding:4px 10px; background:var(--warn-bg); color:var(--warn-ink); font-weight:750; font-size:.75rem; white-space:nowrap; }
+.comment-count { min-width:20px; padding:0 6px; border-radius:99px; background:var(--primary); color:var(--on-primary); font-size:.75rem; line-height:20px; text-align:center; }
+.comment-panel { width:min(460px,100vw); max-width:none; height:100dvh; max-height:none; margin:0 0 0 auto; padding:0; border:0; border-left:1px solid var(--line); background:var(--surface); color:var(--ink); }.comment-panel::backdrop { background:rgb(0 0 0 / .4); }
+.comment-body { display:grid; gap:14px; padding:18px; align-content:start; }.comment-body form { display:grid; gap:8px; }.comment-body form label { font-weight:700; }
+.comment-body textarea { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--ink); font:inherit; line-height:1.5; resize:vertical; }.comment-body>a { color:var(--brand); text-decoration:underline; }
+.comment-list { list-style:none; margin:0; padding:0; }.comment { display:grid; gap:6px; padding:12px 0; border-top:1px solid var(--line); }.comment p { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }.comment.done p { color:var(--muted); }
+@media (min-width:901px) and (max-width:1100px) { .review-badge { display:none; } }
+.comment-body .list-head .tool-button { flex:none; width:auto; }
