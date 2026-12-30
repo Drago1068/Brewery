@@ -26,6 +26,7 @@ REVIEWER_SAVES = {
     ("DELETE", "/api/v1/comments/{comment_id}"),
     ("POST", "/api/v1/education/placement"),
     ("POST", "/api/v1/academy/tests/{kind}/{subject}"),
+    ("DELETE", "/api/v1/academy/progress"),
     ("POST", "/api/v1/recipe-calculations/preview"),
 }
 

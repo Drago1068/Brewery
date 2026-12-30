@@ -34,6 +34,7 @@ def test_a_reviewer_reads_but_every_other_save_is_refused(authenticated_client, 
     assert _sign_in(client, "pat", PAT).status_code == 200
     assert client.get(f"{API}/auth/me").json()["is_reviewer"] is True
     assert client.get(f"{API}/recipes").json()[0]["version_id"] == version
+    assert client.delete(f"{API}/academy/progress").status_code == 204
 
     checked = 0
     for path, item in app.openapi()["paths"].items():
