@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, useEffect, useRef, useState } from "react";
 
 import { apiFetch } from "@/lib/api";
-import { lessonHref, type AcademyTest, type TestKind, type TestResult } from "@/lib/academy";
+import { lessonHref, openTestKey, type AcademyTest, type TestKind, type TestResult } from "@/lib/academy";
 import { DONT_KNOW, toSubmission } from "@/lib/placement";
 
 type Saved = { test: AcademyTest; choices: Record<string, number> };
@@ -24,7 +24,7 @@ export function TestRunner({ kind, subject, onFinished, after }: {
   onFinished?: (result: TestResult) => void;
   after?: React.ReactNode;
 }) {
-  const key = `academy-test:${kind}:${subject}`;
+  const key = openTestKey(kind, subject);
   const [test, setTest] = useState<AcademyTest>();
   const [choices, setChoices] = useState<Record<string, number>>({});
   const [result, setResult] = useState<TestResult>();

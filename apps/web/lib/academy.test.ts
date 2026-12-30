@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { LESSON_FOR, findLessons, inline, parseBody, progressOf, type AcademyModule } from "./academy";
+import { LESSON_FOR, findLessons, forgetOpenTests, hasProgress, inline, openTestKey, parseBody, progressOf, type AcademyModule } from "./academy";
 
 const lesson = (id: string, title: string, status: "new" | "done" | "updated" = "new") =>
   ({ id, module_id: "m", title, minutes: 5, level: 1, audience: "all", own: false, status });
@@ -15,6 +15,20 @@ const modules: AcademyModule[] = [
 describe("academy", () => {
   it("counts lessons learned and modules passed", () => {
     expect(progressOf(modules)).toEqual({ done: 2, lessons: 3, passed: 1, modules: 2 });
+  });
+
+  it("offers a reset only when there is something to clear", () => {
+    const fresh = { modules: [{ ...modules[1], test: null }], exam: null, placement: null, review_due: 0 };
+    expect(hasProgress(fresh)).toBe(false);
+    expect(hasProgress({ ...fresh, modules })).toBe(true);
+    expect(hasProgress({ ...fresh, placement: { level: "Foundations", taken_at: "" } })).toBe(true);
+  });
+
+  it("forgets half-finished tests and nothing else", () => {
+    sessionStorage.setItem(openTestKey("module", "hops"), "{}");
+    sessionStorage.setItem("csrf_token", "x");
+    forgetOpenTests(sessionStorage);
+    expect(Object.keys(sessionStorage)).toEqual(["csrf_token"]);
   });
 
   it("finds lessons by title, or a whole module by its name", () => {
@@ -31,6 +45,16 @@ describe("academy", () => {
       { kind: "ol", items: ["x", "y"] },
       { kind: "table", head: ["Ion", "ppm"], rows: [["Ca", "50"]] },
       { kind: "p", text: "End." },
+    ]);
+  });
+
+  it("reads headings and formulas, each on its own line", () => {
+    expect(parseBody("Text.\n### The chemistry\nMore\ntext:\n~ A + B → C\nAfter.")).toEqual([
+      { kind: "p", text: "Text." },
+      { kind: "heading", text: "The chemistry" },
+      { kind: "p", text: "More text:" },
+      { kind: "formula", text: "A + B → C" },
+      { kind: "p", text: "After." },
     ]);
   });
 

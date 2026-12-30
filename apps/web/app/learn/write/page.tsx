@@ -95,7 +95,7 @@ function Editor({ saved }: { saved?: OwnLesson }) {
             </select>
           </label>
           <label>Lesson<textarea required rows={10} maxLength={20000} value={body} onChange={(event) => setBody(event.target.value)} /></label>
-          <p className="small muted">Leave an empty line between paragraphs. Start a line with - for a list. Put **two stars** around words to make them bold.</p>
+          <p className="small muted">Leave an empty line between paragraphs. Start a line with - for a list or ### for a heading. Put **two stars** around words to make them bold.</p>
           {body.trim() && <details><summary>Preview</summary><LessonText body={body} /></details>}
           <div className="form-row">
             <label>Source (optional)<input maxLength={200} value={sourceTitle} onChange={(event) => setSourceTitle(event.target.value)} placeholder="e.g. Supplier's data sheet" /></label>

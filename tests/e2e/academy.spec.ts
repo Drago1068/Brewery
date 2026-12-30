@@ -34,6 +34,16 @@ test("a lesson of your own is read, checked and counted", async ({ page }) => {
   await page.goto("/learn");
   await page.getByLabel("Find a lesson").fill(stamp);
   await expect(page.locator(".module-card li")).toContainText("✓ Done");
+
+  // Starting over clears the progress and keeps the lesson.
+  await page.getByRole("button", { name: "Reset my progress" }).click();
+  await page.getByRole("button", { name: "Keep my progress" }).click();
+  await expect(page.locator(".module-card li")).toContainText("✓ Done");
+  await page.getByRole("button", { name: "Reset my progress" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Reset my progress" }).click();
+  await expect(page.getByRole("button", { name: "Reset my progress" })).toHaveCount(0);
+  await expect(page.locator(".module-card li")).toContainText(title);
+  await expect(page.locator(".module-card li")).not.toContainText("Done");
 });
 
 test("a module test explains every missed answer", async ({ page }) => {

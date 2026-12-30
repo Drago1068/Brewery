@@ -4,8 +4,9 @@ topic: yeast
 summary: The stages of fermentation, steering flavor with temperature, lagers and rescuing a stall.
 
 ## ferm-stages | What happens and when
-minutes: 6
+minutes: 9
 level: 1
+revision: 2
 ! Most of the flavor is decided in the first 72 hours.
 ! Finished means the same gravity on 2 to 3 days and no butter or green apple.
 **Lag (0 to 24 hours).** The yeast takes up oxygen and builds cells. You see little. A long lag points to too little, old or cold yeast.
@@ -22,6 +23,23 @@ How to know it is done:
 - It tastes clean.
 
 Bubbles in the airlock prove nothing. They can be dissolved CO2 leaving as the beer warms, or stop because of a leaking lid.
+
+### The chemistry, stage by stage
+**The main line.** Inside the cell one glucose is split into two **pyruvate**. Then two short steps finish the job:
+
+~ pyruvate → acetaldehyde + CO₂
+~ acetaldehyde + NADH → ethanol + NAD⁺
+The yeast does not want the alcohol. It wants NAD⁺ back, a helper molecule it needs to split the next sugar. Alcohol is the way it recycles that helper without oxygen.
+
+**Everything is a leak from this line.** Green apple is acetaldehyde that got out before the second step. Esters use acetyl groups made from pyruvate. Diacetyl starts from two pyruvates on the way to an amino acid. This is why a fast, crowded growth phase is also the time when flavor is made.
+
+**Sugars go in order:** sucrose is split and glucose and fructose go first, then maltose, then maltotriose. Glucose even switches off the machinery for maltose. A wort with a lot of simple sugar can therefore slow down when the yeast has to change over.
+
+**Heat.** Burning a pound of extract this way releases about 280 BTU. In a 5-gallon batch at 1.060 that adds up to over 1,000 BTU, enough to warm the beer about 25 to 30°F if none could escape. Most does escape, which is why you see only 4 to 10°F.
+
+**pH falls** from about 5.2 to 4.3 in two or three days. Yeast takes in amino acids and pumps out hydrogen ions in exchange. It also makes a little organic acid. A fast early drop is one of the best signs of healthy yeast.
+
+**What it means for you.** Measure pH after 24 to 36 hours as well as gravity. If it has fallen by 0.3 or more, fermentation is well under way, even if the foam looks unimpressive.
 > Home: tape the probe to the fermenter wall under a piece of foam, or use a thermowell.
 > Pro: chart gravity daily against the normal curve for the brand. A brew that leaves the curve on day 2 can still be helped.
 > Try: Open Fermentation and see which stage each batch is in. | /fermentation
@@ -49,10 +67,23 @@ Bubbles in the airlock prove nothing. They can be dissolved CO2 leaving as the b
 - To darken the beer
 - So the hops can go on adding bitterness to the beer
 = Clean-up continues after the sugar is gone, as long as the yeast is warm and active.
+?5 What does the yeast gain by turning acetaldehyde into alcohol?
+- Oxygen for its membranes
+- Zinc
+* NAD⁺, which it needs to split more sugar
+- Heat, which keeps the cell warm enough to divide
+= Fermentation recycles NADH back to NAD⁺ without oxygen, so the cell can carry on.
+?6 In which order does yeast normally take up wort sugars?
+- Maltotriose, maltose, glucose
+- Maltose, glucose, maltotriose
+- All at once
+* Glucose, maltose, maltotriose
+= Simple sugars go first, and glucose switches off the uptake of maltose until it has run low.
 
 ## ferm-control | Steering flavor with temperature
-minutes: 6
+minutes: 10
 level: 2
+revision: 2
 ! Start low in the range, let it rise when the foam falls.
 ! Test for diacetyl before you crash, not after.
 Temperature is the strongest control you have once the yeast is pitched.
@@ -66,9 +97,30 @@ Temperature is the strongest control you have once the yeast is pitched.
 **Forced diacetyl test:** pour two samples and cover both. Warm one to about 140 to 150°F for 20 minutes, then cool it to match the other. If the warmed one smells of butter, the beer needs more time warm. If neither does, it is safe to cool.
 
 **Cold crash** to 32 to 38°F only after the test passes. Watch for suck-back: a cooling fermenter pulls in air through the airlock. Connect a CO2 supply or a balloon of CO2.
+
+### The chemistry of diacetyl and esters
+**Diacetyl forms outside the cell.** Yeast makes the amino acid **valine** in several steps. One step is slow, and its feedstock, alpha-acetolactate, leaks into the beer. There it changes without any help from yeast:
+
+~ alpha-acetolactate → diacetyl + CO₂   (slow, no enzyme)
+~ diacetyl → acetoin → 2,3-butanediol   (fast, inside healthy yeast)
+The first line is the bottleneck. It speeds up with heat and with lower pH. The second line needs live yeast. A diacetyl rest gives you both at once. Diacetyl is noticed at about 0.1 ppm in a light lager, while acetoin and butanediol are nearly flavorless.
+
+**Its quiet partner.** Isoleucine has a parallel route that gives 2,3-pentanedione, with honey and toffee notes. Its threshold is near 0.9 to 1 ppm, so it seldom shows. Labs report the two together as **VDK**.
+
+**The forced test is that chemistry in a glass.** Twenty minutes at 140 to 150°F pushes the leftover precursor to diacetyl while the heat has stopped the yeast from removing it.
+
+**Esters** come from an alcohol and an activated acid:
+
+~ isoamyl alcohol + acetyl-CoA → isoamyl acetate + CoA
+The enzyme Atf1 decides the pace. More of it, more fusel alcohol to start from and more warmth all give more esters. Oxygen and trub fats turn the gene down. High gravity turns it up, so a 1.080 beer is fruitier than a 1.045 beer from the same yeast.
+
+**Why late warmth is safe.** By day four the growth is over, so few new fusels and esters are made. The same 72°F that would ruin day one only helps clean-up on day five.
+
+**What it means for you.** If diacetyl keeps coming back, look at FAN and valine: high-adjunct worts need more nutrient, not only a longer rest. And do the forced test on every beer you dry hop.
 > Home: a fridge and a two-stage controller improve beer more than any brewhouse upgrade.
 > Pro: make a passed forced diacetyl test a required step before the crash, signed in the log.
 > Try: Set a rising temperature schedule in a recipe's Ferment tab. | /
+src: Valine uptake and diacetyl, Applied Microbiology and Biotechnology 2013 | https://link.springer.com/article/10.1007/s00253-013-4955-1
 ?1 Your ale's foam is falling on day 4 at 66°F. What is the best next step?
 - Crash it to 35°F to save aroma
 * Let it rise to about 70°F
@@ -93,10 +145,23 @@ Temperature is the strongest control you have once the yeast is pitched.
 * A warmer fermentation
 - Higher mash pH
 = Warmer fermentation raises isoamyl acetate, the banana ester.
+?5 Which step limits how fast diacetyl can be cleaned up?
+* Precursor turning into diacetyl in the beer
+- Yeast reducing diacetyl to acetoin
+- CO2 leaving through the airlock
+- Hops binding diacetyl
+= The change outside the cell is slow and has no enzyme. Warmth speeds it up, then yeast removes diacetyl quickly.
+?6 Which amino acid is yeast making when it leaks the diacetyl precursor?
+- Leucine
+- Proline
+* Valine
+- Lysine
+= Alpha-acetolactate is a step on the way to valine. Wort with enough valine gives less diacetyl.
 
 ## ferm-lager | Lagers and pressure
-minutes: 6
+minutes: 9
 level: 3
+revision: 2
 ! Lagers need twice the yeast, a cool start and a diacetyl rest.
 ! A spunding valve sets pressure. It is not a safety valve.
 **The traditional way.** Chill to 46 to 48°F, pitch about 1.5 million cells per mL per °P and ferment at 48 to 54°F. When the gravity is about three quarters of the way down, let it rise to 60 to 65°F for two to four days. This **diacetyl rest** cleans up butter and helps the finish. Then cool slowly and lager at 32 to 35°F for three to six weeks. Sulfur fades and the beer turns smooth and bright.
@@ -108,6 +173,22 @@ level: 3
 **Spunding** means closing the tank with a few points left, so the last sugar carbonates the beer. Each gravity point makes about half a volume of CO2.
 
 Pressure is dangerous. Use only vessels rated for it, with a working **relief valve** that is separate from the spunding valve, and release all pressure before you open anything.
+
+### The chemistry of cold and pressure
+**A hybrid yeast.** Lager yeast, *Saccharomyces pastorianus*, is a cross between ale yeast and a cold-loving wild species, *S. eubayanus*. The wild parent gave it membranes that stay fluid in the cold and a strong sulfur metabolism.
+
+**Where sulfur comes from.** Yeast builds the amino acids methionine and cysteine from sulfate:
+
+~ sulfate → sulfite → sulfide → methionine and cysteine
+If the last step cannot keep up, **hydrogen sulfide** (rotten egg) escapes. CO2 sweeps most of it out, slowly in a cold quiet tank and quickly in a warm lively one. Low FAN makes it worse. The middle product, **sulfite**, is welcome: it binds staling aldehydes and mops up oxygen. Lager yeast leaves a few ppm, and it is one reason a good lager keeps well.
+
+**Why pressure cleans up flavor.** By Henry's law, more pressure means more dissolved CO2. High CO2 slows the reactions that release CO2, including the step from pyruvate that feeds acetyl-CoA. Less growth and less acetyl-CoA mean fewer esters and fusels. Pressure is a brake, so it also slows the harvest and can stress weak yeast.
+
+**What 32°F does that 40°F does not.** Protein and tannin pairs are held by weak bonds that form only in the cold. The nearer to freezing you lager, the more haze forms now and settles, instead of later in the glass. Beer freezes at about 28°F, so 31 to 33°F is the useful floor.
+
+**Spunding math.** One gravity point is about 2 g of extract per liter. Close to half of that is CO2, about 1 g per liter, and one volume is 1.96 g per liter. So one point gives half a volume.
+
+**What it means for you.** Do not judge a lager by its sulfur in week one. If it is still there after four weeks, warm the beer to 60°F for a day or two, or let a slow stream of CO2 bubble through it.
 > Home: 34/70 is forgiving and does well from the low 50s to the 60s°F.
 > Pro: do not put pressure on the tank in the first day. Yeast needs to grow first.
 > Try: Read the pressure figure for your target carbonation in Tools. | /tools
@@ -136,10 +217,23 @@ src: Fermenting under pressure, Brew Your Own | https://byo.com/articles/ferment
 - 8 volumes
 - 40 volumes
 = Each point gives about half a volume: 4 x 0.5 = 2.
+?5 Why does CO2 pressure lower the esters?
+- It pushes the esters out through the relief valve
+- It makes the beer colder
+* It slows growth and the reactions that feed ester building
+- It destroys the esters already formed
+= Dissolved CO2 holds back reactions that release CO2, so there is less acetyl-CoA and less growth.
+?6 How does a few ppm of sulfite from lager yeast help the beer?
+- It adds a light bitterness that balances the malt
+- It carbonates the beer
+- It feeds the yeast
+* It binds stale aldehydes and takes up oxygen
+= Sulfite is one of the most effective natural antioxidants in beer.
 
 ## ferm-stall | Rescuing a stalled fermentation
-minutes: 5
+minutes: 8
 level: 2
+revision: 2
 ! Prove it is stalled before you treat it.
 ! Warm and rouse first. Fresh yeast must be active when it goes in.
 First make sure there is a problem. Check the gravity with a hydrometer, not only with a refractometer or a floating sensor. Compare it with what the recipe should give: a 156°F mash with a lot of crystal malt may simply be finished at 1.020.
@@ -155,6 +249,22 @@ If it is stalled, work through these in order:
 Yeast nutrient helps before fermentation. It does little at the end, and more oxygen now only stales the beer.
 
 Then look for the cause: low pitch, no oxygen, a sudden temperature drop, a very high gravity or a hot mash.
+
+### The chemistry of getting stuck
+**Alcohol attacks the wall.** Ethanol slips into the cell membrane and makes it leaky. Hydrogen ions flow in, and the cell spends its energy pumping them out. Ergosterol stiffens the membrane against this, but the cell could only make it at the start, when there was oxygen. So a stall on day six is often an oxygen problem from day one.
+
+**Maltose has a door fee.** Glucose drifts into the cell freely. Maltose and maltotriose are pulled in together with a hydrogen ion, through a transporter that needs a working pump. Tired yeast can still take glucose and fails at maltose. That is why adding table sugar to a stall makes it bubble without fixing anything.
+
+**Glucose shuts the door.** While there is a lot of glucose, yeast stops making maltose transporters. A strong beer with 20% simple sugar in the kettle trains the yeast on glucose, and it may refuse the maltose afterwards. Add large sugar doses on day two or three instead.
+
+**What is truly unfermentable.** Dextrins with four or more glucose units, and most browning products from crystal and roasted malt. No amount of warm rousing changes that. **Glucoamylase** does, by clipping one glucose at a time from the end:
+
+~ dextrin + H₂O → shorter dextrin + glucose
+It does not know when to stop, and it stays active in the package until heat destroys it.
+
+**Why late oxygen does not help.** After growth the yeast can no longer use it well, and oxygen goes to stale aldehydes and brings diacetyl along.
+
+**What it means for you.** Before a big beer, plan for the end: full pitch, oxygen, nutrient with zinc, a mash at 148 to 150°F and simple sugar in stages. For the rescue, use yeast from an active starter that has already been given some of the beer, so it is used to the alcohol.
 > Home: a cold night in a garage is the most common cause. Warm it and wait two days.
 > Pro: compare with the brand's normal curve and act on day 2 or 3. By day 6 the options are poorer.
 > Try: See how the app marks a stalled batch. | /fermentation
@@ -182,3 +292,15 @@ Then look for the cause: low pitch, no oxygen, a sudden temperature drop, a very
 - It stops the yeast, so the beer stays sweet
 - It darkens the beer
 = It breaks down dextrins that gave body, and the yeast ferments them.
+?5 A stalled beer bubbles when you add table sugar, then stops at the same gravity. Why?
+- The sugar was not sanitized
+* The yeast can still take simple sugar but not maltose
+- The sugar water diluted the beer, so the gravity only seemed to fall
+- The beer needed more hops
+= Glucose enters without energy. Maltose needs a transporter that tired yeast cannot run.
+?6 When should a large dose of simple sugar go into a strong beer?
+- In the mash, together with the grain
+- In the boil, always
+* After a day or two of fermentation
+- Just before packaging
+= A lot of glucose at the start switches off the uptake of maltose, which raises the risk of a stall.
