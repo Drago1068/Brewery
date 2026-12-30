@@ -800,7 +800,7 @@ def remove_media(
 
 
 @router.post("/voice/proposals")
-def voice_proposal(command: SessionCommand) -> dict:
+def voice_proposal(command: SessionCommand, _user: CurrentUser) -> dict:
     proposal = parse_voice_proposal(command.transcript or "")
     if proposal is None:
         return {"proposal": None, "committed": False}

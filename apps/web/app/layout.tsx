@@ -5,6 +5,7 @@ import { THEME_BOOT_SCRIPT } from "@/lib/settings";
 
 import { AppNav } from "./components/app-nav";
 import { Brand } from "./components/brand";
+import { Comments } from "./components/comments";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         <header className="site-header">
           <Brand />
           <AppNav placement="top" />
+          <Comments />
         </header>
         <main>{children}</main>
         <AppNav placement="bottom" />

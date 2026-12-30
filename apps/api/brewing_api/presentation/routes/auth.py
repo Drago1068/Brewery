@@ -24,13 +24,20 @@ router = APIRouter(prefix="/auth", tags=["identity"])
 
 
 @router.post("/login")
-def login(command: LoginRequest, response: Response, db: Db, settings: AppSettings) -> dict:
-    signed_in, token, csrf = auth_service.login(db, settings, command.username, command.password)
+def login(
+    command: LoginRequest, request: Request, response: Response, db: Db, settings: AppSettings
+) -> dict:
+    # Already checked against the app's own addresses by Phase3SecurityMiddleware.
+    origin = request.headers.get("origin") or ""
+    signed_in, token, csrf = auth_service.login(
+        db, settings, command.username, command.password, origin
+    )
     response.set_cookie(
         "brewing_session",
         token,
         httponly=True,
-        secure=settings.session_cookie_secure,
+        # The web address is https; the home network address is not and would lose the cookie.
+        secure=settings.session_cookie_secure or origin.startswith("https://"),
         samesite="lax",
         max_age=settings.session_ttl_hours * 3600,
         path="/",

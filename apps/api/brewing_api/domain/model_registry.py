@@ -17,6 +17,7 @@ from brewing_api.domain.brew_day.models import (
     BrewWaiver,
 )
 from brewing_api.domain.brew_sessions.models import BrewSession, BrewStage, BrewTimer
+from brewing_api.domain.comments.models import Comment
 from brewing_api.domain.education.models import (
     AcademyCard,
     AcademyLesson,
@@ -102,6 +103,7 @@ __all__ = [
     "BrewTimerRevision",
     "BrewWaiver",
     "BreweryMember",
+    "Comment",
     "Deviation",
     "EquipmentProfile",
     "Experiment",

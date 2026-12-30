@@ -17,6 +17,7 @@ from sqlalchemy import event, insert
 
 pytest_plugins = ["phase4_fixtures"]
 
+from brewing_api.application.auth import reset_wrong_passwords  # noqa: E402
 from brewing_api.application.phase3.csrf import reset_rate_limits  # noqa: E402
 from brewing_api.domain import model_registry  # noqa: E402, F401
 from brewing_api.domain.identity.models import Account, BreweryMember, User  # noqa: E402
@@ -79,6 +80,7 @@ def _truncate_postgres() -> None:
 @pytest.fixture(autouse=True)
 def clean_database():
     reset_rate_limits()
+    reset_wrong_passwords()
     if os.environ.get("TEST_USE_POSTGRES") == "1":
         _truncate_postgres()
         yield

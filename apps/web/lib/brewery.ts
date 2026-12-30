@@ -17,6 +17,8 @@ export type Me = Brewery & {
   username: string;
   display_name: string | null;
   is_admin: boolean;
+  /** Looks and comments; the server refuses every other save. */
+  is_reviewer: boolean;
   brewery_id: string;
   breweries: BreweryRef[];
 };

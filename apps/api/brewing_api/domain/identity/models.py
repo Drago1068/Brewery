@@ -9,6 +9,7 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     Uuid,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -48,6 +49,8 @@ class Account(UuidTimestampMixin, Base):
     display_name: Mapped[str | None] = mapped_column(String(120))
     # May add breweries and sign-ins.
     is_admin: Mapped[bool] = mapped_column(default=False, nullable=False)
+    # Looks and comments, but changes nothing else: see presentation/dependencies.py.
+    is_reviewer: Mapped[bool] = mapped_column(default=False, server_default=false(), nullable=False)
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
     # Opened again at the next sign-in.
     last_brewery_id: Mapped[uuid.UUID | None] = mapped_column(

@@ -6,6 +6,7 @@ import uuid
 from sqlalchemy import select
 
 from brewing_api.application.auth import ensure_bootstrap_user
+from brewing_api.application.phase3.csrf import reset_rate_limits
 from brewing_api.domain.audit.models import AuditEvent
 from brewing_api.domain.identity.models import Account, User
 from brewing_api.main import app
@@ -46,15 +47,21 @@ def _ids(body) -> set[str]:
 
 
 def _routes():
-    for route in app.routes:
-        path = getattr(route, "path", "")
+    # From the published schema: app.routes holds nested routers, not the routes inside them.
+    for path, item in app.openapi()["paths"].items():
         if path.startswith(API) and "/auth/" not in path and "/access" not in path:
-            for method in route.methods - {"HEAD", "OPTIONS"}:
-                yield method, path
+            for method in item:
+                yield method.upper(), path
 
 
-def test_every_route_keeps_breweries_apart(active_mash):
+def test_the_route_walk_sees_the_whole_app():
+    assert len(list(_routes())) > 150
+
+
+def test_every_route_keeps_breweries_apart(active_mash, monkeypatch):
     """Walks all routes, so a new one that forgets to check the owner fails here."""
+    # With AI off, its routes answer 503 before they look at whose recipe or batch it is.
+    monkeypatch.setattr(get_settings(), "gemini_api_key", "test-key-never-sent")
     client = active_mash["client"]
     batch, malt, *_ = _batch(client)
     client.post(f"{API}/stock/{malt['id']}", json={"mode": "add", "amount": "20000"})
@@ -81,6 +88,8 @@ def test_every_route_keeps_breweries_apart(active_mash):
         f"/brew-sessions/{active_mash['session_id']}",
     ):
         home_ids |= _ids(client.get(f"{API}{link}").json())
+    # The person themselves belongs to both breweries.
+    home_ids.discard(client.get(f"{API}/auth/me").json()["id"])
     assert len(home_ids) > 15
 
     assert _open(client, _add_brewery(client)).status_code == 200
@@ -88,14 +97,19 @@ def test_every_route_keeps_breweries_apart(active_mash):
         response = client.get(path)
         leaked = home_ids & _ids(response.text)
         assert not leaked, f"{path} shows another brewery's data"
+    crossed = set()
     for method, path in _routes():
         if "{" not in path or "/ingest/" in path or "/metrics/" in path:
             continue
         for home_id in home_ids:
+            reset_rate_limits()  # or "too many requests" would pass for "not found"
             url = re.sub(r"\{[^}]+\}", home_id, path)
             response = client.request(method, url, json={} if method != "GET" else None)
             empty = response.status_code == 200 and response.json() in ([], None)
-            assert empty or 400 <= response.status_code < 500, f"{method} {path}: {response.text}"
+            refused = 400 <= response.status_code < 500 and response.status_code != 429
+            if not (empty or refused):
+                crossed.add(f"{method} {path}: {response.status_code} {response.text[:200]}")
+    assert not crossed, "\n".join(sorted(crossed))
 
     home = client.get(f"{API}/auth/me").json()["breweries"][0]["id"]
     assert _open(client, home).status_code == 200

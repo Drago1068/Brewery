@@ -30,6 +30,7 @@ from brewing_api.presentation.routes import (
     batch_diagnosis,
     brew_sessions,
     brewing_core,
+    comments,
     education,
     experiments,
     fermentation_sessions,
@@ -180,3 +181,4 @@ app.include_router(stock.router, prefix="/api/v1")
 app.include_router(recipe_files.router, prefix="/api/v1")
 app.include_router(qa_panels.router, prefix="/api/v1")
 app.include_router(experiments.router, prefix="/api/v1")
+app.include_router(comments.router, prefix="/api/v1")

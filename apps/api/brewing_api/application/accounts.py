@@ -45,6 +45,7 @@ def me(db: Session, signed_in: SignedIn) -> dict:
         "username": account.username,
         "display_name": account.display_name,
         "is_admin": account.is_admin,
+        "is_reviewer": account.is_reviewer,
         "brewery_id": brewery.id,
         "brewery_name": brewery.brewery_name,
         "brewery_logo_version": brewery.brewery_logo_version,
@@ -98,6 +99,7 @@ def access(db: Session) -> dict:
                 "username": a.username,
                 "display_name": a.display_name,
                 "is_admin": a.is_admin,
+                "is_reviewer": a.is_reviewer,
                 "is_active": a.is_active,
                 "brewery_ids": members.get(a.id, []),
             }
@@ -139,6 +141,7 @@ def create_account(db: Session, signed_in: SignedIn, command) -> dict:
         username=command.username,
         display_name=command.display_name or None,
         password_hash=password_hash.hash(command.password),
+        is_reviewer=command.is_reviewer,
     )
     db.add(account)
     try:
@@ -161,6 +164,10 @@ def update_account(db: Session, signed_in: SignedIn, account_id: uuid.UUID, comm
             raise DomainError("Change your own sign-in under Profile", 422)
         if command.brewery_ids is not None and signed_in.brewery.id not in command.brewery_ids:
             raise DomainError("Open another brewery before leaving this one", 422)
+    if command.is_reviewer is not None:
+        if command.is_reviewer and account.is_admin:
+            raise DomainError("The app's owner can't be a reviewer", 422)
+        account.is_reviewer = command.is_reviewer
     if command.brewery_ids is not None:
         wanted = _check_breweries(db, command.brewery_ids)
         current = set(
