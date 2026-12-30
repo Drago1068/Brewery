@@ -61,6 +61,8 @@ test("a second brewery starts empty, and a guest sees only that one", async ({ p
   await phone.goto("/settings");
   await expect(phone.getByRole("heading", { name: "Profile" })).toBeVisible();
   await expect(phone.getByRole("heading", { name: "Breweries and people" })).toHaveCount(0);
+  await expect(phone.getByLabel("Brewery name")).toHaveCount(0);
+  await expect(phone.getByText("Brewery logo")).toHaveCount(0);
 
   await phone.getByRole("button", { name: "Change sign-in name or password" }).click();
   await phone.getByLabel("Sign-in name").fill(`${guest}-2`);

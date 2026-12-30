@@ -1,4 +1,4 @@
-"""Breweries and the people who can open them. Only the app's owner can use these."""
+"""Breweries and the people who can open them. Only the Admin can use these."""
 
 import uuid
 from typing import Annotated

@@ -136,26 +136,30 @@ export default function Settings() {
 
       <section className="card compact-card settings-group" aria-labelledby="general-heading">
         <h2 id="general-heading" className="compact-title">General</h2>
-        <form className="setting-row" onSubmit={saveBrewery}>
-          <label htmlFor="brewery-name">Brewery name</label>
-          <span className="brewery-name-field">
-            <input id="brewery-name" className="short-input" value={brewery} maxLength={MAX_NAME} placeholder={DEFAULT_NAME} onChange={(event) => setBrewery(event.target.value)} />
-            <button type="submit" className="tool-button">Save</button>
-          </span>
-        </form>
-        <div className="setting-row">
-          <span>Brewery logo</span>
-          <span className="brewery-name-field">
-            {/* eslint-disable-next-line @next/next/no-img-element -- already small, and behind sign-in */}
-            {logo && <img className="brand-logo" src={logoUrl(logo)} alt="Your brewery logo" />}
-            <label className="tool-button file-button">{logo ? "Change logo" : "Choose logo"}
-              <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={pickLogo} />
-            </label>
-            {logo && <button type="button" className="tool-button" onClick={() => changeBrewery("Logo removed", () => apiFetch<Me>("/auth/me/logo", { method: "DELETE" }))}>Remove logo</button>}
-          </span>
-        </div>
-        {breweryError && <div className="alert error" role="alert">{breweryError}</div>}
-        <p className="small muted">The name and logo replace &ldquo;{DEFAULT_NAME}&rdquo; at the top of the app, on every device{me.breweries.length > 1 ? ", for the brewery that is open now" : ""}.</p>
+        {me.is_admin && (
+          <>
+            <form className="setting-row" onSubmit={saveBrewery}>
+              <label htmlFor="brewery-name">Brewery name</label>
+              <span className="brewery-name-field">
+                <input id="brewery-name" className="short-input" value={brewery} maxLength={MAX_NAME} placeholder={DEFAULT_NAME} onChange={(event) => setBrewery(event.target.value)} />
+                <button type="submit" className="tool-button">Save</button>
+              </span>
+            </form>
+            <div className="setting-row">
+              <span>Brewery logo</span>
+              <span className="brewery-name-field">
+                {/* eslint-disable-next-line @next/next/no-img-element -- already small, and behind sign-in */}
+                {logo && <img className="brand-logo" src={logoUrl(logo)} alt="Your brewery logo" />}
+                <label className="tool-button file-button">{logo ? "Change logo" : "Choose logo"}
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" onChange={pickLogo} />
+                </label>
+                {logo && <button type="button" className="tool-button" onClick={() => changeBrewery("Logo removed", () => apiFetch<Me>("/auth/me/logo", { method: "DELETE" }))}>Remove logo</button>}
+              </span>
+            </div>
+            {breweryError && <div className="alert error" role="alert">{breweryError}</div>}
+            <p className="small muted">The name and logo replace &ldquo;{DEFAULT_NAME}&rdquo; at the top of the app, on every device{me.breweries.length > 1 ? ", for the brewery that is open now" : ""}.</p>
+          </>
+        )}
         <div className="setting-row">
           <span>Theme</span>
           <div className="choices" role="radiogroup" aria-label="Theme">

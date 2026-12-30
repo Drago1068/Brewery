@@ -154,6 +154,10 @@ In the app, open **Settings** and scroll to **Breweries and people**.
 - **+ New person** makes a sign-in for someone else. They see only the breweries
   you check for them.
 
+Only the Admin (the first sign-in, made when the app was installed) sees this
+section and can change a brewery's name or logo. Everyone else can change only
+their own profile and password.
+
 The sign-in name can be changed in **Settings > Profile**. The import command in
 step 7 still uses `--user brewer` for your first brewery after that. For another
 brewery, use its name, for example `--user "Production brewery"`.
