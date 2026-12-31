@@ -83,6 +83,7 @@ def me(signed_in: CurrentSignIn, db: Db) -> dict:
 @router.patch("/me", response_model=MeResponse)
 def update_me(command: ProfileUpdate, signed_in: CurrentSignIn, user: CurrentUser, db: Db) -> dict:
     if "brewery_name" in command.model_fields_set:
+        accounts.require_admin(signed_in)
         user.brewery_name = command.brewery_name or None
     if "display_name" in command.model_fields_set:
         signed_in.account.display_name = command.display_name or None
@@ -134,6 +135,7 @@ def save_logo(
     user: CurrentUser,
     db: Db,
 ) -> dict:
+    accounts.require_admin(signed_in)
     user.brewery_logo = data
     user.brewery_logo_version = sha256(data).hexdigest()[:16]
     audit(db, user.id, "BREWERY_LOGO_SAVED", "User", user.id)
@@ -143,6 +145,7 @@ def save_logo(
 
 @router.delete("/me/logo", response_model=MeResponse)
 def remove_logo(signed_in: CurrentSignIn, user: CurrentUser, db: Db) -> dict:
+    accounts.require_admin(signed_in)
     user.brewery_logo = None
     user.brewery_logo_version = None
     audit(db, user.id, "BREWERY_LOGO_REMOVED", "User", user.id)

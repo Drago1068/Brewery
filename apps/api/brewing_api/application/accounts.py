@@ -79,7 +79,7 @@ def change_sign_in(db: Session, signed_in: SignedIn, command) -> None:
 
 def require_admin(signed_in: SignedIn) -> None:
     if not signed_in.account.is_admin:
-        raise ForbiddenError("Only the app's owner can manage breweries and people")
+        raise ForbiddenError("Only the Admin can change breweries and people")
 
 
 def access(db: Session) -> dict:
@@ -166,7 +166,7 @@ def update_account(db: Session, signed_in: SignedIn, account_id: uuid.UUID, comm
             raise DomainError("Open another brewery before leaving this one", 422)
     if command.is_reviewer is not None:
         if command.is_reviewer and account.is_admin:
-            raise DomainError("The app's owner can't be a reviewer", 422)
+            raise DomainError("The Admin can't be a reviewer", 422)
         account.is_reviewer = command.is_reviewer
     if command.brewery_ids is not None:
         wanted = _check_breweries(db, command.brewery_ids)

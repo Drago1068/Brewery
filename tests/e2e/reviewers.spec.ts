@@ -26,8 +26,9 @@ test("a reviewer comments on a recipe, can't change it, and the brewer ticks it 
   await phone.getByRole("button", { name: "Sign in" }).click();
   await expect(phone.getByText("Review only", { exact: true })).toBeVisible();
   await phone.goto("/settings");
-  await phone.getByLabel("Brewery name").fill("Not yours");
-  await phone.getByRole("button", { name: "Save", exact: true }).click();
+  await phone.getByRole("textbox", { name: "Profile name" }).fill("Someone else");
+  await expect(phone.getByLabel("Brewery name")).toHaveCount(0);
+  await phone.getByRole("button", { name: "Save profile name" }).click();
   await expect(phone.getByText(/Your sign-in is for reviewing/).first()).toBeVisible();
 
   await phone.goto(`/recipes/${recipe.version_id}`);

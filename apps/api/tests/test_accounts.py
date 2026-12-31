@@ -12,6 +12,7 @@ from brewing_api.domain.identity.models import Account, User
 from brewing_api.main import app
 from brewing_api.platform.config import get_settings
 from brewing_api.platform.database import SessionLocal
+from brewing_api.presentation.routes.auth import PNG
 from tests.test_lab import batch_id, version_id  # noqa: F401
 from tests.test_stock import _batch
 
@@ -153,6 +154,25 @@ def test_a_person_sees_only_their_brewery_and_cannot_manage(authenticated_client
     assert client.post(f"{API}/access/breweries", json={"name": "Mine"}).status_code == 403
     for change in ({"brewery_ids": [home]}, {"is_active": True}):
         assert client.patch(f"{API}/access/accounts/{pat}", json=change).status_code == 403
+
+
+def test_only_the_admin_changes_the_brewery_name_and_logo(authenticated_client):
+    client = authenticated_client
+    me, logo = f"{API}/auth/me", f"{API}/auth/me/logo"
+    home = client.patch(me, json={"brewery_name": "Home"}).json()["brewery_id"]
+    version = client.put(logo, content=PNG + b"pixels").json()["brewery_logo_version"]
+    _add_person(client, [home])
+    _sign_in(client, "pat", "another-password-1")
+
+    both = client.patch(me, json={"brewery_name": "Pat's", "display_name": "Pat"})
+    assert both.status_code == 403, both.text
+    assert client.put(logo, content=PNG + b"other").status_code == 403
+    assert client.delete(logo).status_code == 403
+    now = client.get(me).json()
+    assert (now["brewery_name"], now["brewery_logo_version"]) == ("Home", version)
+    assert now["display_name"] is None, "a refused save changes nothing"
+    assert client.get(logo).status_code == 200, "everyone still sees the logo"
+    assert client.patch(me, json={"display_name": "Pat"}).json()["display_name"] == "Pat"
 
 
 def test_removing_access_ends_the_session(authenticated_client):
