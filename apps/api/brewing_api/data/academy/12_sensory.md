@@ -2,6 +2,15 @@
 id: sensory
 topic: sensory
 summary: Tasting on purpose, naming faults and running a fair panel.
+skill: do-scoresheet | Judge a beer and write a useful scoresheet
++ Smells first and writes at once
++ Describes the aroma, appearance, flavor and mouthfeel before scoring
++ Gives a score that fits the comments and the style
++ Adds one thing the brewer can act on
+skill: do-faults | Name common off-flavors blind
++ Tastes at least six coded samples, with one or more left clean
++ Names diacetyl, acetaldehyde, DMS and oxidation when they are present
++ Gives a likely cause and a fix for each
 
 ## sensory-taste | Tasting like a judge
 minutes: 8

@@ -13,6 +13,7 @@ import {
   hasProgress,
   lessonHref,
   progressOf,
+  skillsHref,
   type AcademyModule,
   type LessonBrief,
   type Overview,
@@ -62,6 +63,16 @@ export default function Academy() {
           {data.review_due > 0 && <div className="button-row"><Link className="tool-button primary-tool" href="/learn/test/review/review">Review now</Link></div>}
         </section>
       </div>
+
+      <section className="card compact-card" aria-labelledby="skills-heading">
+        <div className="list-head">
+          <div>
+            <h2 id="skills-heading" className="compact-title">Practical skills <InfoTip topic="skills" label="practical skills" /></h2>
+            <p className="muted">{progress.skillsShown} of {progress.skills} signed off. Show a brewer that you can do it, not only answer questions about it.</p>
+          </div>
+          <Link className="tool-button" href={skillsHref()}>See the skills</Link>
+        </div>
+      </section>
 
       {data.news.length > 0 && (
         <section className="card compact-card" aria-label="New and updated">
@@ -129,7 +140,7 @@ function ModuleCard({ module, open }: { module: AcademyModule; open: boolean }) 
       </summary>
       <p className="muted small">{module.summary}</p>
       <ul className="lesson-list">{module.lessons.map((lesson) => <LessonRow key={lesson.id} lesson={lesson} />)}</ul>
-      <div className="button-row"><Link className="tool-button" href={`/learn/test/module/${module.id}`}>Module test{module.test ? ` · best ${module.test.percent}%` : ""}</Link></div>
+      <div className="button-row"><Link className="tool-button" href={`/learn/test/module/${module.id}`}>Module test{module.test ? ` · best ${module.test.percent}%` : ""}</Link>{module.skills > 0 && <Link className="tool-button" href={`${skillsHref()}#${module.id}`}>Skills · {module.skills_shown}/{module.skills}</Link>}</div>
     </details>
   );
 }
@@ -157,7 +168,7 @@ function ResetProgress({ onReset }: { onReset: () => Promise<void> }) {
   return (
     <div className="card compact-card" role="alertdialog" aria-label="Reset my progress">
       <h2 className="compact-title">Start the course over?</h2>
-      <p>This clears your completed lessons, test and exam scores, reviews and placement result, in every brewery you open. It can&apos;t be undone. Lessons your brewery added and other people&apos;s progress stay.</p>
+      <p>This clears your completed lessons, test and exam scores, reviews and placement result, in every brewery you open. It can&apos;t be undone. Signed-off skills, lessons your brewery added and other people&apos;s progress stay.</p>
       {error && <p className="field-error" role="alert">{error}</p>}
       <div className="button-row">
         <button type="button" className="tool-button danger-solid" disabled={busy} onClick={reset}>{busy ? "Resetting…" : "Reset my progress"}</button>
@@ -176,12 +187,13 @@ function Team() {
     <section className="card compact-card" aria-labelledby="team-heading">
       <h2 id="team-heading" className="compact-title">Your team <InfoTip topic="academyTeam" label="your team" /></h2>
       <div className="lesson-table"><table>
-        <thead><tr><th>Name</th><th>Lessons</th><th>Modules</th><th>Exam</th><th>Remembered</th><th>Last active</th></tr></thead>
+        <thead><tr><th>Name</th><th>Lessons</th><th>Modules</th><th>Skills</th><th>Exam</th><th>Remembered</th><th>Last active</th></tr></thead>
         <tbody>{team.map((person) => (
           <tr key={person.id}>
             <td>{person.name}</td>
             <td>{person.lessons_done}/{person.lessons}</td>
             <td title={person.modules_passed.join(", ")}>{person.modules_passed.length}/{person.modules}</td>
+            <td><Link href={skillsHref(person.id)} aria-label={`${person.name}'s skills: ${person.skills_shown} of ${person.skills}`}>{person.skills_shown}/{person.skills}</Link></td>
             <td>{person.exam ? `${person.exam.percent}%` : "–"}</td>
             <td>{person.retention ? `${person.retention.percent}%` : "–"}</td>
             <td>{person.last_active ? new Date(person.last_active).toLocaleDateString() : "–"}</td>

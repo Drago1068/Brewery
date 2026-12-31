@@ -12,7 +12,7 @@ export type LessonBrief = {
   status: LessonStatus;
 };
 export type Score = { correct: number; out_of: number; percent: number; passed: boolean; taken_at: string };
-export type AcademyModule = { id: string; title: string; summary: string; audience: string; lessons: LessonBrief[]; test: Score | null };
+export type AcademyModule = { id: string; title: string; summary: string; audience: string; lessons: LessonBrief[]; test: Score | null; skills: number; skills_shown: number };
 export type Overview = {
   modules: AcademyModule[];
   exam: Score | null;
@@ -54,6 +54,8 @@ export type TeamMember = {
   lessons: number;
   modules_passed: string[];
   modules: number;
+  skills_shown: number;
+  skills: number;
   exam: Score | null;
   retention: { percent: number; asked: number } | null;
   review_due: number;
@@ -70,6 +72,27 @@ export type OwnLesson = {
   questions: OwnQuestion[];
 };
 
+export type SignOff = { id: string; shown_on: string; signed_by: string; note: string | null; can_withdraw: boolean };
+export type Skill = { id: string; title: string; look_for: string[]; sign_off: SignOff | null };
+/** One person's practical skills, and what the person looking at them may do. */
+export type SkillsPage = {
+  person: { id: string; name: string };
+  is_me: boolean;
+  can_sign: boolean;
+  /** Who can sign off this person's skills. */
+  signers: string[];
+  /** Everyone in the brewery; empty for someone who can't sign off. */
+  people: { id: string; name: string }[];
+  modules: { id: string; title: string; audience: string; skills: Skill[] }[];
+};
+
+export const skillsHref = (personId?: string) => `/learn/skills${personId ? `?person=${personId}` : ""}`;
+
+/** "Ivan", "Ivan or Noah", "Ivan, Noah or Sam". */
+export function anyOf(names: string[]): string {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names[names.length - 1]}`;
+}
+
 export const LEVELS: Record<number, string> = { 1: "Basics", 2: "Intermediate", 3: "Advanced" };
 export const STATUS_LABEL: Record<LessonStatus, string> = { new: "", started: "Try again", done: "Done", updated: "Updated" };
 export const lessonHref = (id: string) => `/learn/lesson/${encodeURIComponent(id)}`;
@@ -82,6 +105,8 @@ export function progressOf(modules: AcademyModule[]) {
     lessons: lessons.length,
     passed: modules.filter((module) => module.test?.passed).length,
     modules: modules.length,
+    skillsShown: modules.reduce((sum, module) => sum + module.skills_shown, 0),
+    skills: modules.reduce((sum, module) => sum + module.skills, 0),
   };
 }
 

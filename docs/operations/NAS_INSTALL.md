@@ -153,6 +153,10 @@ In the app, open **Settings** and scroll to **Breweries and people**.
   of the app becomes a menu for changing between them.
 - **+ New person** makes a sign-in for someone else. They see only the breweries
   you check for them.
+- **Can sign off skills** lets that person confirm in the Academy, under
+  **Practical skills**, that someone else has shown a skill. It works together
+  with **Review only**. The Admin can always sign off; nobody can sign off
+  their own skills.
 
 Only the Admin (the first sign-in, made when the app was installed) sees this
 section and can change a brewery's name or logo. Everyone else can change only

@@ -2,6 +2,19 @@
 id: yeast
 topic: yeast
 summary: Choosing a strain, pitching enough healthy cells and reusing yeast safely.
+skill: do-pitch | Work out the yeast and pitch it
++ Works out the cells needed from the volume, the gravity and the type of yeast
++ Allows for the age of the yeast, or makes a starter
++ Sanitizes the package, checks the wort temperature and records the strain and the time
+skill: do-harvest | Harvest and store yeast
++ Takes the creamy middle layer soon after fermentation ends
++ Labels it with strain, generation, source batch and date
++ Stores it cold in a vented container
++ Smells and checks it before reuse and says when to throw it out
+skill: do-cell-count | Count cells and check viability
++ Mixes and dilutes the sample properly before loading the slide
++ Counts by one rule for cells on the lines and for buds
++ Works out cells per milliliter and the percentage alive, and turns that into an amount to pitch
 
 ## yeast-pitch | How much yeast to pitch
 minutes: 9

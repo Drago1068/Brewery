@@ -2,6 +2,15 @@
 id: fermentation
 topic: yeast
 summary: The stages of fermentation, steering flavor with temperature, lagers and rescuing a stall.
+skill: do-ferment-log | Follow a fermentation to the end
++ Records gravity and temperature at regular times without letting air in
++ Raises the temperature for the diacetyl rest at the right gravity
++ Decides that it is finished from steady readings over several days, not from the airlock
++ Notices a slow fermentation and says what to check first
+skill: do-diacetyl-test | Run a forced diacetyl test
++ Covers two samples and warms one to 140 to 150°F for 20 minutes
++ Cools it to match the other sample, then smells both
++ Reads the result correctly and decides to wait or to chill
 
 ## ferm-stages | What happens and when
 minutes: 9

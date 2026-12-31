@@ -22,6 +22,7 @@ class MeResponse(BaseModel):
     display_name: str | None
     is_admin: bool
     is_reviewer: bool
+    can_sign_off: bool
     # The open brewery.
     brewery_id: uuid.UUID
     brewery_name: str | None
@@ -70,6 +71,7 @@ class AccountCreate(BaseModel):
     display_name: DisplayName | None = None
     password: NewPassword
     is_reviewer: bool = False
+    can_sign_off: bool = False
     brewery_ids: list[uuid.UUID] = Field(min_length=1)
 
 
@@ -77,6 +79,7 @@ class AccountUpdate(BaseModel):
     brewery_ids: list[uuid.UUID] | None = Field(default=None, min_length=1)
     is_active: bool | None = None
     is_reviewer: bool | None = None
+    can_sign_off: bool | None = None
     new_password: NewPassword | None = None
 
 
@@ -86,6 +89,7 @@ class AccountResponse(BaseModel):
     display_name: str | None
     is_admin: bool
     is_reviewer: bool
+    can_sign_off: bool
     is_active: bool
     brewery_ids: list[uuid.UUID]
 

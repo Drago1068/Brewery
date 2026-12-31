@@ -16,8 +16,9 @@ Db = Annotated[Session, Depends(get_db)]
 AppSettings = Annotated[Settings, Depends(get_settings)]
 
 
-# The only saves a reviewer may make: their own sign-in and studies, comments, and
-# calculations that store nothing. Any route not listed is refused, so a new one is safe.
+# The only saves a reviewer may make: their own sign-in and studies, comments, skill sign-offs
+# (which check that the Admin allowed it), and calculations that store nothing. Any route not
+# listed is refused, so a new one is safe.
 REVIEWER_SAVES = {
     ("POST", "/api/v1/auth/logout"),
     ("POST", "/api/v1/auth/me/sign-in"),
@@ -27,6 +28,8 @@ REVIEWER_SAVES = {
     ("POST", "/api/v1/education/placement"),
     ("POST", "/api/v1/academy/tests/{kind}/{subject}"),
     ("DELETE", "/api/v1/academy/progress"),
+    ("POST", "/api/v1/academy/sign-offs"),
+    ("DELETE", "/api/v1/academy/sign-offs/{sign_off_id}"),
     ("POST", "/api/v1/recipe-calculations/preview"),
 }
 

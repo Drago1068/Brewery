@@ -19,6 +19,8 @@ export type Me = Brewery & {
   is_admin: boolean;
   /** Looks and comments; the server refuses every other save. */
   is_reviewer: boolean;
+  /** May confirm that someone else has shown an Academy skill. */
+  can_sign_off: boolean;
   brewery_id: string;
   breweries: BreweryRef[];
 };

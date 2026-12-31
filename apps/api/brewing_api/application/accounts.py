@@ -38,6 +38,10 @@ def _end_sessions(db: Session, account_id: uuid.UUID, *conditions) -> None:
     db.execute(delete(AuthSession).where(AuthSession.account_id == account_id, *conditions))
 
 
+def may_sign_off(account: Account) -> bool:
+    return account.is_admin or account.can_sign_off
+
+
 def me(db: Session, signed_in: SignedIn) -> dict:
     account, brewery = signed_in.account, signed_in.brewery
     return {
@@ -46,6 +50,7 @@ def me(db: Session, signed_in: SignedIn) -> dict:
         "display_name": account.display_name,
         "is_admin": account.is_admin,
         "is_reviewer": account.is_reviewer,
+        "can_sign_off": may_sign_off(account),
         "brewery_id": brewery.id,
         "brewery_name": brewery.brewery_name,
         "brewery_logo_version": brewery.brewery_logo_version,
@@ -100,6 +105,7 @@ def access(db: Session) -> dict:
                 "display_name": a.display_name,
                 "is_admin": a.is_admin,
                 "is_reviewer": a.is_reviewer,
+                "can_sign_off": may_sign_off(a),
                 "is_active": a.is_active,
                 "brewery_ids": members.get(a.id, []),
             }
@@ -142,6 +148,7 @@ def create_account(db: Session, signed_in: SignedIn, command) -> dict:
         display_name=command.display_name or None,
         password_hash=password_hash.hash(command.password),
         is_reviewer=command.is_reviewer,
+        can_sign_off=command.can_sign_off,
     )
     db.add(account)
     try:
@@ -168,6 +175,8 @@ def update_account(db: Session, signed_in: SignedIn, account_id: uuid.UUID, comm
         if command.is_reviewer and account.is_admin:
             raise DomainError("The Admin can't be a reviewer", 422)
         account.is_reviewer = command.is_reviewer
+    if command.can_sign_off is not None:
+        account.can_sign_off = command.can_sign_off
     if command.brewery_ids is not None:
         wanted = _check_breweries(db, command.brewery_ids)
         current = set(

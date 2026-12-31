@@ -5,6 +5,8 @@ One file per module, so lessons can be written and reviewed without touching cod
     # Module title
     id: water                   module fields until the first lesson
     topic: water                placement-quiz topic it belongs to
+    skill: skill-id | Title     something to show in the brewery, with what to look for:
+    + What the person signing off should see
     ## lesson-id | Lesson title
     minutes: 6                  lesson fields, then takeaways, text and questions
     ! A takeaway shown on brew day and at the top of the lesson.
@@ -19,7 +21,8 @@ One file per module, so lessons can be written and reviewed without touching cod
     = why
 
 Raise a lesson's ``revision`` when its facts change: everyone who finished it is shown that it
-was updated, and its questions come back for review.
+was updated, and its questions come back for review. A skill's id must never be reused, because
+sign-offs are stored under it.
 """
 
 from __future__ import annotations
@@ -65,6 +68,13 @@ class Lesson:
 
 
 @dataclass(frozen=True)
+class Skill:
+    id: str
+    title: str
+    look_for: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Module:
     id: str
     title: str
@@ -72,6 +82,7 @@ class Module:
     topic: str
     audience: str = "all"
     lessons: tuple[Lesson, ...] = field(default=())
+    skills: tuple[Skill, ...] = field(default=())
 
 
 def shuffled(question: CheckQuestion) -> CheckQuestion:
@@ -151,6 +162,17 @@ def _lesson(module_id: str, audience: str, text: str) -> Lesson:
     )
 
 
+def _skills(lines: list[str]) -> tuple[Skill, ...]:
+    skills: list[Skill] = []
+    for line in lines:
+        if line.startswith("skill: "):
+            skill_id, title = _pair(line[7:])
+            skills.append(Skill(id=skill_id, title=title or skill_id, look_for=()))
+        elif line.startswith("+ "):
+            skills[-1] = replace(skills[-1], look_for=(*skills[-1].look_for, line[2:]))
+    return tuple(skills)
+
+
 def parse_module(text: str) -> Module:
     head, *lessons = re.split(r"^## ", text, flags=re.MULTILINE)
     title, *lines = head.strip().split("\n")
@@ -163,6 +185,7 @@ def parse_module(text: str) -> Module:
         topic=fields["topic"],
         audience=audience,
         lessons=tuple(_lesson(fields["id"], audience, lesson) for lesson in lessons),
+        skills=_skills(lines),
     )
 
 

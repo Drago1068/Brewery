@@ -2,6 +2,15 @@
 id: hops
 topic: hops
 summary: Acids, oils and timing: placing bitterness and aroma where you want them.
+skill: do-hop-additions | Weigh and time the hop additions
++ Adjusts the bittering weight when the alpha acid differs from the recipe
++ Lays out and labels each addition before the boil starts
++ Adds each one on time and writes down when it went in
+skill: do-dry-hop | Dry hop without letting air in
++ Picks the moment from the gravity and the plan, not only from the calendar
++ Purges with CO2 when the vessel is opened and closes it again quickly
++ Adds hops slowly to a carbonated tank and explains why it can foam over
++ Knows what hop creep is and which checks to make afterwards
 
 ## hops-basics | Acids and oils
 minutes: 9

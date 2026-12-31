@@ -2,6 +2,19 @@
 id: finishing
 topic: packaging
 summary: Clearing the beer, setting the CO2 and getting it into the package without air.
+skill: do-transfer | Transfer beer without picking up oxygen
++ Purges the hoses and the receiving vessel
++ Checks the pressure rating and the relief valve, and releases pressure before opening anything
++ Moves the beer slowly and fills from the bottom
+skill: do-carbonate | Carbonate to a target
++ Picks the volumes of CO2 for the style and the package
++ Sets the pressure from the beer temperature, or weighs priming sugar for the actual volume
++ Checks the result and adjusts it
+skill: do-package | Fill and seal packages
++ Checks that packages, filler and closures are clean and sanitized
++ Fills cold, with little headspace, and caps on foam
++ Checks fill levels and seals during the run and sets bad ones aside
++ Puts a date and batch on every package or case
 
 ## finish-clear | Conditioning and clarity
 minutes: 8

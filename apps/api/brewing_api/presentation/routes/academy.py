@@ -1,6 +1,7 @@
 """The Academy: lessons, tests, review, own lessons, and lessons for what is on screen."""
 
 import uuid
+from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Response
@@ -8,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_vali
 
 from brewing_api.application import academy as service
 from brewing_api.application import academy_links as links
+from brewing_api.application import skills
 from brewing_api.presentation.dependencies import CurrentPerson, CurrentUser, Db
 from brewing_api.presentation.phase2_schemas import RecipeIngredientInput
 
@@ -63,6 +65,15 @@ class OwnLesson(BaseModel):
     questions: list[OwnQuestion] = Field(min_length=1, max_length=20)
 
 
+class SignOff(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    account_id: uuid.UUID
+    skill_id: str = Field(max_length=80)
+    shown_on: date
+    note: str | None = Field(default=None, max_length=500)
+
+
 class Draft(BaseModel):
     """The recipe as it stands in the editor."""
 
@@ -104,6 +115,21 @@ def reset_progress(db: Db, person: CurrentPerson) -> None:
 @router.get("/team")
 def team(db: Db, person: CurrentPerson) -> list[dict]:
     return service.team(db, person)
+
+
+@router.get("/skills")
+def list_skills(db: Db, person: CurrentPerson, account_id: uuid.UUID | None = None) -> dict:
+    return skills.listing(db, person, account_id)
+
+
+@router.post("/sign-offs", status_code=201)
+def sign_off(command: SignOff, db: Db, person: CurrentPerson) -> dict:
+    return skills.sign_off(db, person, command)
+
+
+@router.delete("/sign-offs/{sign_off_id}", status_code=204, response_class=Response)
+def withdraw_sign_off(sign_off_id: uuid.UUID, db: Db, person: CurrentPerson) -> None:
+    skills.withdraw(db, person, sign_off_id)
 
 
 @router.post("/own-lessons", status_code=201)

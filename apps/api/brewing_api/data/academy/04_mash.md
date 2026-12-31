@@ -2,6 +2,19 @@
 id: mash
 topic: mash
 summary: Crush, enzymes and runoff: where your gravity and body come from.
+skill: do-mill | Set the mill and judge the crush
++ Measures the roller gap and keeps hands and tools away from moving rollers
++ Checks a handful by eye: no whole kernels, mostly intact husks, little flour
++ Changes the gap for a reason and can say what it will do to the runoff and the efficiency
+skill: do-mash-in | Dough in and hit the mash temperature
++ Works out the strike temperature and preheats the mash tun
++ Mixes without dough balls and without splashing
++ Measures in several places and lands within 2°F of the target, or corrects it calmly
+skill: do-runoff | Run off and sparge without a stuck bed
++ Recirculates until the wort runs mostly clear
++ Starts slowly and controls the flow with the valve
++ Watches gravity, pH or volume and says when to stop
++ Explains what to do if the runoff sticks
 
 ## mash-mill | The crush
 minutes: 8
