@@ -113,7 +113,8 @@ brewer (10-gallon batches) who wants each batch to be better than the last.
 You get one batch as JSON: the recipe version as planned (ingredients with line \
 numbers, mash and fermentation steps with step numbers, water, taste target), what \
 was measured (planned vs actual with ok/warn/off bands, the brewhouse efficiency the \
-gravities imply, brew-day readings, a daily summary of the Tilt hydrometer log), and \
+gravities imply, brew-day readings and the notes written that day, a daily summary of \
+the fermentation readings from the Tilt or by hand with the brewer's comments), and \
 how it tasted (BJCP-style tastings, off-flavors, the brewer's 1-5 rating and review). \
 Earlier batches of the same recipe are listed for comparison.
 
@@ -199,8 +200,16 @@ def tilt_summary(readings: list) -> dict | None:
     summary = {
         "readings": len(readings),
         "days_logged": round((readings[-1].taken_at - start) / timedelta(days=1), 1),
-        "daily": daily[-45:],
+        # A long lagering log keeps its first days, where most faults start.
+        "daily": daily if len(daily) <= 45 else daily[:30] + daily[-15:],
     }
+    comments = [
+        {"day": (r.taken_at - start) // timedelta(days=1), "comment": r.comment}
+        for r in readings
+        if getattr(r, "comment", None)
+    ]
+    if comments:
+        summary["comments"] = comments[-40:]
     if gravities:
         first, last = gravities[0], gravities[-1]
         summary["first_gravity"] = _gravity(first.gravity)
@@ -226,6 +235,16 @@ def _lines(db: Session, version_id: uuid.UUID):
             .order_by(RecipeIngredient.amount.desc(), RecipeIngredient.id)
         ).tuples()
     )
+
+
+def _brew_day_notes(db: Session, batch: LabBatch) -> list[str]:
+    """What the brewer wrote on brew day, oldest first. The second fermenter of a split
+    brew has its own record, so the shared brew day's notes come from the first."""
+    records = [batch.brew_day]
+    if batch.brewed_with_id:
+        records.append(db.get(LabBatch, batch.brewed_with_id).brew_day)
+    notes = [note for record in records for note in (record or {}).get("notes", {}).values()]
+    return [note["text"] for note in sorted(notes, key=lambda note: note["at"])]
 
 
 def _owned_batch(db: Session, user: User, batch_id: uuid.UUID) -> LabBatch:
@@ -376,7 +395,11 @@ def build_context(db: Session, user: User, batch_id: uuid.UUID) -> tuple[dict, d
                 "mash_temp_f": _f(entries.get("mash_temperature_c")),
                 "mash_ph": entries.get("mash_ph"),
                 "pitch_temp_f": _f(entries.get("pitch_temperature_c")),
+                "strike_water_temp_f": _f(entries.get("strike_temperature_c")),
+                "mash_gravity": _gravity(entries.get("mash_gravity")),
+                "postboil_gal": _gal(entries.get("postboil_volume_liters")),
             },
+            "brew_day_notes": _brew_day_notes(db, batch),
         },
         "planned_vs_actual": [_pva_us(row) for row in pva["rows"]],
         "brewhouse_efficiency": None
