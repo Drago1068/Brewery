@@ -1,6 +1,7 @@
 """AI batch diagnosis: what the model sees, how its draft is pinned to the version,
 and how saving the draft as a new version records it. The model is faked."""
 
+import uuid
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
@@ -14,7 +15,9 @@ from brewing_api.application.batch_diagnosis import (
     RecipeChange,
     tilt_summary,
 )
+from brewing_api.domain.lab.models import LabBatch
 from brewing_api.main import app
+from brewing_api.platform.database import SessionLocal
 from brewing_api.presentation.routes.batch_diagnosis import get_diagnoser
 from tests.test_recipe_actions import _lines, design  # noqa: F401 (fixture)
 
@@ -245,3 +248,50 @@ def test_tilt_summary_days_and_settling():
     assert summary["days_to_within_2_points_of_final"] == 2.5
     assert summary["temp_f_max"] == 71.6
     assert tilt_summary([]) is None
+
+
+def test_long_log_keeps_the_first_days_and_the_comments():
+    start = datetime(2026, 12, 1, 18, tzinfo=UTC)
+    readings = [
+        SimpleNamespace(
+            taken_at=start + timedelta(days=day),
+            gravity=Decimal("1.050") if day == 0 else Decimal("1.010"),
+            temperature_c=Decimal("26") if day == 0 else Decimal("2"),
+            comment="Dry hops in" if day == 5 else None,
+        )
+        for day in range(70)
+    ]
+    summary = tilt_summary(readings)
+    assert len(summary["daily"]) == 45
+    assert summary["daily"][0]["temp_f_high"] == 78.8  # the warm start
+    assert summary["daily"][-1]["day"] == 69
+    assert summary["comments"] == [{"day": 5, "comment": "Dry hops in"}]
+
+
+def test_diagnosis_sees_brew_day_notes_in_both_fermenters(authenticated_client, batch, diagnoser):
+    notes = {
+        "b": {"at": "2026-12-01T16:00:00Z", "text": "Lid on for the boil"},
+        "a": {"at": "2026-12-01T12:00:00Z", "text": "Used the garden hose"},
+    }
+    response = authenticated_client.patch(
+        f"{LAB}/batches/{batch['id']}/brew-day", json={"notes": notes}
+    )
+    assert response.status_code == 200, response.text
+    written = ["Used the garden hose", "Lid on for the boil"]
+    authenticated_client.post(f"{LAB}/batches/{batch['id']}/diagnoses")
+    assert diagnoser.contexts[-1]["batch"]["brew_day_notes"] == written
+
+    with SessionLocal() as db:
+        first = db.get(LabBatch, uuid.UUID(batch["id"]))
+        twin = LabBatch(
+            owner_id=first.owner_id,
+            recipe_version_id=first.recipe_version_id,
+            label="B7 second fermenter",
+            brewed_with_id=first.id,
+            wort_share=Decimal("0.5"),
+        )
+        db.add(twin)
+        db.commit()
+        twin_id = twin.id
+    authenticated_client.post(f"{LAB}/batches/{twin_id}/diagnoses")
+    assert diagnoser.contexts[-1]["batch"]["brew_day_notes"] == written

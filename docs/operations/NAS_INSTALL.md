@@ -143,6 +143,14 @@ docker compose up -d --wait
 docker compose exec api python -m brewing_api.check_ai
 ```
 
+To check how well the batch diagnosis finds causes, this gives the AI 13 made-up
+batches with a known fault and marks its answers. It takes several minutes and
+does not touch your recipes or batches:
+
+```sh
+docker compose exec api python -m brewing_api.check_diagnosis
+```
+
 ## Add another brewery or person
 
 In the app, open **Settings** and scroll to **Breweries and people**.

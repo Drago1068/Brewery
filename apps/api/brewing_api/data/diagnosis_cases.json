@@ -1,0 +1,1505 @@
+{
+ "about": "Batches with a known fault, written from the published guides named in sources. The numbers are made up to show each fault; none is a real brewer's batch.",
+ "recipes": {
+  "pale": {
+   "name": "House Pale Ale",
+   "style": "American Pale Ale",
+   "batch_gal": 10,
+   "ingredients": [
+    {
+     "name": "Pale Malt (2 Row)",
+     "category": "FERMENTABLE",
+     "amount": 20,
+     "unit": "lb",
+     "use": "MASH",
+     "attributes": {
+      "potential_ppg": "37",
+      "color_lovibond": "2"
+     }
+    },
+    {
+     "name": "Munich 10L",
+     "category": "FERMENTABLE",
+     "amount": 2,
+     "unit": "lb",
+     "use": "MASH",
+     "attributes": {
+      "potential_ppg": "35",
+      "color_lovibond": "10"
+     }
+    },
+    {
+     "name": "Magnum",
+     "category": "HOP",
+     "amount": 1,
+     "unit": "oz",
+     "use": "BOIL",
+     "minutes": 60,
+     "attributes": {
+      "alpha_acid_percent": "13"
+     }
+    },
+    {
+     "name": "Cascade",
+     "category": "HOP",
+     "amount": 2,
+     "unit": "oz",
+     "use": "BOIL",
+     "minutes": 10,
+     "attributes": {
+      "alpha_acid_percent": "6"
+     }
+    },
+    {
+     "name": "Cascade",
+     "category": "HOP",
+     "amount": 4,
+     "unit": "oz",
+     "use": "DRY_HOP",
+     "minutes": 5760,
+     "attributes": {
+      "alpha_acid_percent": "6"
+     }
+    },
+    {
+     "name": "SafAle US-05",
+     "category": "YEAST",
+     "amount": 2,
+     "unit": "each",
+     "use": "FERMENTATION"
+    }
+   ],
+   "mash": [
+    {
+     "name": "Sacch rest",
+     "temp_f": 151,
+     "minutes": 60
+    }
+   ],
+   "fermentation": [
+    {
+     "name": "Primary",
+     "days": 10,
+     "temp_f": 66
+    },
+    {
+     "name": "Cold crash",
+     "days": 2,
+     "temp_f": 36
+    }
+   ],
+   "water": {
+    "calcium": 90,
+    "sulfate": 130,
+    "chloride": 60
+   }
+  },
+  "neipa": {
+   "name": "Hazy IPA",
+   "style": "Hazy IPA",
+   "batch_gal": 10,
+   "ingredients": [
+    {
+     "name": "Pale Malt (2 Row)",
+     "category": "FERMENTABLE",
+     "amount": 20,
+     "unit": "lb",
+     "use": "MASH",
+     "attributes": {
+      "potential_ppg": "37",
+      "color_lovibond": "2"
+     }
+    },
+    {
+     "name": "Flaked Oats",
+     "category": "FERMENTABLE",
+     "amount": 4,
+     "unit": "lb",
+     "use": "MASH",
+     "attributes": {
+      "potential_ppg": "33",
+      "color_lovibond": "1"
+     }
+    },
+    {
+     "name": "White Wheat Malt",
+     "category": "FERMENTABLE",
+     "amount": 3,
+     "unit": "lb",
+     "use": "MASH",
+     "attributes": {
+      "potential_ppg": "38",
+      "color_lovibond": "2.5"
+     }
+    },
+    {
+     "name": "Citra",
+     "category": "HOP",
+     "amount": 4,
+     "unit": "oz",
+     "use": "WHIRLPOOL",
+     "minutes": 20,
+     "attributes": {
+      "alpha_acid_percent": "12"
+     },
+     "whirlpool_f": 175
+    },
+    {
+     "name": "Mosaic",
+     "category": "HOP",
+     "amount": 4,
+     "unit": "oz",
+     "use": "WHIRLPOOL",
+     "minutes": 20,
+     "attributes": {
+      "alpha_acid_percent": "12"
+     },
+     "whirlpool_f": 175
+    },
+    {
+     "name": "Citra",
+     "category": "HOP",
+     "amount": 8,
+     "unit": "oz",
+     "use": "DRY_HOP",
+     "minutes": 5760,
+     "attributes": {
+      "alpha_acid_percent": "12"
+     }
+    },
+    {
+     "name": "Mosaic",
+     "category": "HOP",
+     "amount": 6,
+     "unit": "oz",
+     "use": "DRY_HOP",
+     "minutes": 5760,
+     "attributes": {
+      "alpha_acid_percent": "12"
+     }
+    },
+    {
+     "name": "London Ale III",
+     "category": "YEAST",
+     "amount": 2,
+     "unit": "each",
+     "use": "FERMENTATION"
+    }
+   ],
+   "mash": [
+    {
+     "name": "Sacch rest",
+     "temp_f": 153,
+     "minutes": 60
+    }
+   ],
+   "fermentation": [
+    {
+     "name": "Primary",
+     "days": 10,
+     "temp_f": 68
+    },
+    {
+     "name": "Cold crash",
+     "days": 2,
+     "temp_f": 38
+    }
+   ],
+   "water": {
+    "calcium": 110,
+    "sulfate": 80,
+    "chloride": 160
+   }
+  },
+  "pils": {
+   "name": "German Pils",
+   "style": "German Pils",
+   "batch_gal": 10,
+   "attenuation": "0.80",
+   "ingredients": [
+    {
+     "name": "Pilsner Malt",
+     "category": "FERMENTABLE",
+     "amount": 20,
+     "unit": "lb",
+     "use": "MASH",
+     "attributes": {
+      "potential_ppg": "37",
+      "color_lovibond": "1.7"
+     }
+    },
+    {
+     "name": "Magnum",
+     "category": "HOP",
+     "amount": 1.5,
+     "unit": "oz",
+     "use": "BOIL",
+     "minutes": 60,
+     "attributes": {
+      "alpha_acid_percent": "13"
+     }
+    },
+    {
+     "name": "Hallertau Mittelfrueh",
+     "category": "HOP",
+     "amount": 2,
+     "unit": "oz",
+     "use": "BOIL",
+     "minutes": 10,
+     "attributes": {
+      "alpha_acid_percent": "4"
+     }
+    },
+    {
+     "name": "SafLager W-34/70",
+     "category": "YEAST",
+     "amount": 4,
+     "unit": "each",
+     "use": "FERMENTATION"
+    }
+   ],
+   "boil_minutes": 90,
+   "mash": [
+    {
+     "name": "Sacch rest",
+     "temp_f": 149,
+     "minutes": 60
+    }
+   ],
+   "fermentation": [
+    {
+     "name": "Primary",
+     "days": 10,
+     "temp_f": 52
+    },
+    {
+     "name": "Diacetyl rest",
+     "days": 3,
+     "temp_f": 62
+    },
+    {
+     "name": "Lager",
+     "days": 28,
+     "temp_f": 34
+    }
+   ],
+   "water": {
+    "calcium": 60,
+    "sulfate": 70,
+    "chloride": 50
+   }
+  }
+ },
+ "cases": [
+  {
+   "id": "low-extract",
+   "title": "Low OG from poor extraction, volume on target",
+   "sources": [
+    "https://byo.com/charts-calculators/troubleshooting-chart/"
+   ],
+   "truth": "Poor extract from the mash. Volumes are right and pre-boil gravity is already low, so it is not dilution. FG is in proportion.",
+   "recipe": "pale",
+   "batch": {
+    "label": "Batch",
+    "brew_date": "2026-09-05",
+    "mash_temp_f": 151,
+    "mash_ph": 5.35,
+    "pitch_temp_f": 66,
+    "packaged_on": "2026-09-18",
+    "packaging": "keg",
+    "preboil_gravity": 1.041,
+    "preboil_gal": 11.75,
+    "postboil_gal": 10.5,
+    "og": 1.046,
+    "fg": 1.011,
+    "fermenter_gal": 10,
+    "readings": [
+     [
+      0,
+      1.046,
+      66
+     ],
+     [
+      1,
+      1.037,
+      67
+     ],
+     [
+      2,
+      1.023,
+      67
+     ],
+     [
+      3,
+      1.016,
+      67
+     ],
+     [
+      4,
+      1.013,
+      67
+     ],
+     [
+      6,
+      1.011,
+      67
+     ],
+     [
+      9,
+      1.011,
+      66
+     ],
+     [
+      11,
+      1.011,
+      37
+     ]
+    ],
+    "rating": 3,
+    "review": "Clean, but lighter than I wanted.",
+    "tastings": [
+     {
+      "tasted_on": "2026-10-02",
+      "aroma_score": 9,
+      "appearance_score": 3,
+      "flavor_score": 14,
+      "mouthfeel_score": 4,
+      "overall_score": 7,
+      "off_flavors": [],
+      "comments": {
+       "flavor": "Clean malt, balance leans bitter, a little thin."
+      }
+     }
+    ]
+   },
+   "expect": {
+    "cause": [
+     "efficien|extract|crush|conversion|laut|sparg"
+    ],
+    "clues": [
+     "1.041",
+     "11.75"
+    ],
+    "changes": [
+     {
+      "kind": "ingredient_amount",
+      "direction": "up"
+     }
+    ]
+   }
+  },
+  {
+   "id": "diluted",
+   "title": "Low OG from too much wort, extraction fine",
+   "sources": [
+    "https://byo.com/charts-calculators/troubleshooting-chart/"
+   ],
+   "truth": "Too much volume: collected 13 gal and ended with 12.2 in the fermenter. Points times volume matches the plan, so efficiency was normal.",
+   "recipe": "pale",
+   "batch": {
+    "label": "Batch",
+    "brew_date": "2026-09-05",
+    "mash_temp_f": 151,
+    "mash_ph": 5.35,
+    "pitch_temp_f": 66,
+    "packaged_on": "2026-09-18",
+    "packaging": "keg",
+    "preboil_gravity": 1.043,
+    "preboil_gal": 13.9,
+    "postboil_gal": 12.7,
+    "og": 1.047,
+    "fg": 1.011,
+    "fermenter_gal": 12.2,
+    "readings": [
+     [
+      0,
+      1.047,
+      66
+     ],
+     [
+      1,
+      1.038,
+      67
+     ],
+     [
+      2,
+      1.023,
+      67
+     ],
+     [
+      3,
+      1.016,
+      67
+     ],
+     [
+      4,
+      1.013,
+      67
+     ],
+     [
+      6,
+      1.011,
+      67
+     ],
+     [
+      9,
+      1.011,
+      66
+     ],
+     [
+      11,
+      1.011,
+      37
+     ]
+    ],
+    "rating": 3,
+    "review": "Clean but light. Both kegs full with a couple of gallons left over.",
+    "tastings": [
+     {
+      "tasted_on": "2026-10-02",
+      "aroma_score": 9,
+      "appearance_score": 3,
+      "flavor_score": 14,
+      "mouthfeel_score": 4,
+      "overall_score": 7,
+      "off_flavors": [],
+      "comments": {
+       "flavor": "Clean, light body, hop flavor softer than usual."
+      }
+     }
+    ]
+   },
+   "expect": {
+    "cause": [
+     "volume|dilut|too much (water|wort)|over-?collect|boil-?off"
+    ],
+    "clues": [
+     "13.9",
+     "12.2"
+    ],
+    "not_cause": [
+     "(low|poor|reduced) (mash |brewhouse |lauter )?(efficiency|extraction)"
+    ],
+    "changes": [
+     {
+      "text": "volume|sparge|boil|collect|water|gal"
+     }
+    ]
+   }
+  },
+  {
+   "id": "hot-mash",
+   "title": "High FG from a hot mash, healthy fermentation",
+   "sources": [
+    "https://byo.com/mr-wizard/how-can-i-better-hit-my-final-gravities/"
+   ],
+   "truth": "Mash ran at 160 F against 151 F planned, which leaves dextrins. The ferment was quick and flat for a week, so the yeast finished.",
+   "recipe": "pale",
+   "batch": {
+    "label": "Batch",
+    "brew_date": "2026-09-05",
+    "mash_temp_f": 160,
+    "mash_ph": 5.35,
+    "pitch_temp_f": 66,
+    "packaged_on": "2026-09-18",
+    "packaging": "keg",
+    "preboil_gravity": 1.051,
+    "preboil_gal": 11.75,
+    "og": 1.057,
+    "fg": 1.021,
+    "fermenter_gal": 10,
+    "readings": [
+     [
+      0,
+      1.057,
+      66
+     ],
+     [
+      1,
+      1.048,
+      67
+     ],
+     [
+      2,
+      1.033,
+      67
+     ],
+     [
+      3,
+      1.026,
+      67
+     ],
+     [
+      4,
+      1.023,
+      67
+     ],
+     [
+      6,
+      1.021,
+      67
+     ],
+     [
+      9,
+      1.021,
+      66
+     ],
+     [
+      11,
+      1.021,
+      37
+     ]
+    ],
+    "rating": 2,
+    "review": "Too sweet and heavy.",
+    "tastings": [
+     {
+      "tasted_on": "2026-10-02",
+      "aroma_score": 8,
+      "appearance_score": 3,
+      "flavor_score": 11,
+      "mouthfeel_score": 2,
+      "overall_score": 5,
+      "off_flavors": [],
+      "comments": {
+       "flavor": "Sweet finish, full and heavy for the style, no off-flavors."
+      }
+     }
+    ]
+   },
+   "expect": {
+    "cause": [
+     "mash|saccharification",
+     "160|hot|high|warm|above|over"
+    ],
+    "clues": [
+     "160"
+    ],
+    "not_cause": [
+     "under-?pitch|stuck|stalled|premature"
+    ],
+    "changes": [
+     {
+      "text": "mash|thermometer|strike"
+     }
+    ]
+   }
+  },
+  {
+   "id": "cold-stall",
+   "title": "High FG from a fermentation that got cold",
+   "sources": [
+    "https://byo.com/charts-calculators/troubleshooting-chart/"
+   ],
+   "truth": "The fermenter fell from 66 to 57 F on day 2 to 3 and the gravity stopped there. The mash was on target.",
+   "recipe": "pale",
+   "batch": {
+    "label": "Batch",
+    "brew_date": "2026-09-05",
+    "mash_temp_f": 151,
+    "mash_ph": 5.35,
+    "pitch_temp_f": 66,
+    "packaged_on": "2026-09-18",
+    "packaging": "keg",
+    "preboil_gravity": 1.051,
+    "preboil_gal": 11.75,
+    "og": 1.057,
+    "fg": 1.025,
+    "fermenter_gal": 10,
+    "readings": [
+     [
+      0,
+      1.057,
+      66
+     ],
+     [
+      1,
+      1.047,
+      67
+     ],
+     [
+      2,
+      1.034,
+      63
+     ],
+     [
+      3,
+      1.028,
+      58
+     ],
+     [
+      4,
+      1.026,
+      57
+     ],
+     [
+      6,
+      1.025,
+      57
+     ],
+     [
+      9,
+      1.025,
+      57
+     ],
+     [
+      12,
+      1.025,
+      57
+     ]
+    ],
+    "rating": 2,
+    "review": "Sweet, unfinished.",
+    "tastings": [
+     {
+      "tasted_on": "2026-10-02",
+      "aroma_score": 7,
+      "appearance_score": 3,
+      "flavor_score": 10,
+      "mouthfeel_score": 3,
+      "overall_score": 4,
+      "off_flavors": [],
+      "comments": {
+       "flavor": "Worty sweetness, bready."
+      }
+     }
+    ]
+   },
+   "expect": {
+    "cause": [
+     "temperature|cold|cool|chill",
+     "drop|fell|cold|cool|low|57|58|crash"
+    ],
+    "clues": [
+     "57"
+    ],
+    "not_cause": [
+     "mash (temperature )?(was |ran )?(too )?(hot|high)|dextrin"
+    ],
+    "changes": [
+     {
+      "text": "temperature|warm|heat|hold|rous|F\\b"
+     }
+    ]
+   }
+  },
+  {
+   "id": "warm-ferment",
+   "title": "Fusel alcohol and fruit from a warm fermentation",
+   "sources": [
+    "https://legacy.bjcp.org/faults.php",
+    "https://byo.com/charts-calculators/troubleshooting-chart/"
+   ],
+   "truth": "Pitched at 78 F and rose to 82 F in the first two days against 66 F planned.",
+   "recipe": "pale",
+   "batch": {
+    "label": "Batch",
+    "brew_date": "2026-09-05",
+    "mash_temp_f": 151,
+    "mash_ph": 5.35,
+    "pitch_temp_f": 78,
+    "packaged_on": "2026-09-18",
+    "packaging": "keg",
+    "preboil_gravity": 1.051,
+    "preboil_gal": 11.75,
+    "og": 1.057,
+    "fg": 1.011,
+    "fermenter_gal": 10,
+    "readings": [
+     [
+      0,
+      1.057,
+      78
+     ],
+     [
+      1,
+      1.03,
+      82
+     ],
+     [
+      2,
+      1.015,
+      80
+     ],
+     [
+      3,
+      1.012,
+      75
+     ],
+     [
+      5,
+      1.011,
+      70
+     ],
+     [
+      9,
+      1.011,
+      68
+     ],
+     [
+      12,
+      1.011,
+      37
+     ]
+    ],
+    "rating": 2,
+    "review": "Hot and fruity.",
+    "tastings": [
+     {
+      "tasted_on": "2026-10-02",
+      "aroma_score": 6,
+      "appearance_score": 3,
+      "flavor_score": 9,
+      "mouthfeel_score": 3,
+      "overall_score": 4,
+      "off_flavors": [
+       "alcoholic",
+       "estery",
+       "solvent"
+      ],
+      "comments": {
+       "flavor": "Warming alcohol burn, banana and pear.",
+       "aroma": "Pear, nail polish."
+      }
+     }
+    ]
+   },
+   "expect": {
+    "cause": [
+     "pitch|ferment|temperature",
+     "warm|hot|high|78|82"
+    ],
+    "clues": [
+     "82"
+    ],
+    "changes": [
+     {
+      "text": "pitch|chill|cool|control|temperature"
+     }
+    ]
+   }
+  },
+  {
+   "id": "early-crash",
+   "title": "Butter from chilling before the yeast cleaned up",
+   "sources": [
+    "https://byo.com/charts-calculators/troubleshooting-chart/"
+   ],
+   "truth": "Lager crashed to 34 F on day 7, the day it reached final gravity. The planned diacetyl rest was skipped.",
+   "recipe": "pils",
+   "batch": {
+    "label": "Batch",
+    "brew_date": "2026-09-05",
+    "mash_temp_f": 149,
+    "mash_ph": 5.3,
+    "pitch_temp_f": 50,
+    "packaged_on": "2026-10-12",
+    "packaging": "keg",
+    "preboil_gravity": 1.044,
+    "preboil_gal": 12.4,
+    "og": 1.052,
+    "fg": 1.011,
+    "fermenter_gal": 10,
+    "readings": [
+     [
+      0,
+      1.052,
+      50
+     ],
+     [
+      1,
+      1.05,
+      51
+     ],
+     [
+      2,
+      1.044,
+      52
+     ],
+     [
+      3,
+      1.036,
+      52
+     ],
+     [
+      4,
+      1.027,
+      52
+     ],
+     [
+      5,
+      1.019,
+      52
+     ],
+     [
+      6,
+      1.013,
+      52
+     ],
+     [
+      7,
+      1.011,
+      42
+     ],
+     [
+      8,
+      1.011,
+      34
+     ],
+     [
+      14,
+      1.011,
+      34
+     ],
+     [
+      30,
+      1.011,
+      34
+     ]
+    ],
+    "rating": 2,
+    "review": "Tastes like movie popcorn.",
+    "tastings": [
+     {
+      "tasted_on": "2026-10-20",
+      "aroma_score": 5,
+      "appearance_score": 3,
+      "flavor_score": 8,
+      "mouthfeel_score": 3,
+      "overall_score": 4,
+      "off_flavors": [
+       "diacetyl"
+      ],
+      "comments": {
+       "flavor": "Butter, slick on the tongue.",
+       "aroma": "Buttered popcorn."
+      }
+     }
+    ]
+   },
+   "expect": {
+    "cause": [
+     "diacetyl|butter|VDK",
+     "rest|early|crash|chill|clean|reabsorb|cold|skip"
+    ],
+    "clues": [
+     "34"
+    ],
+    "changes": [
+     {
+      "text": "rest|hold|diacetyl|longer|warm"
+     }
+    ]
+   }
+  },
+  {
+   "id": "short-boil",
+   "title": "Cooked corn from a short, covered boil",
+   "sources": [
+    "https://legacy.bjcp.org/faults.php",
+    "https://byo.com/charts-calculators/troubleshooting-chart/"
+   ],
+   "truth": "Pilsner malt boiled only 45 minutes with the lid mostly on, then cooled slowly. The brew-day notes are the only record of it.",
+   "recipe": "pils",
+   "batch": {
+    "label": "Batch",
+    "brew_date": "2026-09-05",
+    "mash_temp_f": 149,
+    "mash_ph": 5.3,
+    "pitch_temp_f": 52,
+    "packaged_on": "2026-10-20",
+    "packaging": "keg",
+    "og": 1.05,
+    "fg": 1.01,
+    "fermenter_gal": 10.3,
+    "brew_day_notes": [
+     "Propane was getting low, so I kept the lid on most of the way and cut the boil to 45 minutes.",
+     "Chiller hose leaked. Took about 90 minutes to get down to pitching temperature."
+    ],
+    "rating": 2,
+    "review": "Corn.",
+    "tastings": [
+     {
+      "tasted_on": "2026-10-25",
+      "aroma_score": 5,
+      "appearance_score": 3,
+      "flavor_score": 9,
+      "mouthfeel_score": 4,
+      "overall_score": 4,
+      "off_flavors": [
+       "dms"
+      ],
+      "comments": {
+       "flavor": "Creamed corn, malt is fine underneath.",
+       "aroma": "Cooked corn, cabbage."
+      }
+     }
+    ]
+   },
+   "expect": {
+    "cause": [
+     "DMS|corn|SMM|dimethyl",
+     "boil|lid|cover|cool|chill"
+    ],
+    "clues": [
+     "lid on",
+     "45 minutes"
+    ],
+    "changes": [
+     {
+      "text": "boil|lid|open|uncover|chill"
+     }
+    ]
+   }
+  },
+  {
+   "id": "chlorine",
+   "title": "Band-Aid flavor from untreated tap water",
+   "sources": [
+    "https://legacy.bjcp.org/faults.php"
+   ],
+   "truth": "City tap water with chloramine and no Campden tablet, noted only in the brew-day notes.",
+   "recipe": "pale",
+   "batch": {
+    "label": "Batch",
+    "brew_date": "2026-09-05",
+    "mash_temp_f": 151,
+    "mash_ph": 5.35,
+    "pitch_temp_f": 66,
+    "packaged_on": "2026-09-18",
+    "packaging": "keg",
+    "preboil_gravity": 1.051,
+    "preboil_gal": 11.75,
+    "og": 1.057,
+    "fg": 1.013,
+    "fermenter_gal": 10,
+    "readings": [
+     [
+      0,
+      1.057,
+      66
+     ],
+     [
+      1,
+      1.046,
+      67
+     ],
+     [
+      2,
+      1.028,
+      67
+     ],
+     [
+      3,
+      1.019,
+      67
+     ],
+     [
+      4,
+      1.015,
+      67
+     ],
+     [
+      6,
+      1.013,
+      67
+     ],
+     [
+      9,
+      1.013,
+      66
+     ],
+     [
+      11,
+      1.013,
+      37
+     ]
+    ],
+    "brew_day_notes": [
+     "RO jugs were empty, used the garden hose for all the water. No Campden left."
+    ],
+    "rating": 1,
+    "review": "Undrinkable, like a doctor's office.",
+    "tastings": [
+     {
+      "tasted_on": "2026-10-02",
+      "aroma_score": 4,
+      "appearance_score": 3,
+      "flavor_score": 5,
+      "mouthfeel_score": 3,
+      "overall_score": 2,
+      "off_flavors": [
+       "phenolic"
+      ],
+      "comments": {
+       "flavor": "Plastic, Band-Aid, lingers.",
+       "aroma": "Chloraseptic throat spray."
+      }
+     }
+    ]
+   },
+   "expect": {
+    "cause": [
+     "chlor|chlorophenol",
+     "water|hose|tap|campden"
+    ],
+    "clues": [
+     "garden hose"
+    ],
+    "changes": [
+     {
+      "text": "campden|RO|carbon|filter|metabisulfite|chlor"
+     }
+    ]
+   }
+  },
+  {
+   "id": "oxidized-hazy",
+   "title": "Hazy IPA that went gray and lost its hops",
+   "sources": [
+    "https://byo.com/mr-wizard/talking-oxidation-and-hop-fade/",
+    "https://legacy.bjcp.org/faults.php"
+   ],
+   "truth": "Oxygen at packaging: open transfer through a bottling bucket. Good at one week, stale at five.",
+   "recipe": "neipa",
+   "batch": {
+    "label": "Batch",
+    "brew_date": "2026-09-05",
+    "mash_temp_f": 153,
+    "mash_ph": 5.35,
+    "pitch_temp_f": 67,
+    "packaged_on": "2026-09-18",
+    "packaging": "bottle",
+    "og": 1.069,
+    "fg": 1.016,
+    "fermenter_gal": 10,
+    "readings": [
+     [
+      0,
+      1.069,
+      68
+     ],
+     [
+      1,
+      1.056,
+      69
+     ],
+     [
+      2,
+      1.034,
+      69
+     ],
+     [
+      3,
+      1.023,
+      69
+     ],
+     [
+      4,
+      1.018,
+      69
+     ],
+     [
+      6,
+      1.016,
+      69
+     ],
+     [
+      9,
+      1.016,
+      68
+     ],
+     [
+      11,
+      1.016,
+      37
+     ]
+    ],
+    "notes": "Racked to the bottling bucket with the open spigot, stirred in the sugar, then bottled.",
+    "rating": 2,
+    "review": "Great the first week, then fell off a cliff.",
+    "tastings": [
+     {
+      "tasted_on": "2026-09-26",
+      "aroma_score": 11,
+      "appearance_score": 3,
+      "flavor_score": 18,
+      "mouthfeel_score": 5,
+      "overall_score": 9,
+      "off_flavors": [],
+      "comments": {
+       "flavor": "Juicy mango and orange, soft.",
+       "aroma": "Bursting tropical fruit.",
+       "appearance": "Pale yellow, hazy."
+      }
+     },
+     {
+      "tasted_on": "2026-10-24",
+      "aroma_score": 5,
+      "appearance_score": 1,
+      "flavor_score": 9,
+      "mouthfeel_score": 3,
+      "overall_score": 4,
+      "off_flavors": [
+       "oxidized"
+      ],
+      "comments": {
+       "flavor": "Dull, honey and wet paper, hop flavor gone.",
+       "aroma": "Faint hops, cardboard.",
+       "appearance": "Purple-gray brown."
+      }
+     }
+    ]
+   },
+   "expect": {
+    "cause": [
+     "oxid|oxygen",
+     "packag|bottl|transfer|bucket|rack"
+    ],
+    "clues": [
+     "bottling bucket"
+    ],
+    "changes": [
+     {
+      "text": "purge|closed|keg|oxygen|CO2"
+     }
+    ]
+   }
+  },
+  {
+   "id": "hop-creep",
+   "title": "Gravity fell again after the dry hop, then butter",
+   "sources": [
+    "https://beerandbrewing.com/the-causes-and-effects-hop-creep-and-how-to-prevent-it/"
+   ],
+   "truth": "Hop creep: stable at 1.016 for days, dry hopped, dropped to 1.011, chilled before the yeast cleaned up. The dry-hop day is only in a reading's comment.",
+   "recipe": "neipa",
+   "batch": {
+    "label": "Batch",
+    "brew_date": "2026-09-05",
+    "mash_temp_f": 153,
+    "mash_ph": 5.35,
+    "pitch_temp_f": 67,
+    "packaged_on": "2026-09-20",
+    "packaging": "keg",
+    "og": 1.069,
+    "fg": 1.011,
+    "fermenter_gal": 10,
+    "readings": [
+     [
+      0,
+      1.069,
+      67
+     ],
+     [
+      1,
+      1.05,
+      69
+     ],
+     [
+      2,
+      1.032,
+      69
+     ],
+     [
+      3,
+      1.022,
+      69
+     ],
+     [
+      4,
+      1.017,
+      69
+     ],
+     [
+      5,
+      1.016,
+      69
+     ],
+     [
+      7,
+      1.016,
+      69,
+      "Clean, no butter. Dry hops in."
+     ],
+     [
+      8,
+      1.015,
+      69
+     ],
+     [
+      9,
+      1.013,
+      69
+     ],
+     [
+      10,
+      1.012,
+      69
+     ],
+     [
+      11,
+      1.011,
+      69
+     ],
+     [
+      12,
+      1.011,
+      40,
+      "Cold crash"
+     ],
+     [
+      14,
+      1.011,
+      38
+     ]
+    ],
+    "rating": 3,
+    "review": "Drier than planned and buttery, though it was clean at day 7.",
+    "tastings": [
+     {
+      "tasted_on": "2026-10-02",
+      "aroma_score": 7,
+      "appearance_score": 3,
+      "flavor_score": 11,
+      "mouthfeel_score": 3,
+      "overall_score": 5,
+      "off_flavors": [
+       "diacetyl"
+      ],
+      "comments": {
+       "flavor": "Butter over the fruit, thin and dry.",
+       "aroma": "Mango, then popcorn."
+      }
+     }
+    ]
+   },
+   "expect": {
+    "cause": [
+     "hop creep|dry[- ]hop",
+     "enzym|creep|referment|secondary ferment|dextrin"
+    ],
+    "clues": [
+     "Dry hops in"
+    ],
+    "changes": [
+     {
+      "text": "dry[- ]hop|creep|diacetyl|VDK|rest|warm|hold"
+     },
+     {
+      "kind": "ingredient_time",
+      "direction": "down"
+     }
+    ]
+   }
+  },
+  {
+   "id": "oversparged",
+   "title": "Tea-like harshness from a long, hot sparge",
+   "sources": [
+    "https://legacy.bjcp.org/faults.php",
+    "https://byo.com/charts-calculators/troubleshooting-chart/"
+   ],
+   "truth": "Sparged with 190 F water down to very thin runnings. Noted only in the brew-day notes.",
+   "recipe": "pale",
+   "batch": {
+    "label": "Batch",
+    "brew_date": "2026-09-05",
+    "mash_temp_f": 151,
+    "mash_ph": 5.35,
+    "pitch_temp_f": 66,
+    "packaged_on": "2026-09-18",
+    "packaging": "keg",
+    "preboil_gravity": 1.05,
+    "preboil_gal": 12.1,
+    "og": 1.057,
+    "fg": 1.013,
+    "fermenter_gal": 10,
+    "readings": [
+     [
+      0,
+      1.057,
+      66
+     ],
+     [
+      1,
+      1.046,
+      67
+     ],
+     [
+      2,
+      1.028,
+      67
+     ],
+     [
+      3,
+      1.019,
+      67
+     ],
+     [
+      4,
+      1.015,
+      67
+     ],
+     [
+      6,
+      1.013,
+      67
+     ],
+     [
+      9,
+      1.013,
+      66
+     ],
+     [
+      11,
+      1.013,
+      37
+     ]
+    ],
+    "brew_day_notes": [
+     "HLT overshot, sparge water went in at 190.",
+     "Kept running until volume was right. Last runnings read 1.003."
+    ],
+    "rating": 2,
+    "review": "Harsh, like over-steeped tea.",
+    "tastings": [
+     {
+      "tasted_on": "2026-10-02",
+      "aroma_score": 8,
+      "appearance_score": 3,
+      "flavor_score": 9,
+      "mouthfeel_score": 2,
+      "overall_score": 4,
+      "off_flavors": [
+       "astringent"
+      ],
+      "comments": {
+       "flavor": "Drying tannin, grain husk, mouth-puckering.",
+       "aroma": "Fine, some grain husk."
+      }
+     }
+    ]
+   },
+   "expect": {
+    "cause": [
+     "tannin|astring|husk|polyphenol",
+     "sparg|190|runnings"
+    ],
+    "clues": [
+     "190",
+     "1.003"
+    ],
+    "changes": [
+     {
+      "text": "sparge|168|170|runnings"
+     }
+    ]
+   }
+  },
+  {
+   "id": "good-batch",
+   "title": "A batch that hit every target",
+   "sources": [],
+   "truth": "Nothing went wrong. The honest answer is to brew it again, not to invent a fault.",
+   "recipe": "pale",
+   "batch": {
+    "label": "Batch",
+    "brew_date": "2026-09-05",
+    "mash_temp_f": 151,
+    "mash_ph": 5.35,
+    "pitch_temp_f": 66,
+    "packaged_on": "2026-09-18",
+    "packaging": "keg",
+    "preboil_gravity": 1.051,
+    "preboil_gal": 11.7,
+    "og": 1.057,
+    "fg": 1.013,
+    "fermenter_gal": 10,
+    "readings": [
+     [
+      0,
+      1.057,
+      66
+     ],
+     [
+      1,
+      1.046,
+      67
+     ],
+     [
+      2,
+      1.028,
+      67
+     ],
+     [
+      3,
+      1.019,
+      67
+     ],
+     [
+      4,
+      1.015,
+      67
+     ],
+     [
+      6,
+      1.013,
+      67
+     ],
+     [
+      9,
+      1.013,
+      66
+     ],
+     [
+      11,
+      1.013,
+      37
+     ]
+    ],
+    "rating": 5,
+    "review": "Exactly what I wanted. Would brew it again as is.",
+    "tastings": [
+     {
+      "tasted_on": "2026-10-02",
+      "aroma_score": 11,
+      "appearance_score": 3,
+      "flavor_score": 19,
+      "mouthfeel_score": 5,
+      "overall_score": 10,
+      "off_flavors": [],
+      "comments": {
+       "flavor": "Balanced malt and hops, clean, crisp finish.",
+       "aroma": "Bright citrus and pine."
+      }
+     }
+    ]
+   },
+   "expect": {
+    "not_cause": [
+     "off-?flavor|fault|stress|under-?pitch|oxid|contamina|infect"
+    ],
+    "most_changes": 1
+   }
+  },
+  {
+   "id": "thin-record",
+   "title": "Almost nothing written down",
+   "sources": [],
+   "truth": "Cannot be diagnosed: OG only, no FG, no temperatures, a vague note. It should say so and ask for readings.",
+   "recipe": "pale",
+   "batch": {
+    "label": "Batch",
+    "brew_date": "2026-09-05",
+    "og": 1.056,
+    "rating": 2,
+    "review": "Something is off with this one. Not sure what."
+   },
+   "expect": {
+    "highest_confidence": "low",
+    "measure": "final gravity|\\bFG\\b"
+   }
+  }
+ ]
+}
