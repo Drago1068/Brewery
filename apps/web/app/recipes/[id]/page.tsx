@@ -230,7 +230,7 @@ export default function RecipePage() {
             </section>
           )}
 
-          {shown === "ai" && <AiReview versionId={id} />}
+          {shown === "ai" && <AiReview versionId={id} ownStyle={design.style_name ?? null} ownChecks={checks} gravityUnit={gravityUnit} />}
 
           {shown === "history" && <HistoryTab recipeId={design.recipe_id} versionId={id} gravityUnit={gravityUnit} />}
 

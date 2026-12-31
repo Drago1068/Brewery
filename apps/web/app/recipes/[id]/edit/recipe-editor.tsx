@@ -80,7 +80,9 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
 
   useEffect(() => {
     // ?diagnosis=<id>: open an AI batch diagnosis draft on top of this version.
+    // ?style=<name>: start with another style, from a "what if" AI review.
     const diagnosisId = versionId ? new URLSearchParams(window.location.search).get("diagnosis") : null;
+    const askedStyle = versionId ? new URLSearchParams(window.location.search).get("style") : null;
     const ideaSource = versionId ? null : ideaFromSearch(window.location.search);
     Promise.all([
       versionId ? apiFetch<Design>(`/recipe-designs/${versionId}`) : Promise.resolve(undefined),
@@ -104,7 +106,7 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
         };
         // A recipe without equipment starts on the default profile (BeerSmith pattern).
         setEquipmentId(start.equipment_profile_id ?? fallback?.id ?? "");
-        setStyle(start.style_name ?? "");
+        setStyle(askedStyle || (start.style_name ?? ""));
         setBatch(start.batch_size_liters ? toDisplay(start.batch_size_liters, units === "metric" ? "L" : "gal") : "");
         setBoil(start.boil_duration_minutes === null ? "" : String(start.boil_duration_minutes));
         const savedAttenuation = Number(start.calculations.apparent_attenuation_assumption);

@@ -9,11 +9,13 @@ from __future__ import annotations
 
 import uuid
 from decimal import Decimal
+from types import SimpleNamespace
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from brewing_api.application.brewing_core import get_owned_version
+from brewing_api.application.errors import ValidationConflictError
 from brewing_api.application.style_library import BuiltInStyle, find_style
 from brewing_api.domain.identity.models import User
 from brewing_api.domain.ingredients.models import Ingredient
@@ -80,11 +82,19 @@ def _finding(check: str, status: str, message: str, **extra) -> dict:
     return {"check": check, "status": status, "message": message, **extra}
 
 
-def run_checks(db: Session, user: User, version_id: uuid.UUID) -> dict:
+def run_checks(
+    db: Session, user: User, version_id: uuid.UUID, what_if_style: str | None = None
+) -> dict:
+    """``what_if_style`` checks the same recipe against another style's ranges."""
     version = get_owned_version(db, user, version_id)
     outputs = version.calculation_outputs or {}
     findings: list[dict] = []
-    style = _style(db, user, version)
+    if what_if_style:
+        style = _style(db, user, SimpleNamespace(style_name=what_if_style, source_record=None))
+        if style is None:
+            raise ValidationConflictError(f"No BJCP ranges for style '{what_if_style}'")
+    else:
+        style = _style(db, user, version)
 
     if not outputs:
         findings.append(
