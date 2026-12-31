@@ -2,6 +2,15 @@
 id: boil
 topic: process
 summary: What the boil is for, leaving trub behind, and handing the yeast a good wort.
+skill: do-boil | Run a boil from start to flameout
++ Measures volume and gravity before the boil and compares them with the plan
++ Stays at the kettle as it comes to a boil and prevents a boilover
++ Keeps it rolling with the lid off and corrects the volume or the time if needed
+skill: do-chill | Chill, transfer and aerate the wort
++ Sanitizes everything that touches cooled wort
++ Reaches the pitching temperature and leaves most of the trub behind
++ Adds oxygen before the yeast works, and not later
++ Records the original gravity and the volume in the fermenter
 
 ## boil-why | What the boil does
 minutes: 8

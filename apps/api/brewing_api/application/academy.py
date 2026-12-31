@@ -26,6 +26,7 @@ from brewing_api.application import education
 from brewing_api.application.auth import SignedIn
 from brewing_api.application.errors import DomainError, ForbiddenError, NotFoundError
 from brewing_api.application.events import audit
+from brewing_api.application.skills import signed_off
 from brewing_api.domain.education.curriculum import (
     CheckQuestion,
     Lesson,
@@ -232,6 +233,7 @@ def overview(db: Session, signed_in: SignedIn) -> dict:
     course = Course(db, signed_in.brewery)
     progress = Progress(db, signed_in.account.id)
     placement = education.find_latest(db, signed_in)
+    shown = signed_off(db, signed_in.brewery.id, signed_in.account.id)
     weak = [r["topic"] for r in placement.topic_results] if placement else []
     news = [
         x
@@ -250,6 +252,8 @@ def overview(db: Session, signed_in: SignedIn) -> dict:
                 "audience": m.audience,
                 "lessons": [_brief(x, progress) for x in course.lessons_of[m.id]],
                 "test": _score(progress.best("module", m.id)),
+                "skills": len(m.skills),
+                "skills_shown": sum(s.id in shown for s in m.skills),
             }
             for m in course.modules
         ],
@@ -572,6 +576,8 @@ def team(db: Session, signed_in: SignedIn) -> list[dict]:
                     m.title for m in course.modules if _module_done(course, progress, m)
                 ],
                 "modules": len(course.modules),
+                "skills_shown": len(signed_off(db, signed_in.brewery.id, person.id)),
+                "skills": sum(len(m.skills) for m in course.modules),
                 "exam": _score(progress.best("exam", "course")),
                 "retention": progress.retention(now),
                 "review_due": len(progress.due(course, now)),

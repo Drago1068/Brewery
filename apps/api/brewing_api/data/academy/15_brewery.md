@@ -3,6 +3,15 @@ id: brewery
 topic: process
 audience: pro
 summary: Hazards, energy, cooling, water and waste for the professional brewhouse. Useful for larger home setups too.
+skill: do-co2-safety | Work safely around CO2 and closed tanks
++ Checks the CO2 meter and the ventilation before entering a cellar or cold room
++ Says why nobody enters a tank without a permit, an air test and a standby person
++ Knows what to do if someone collapses: call for help and stay out
+skill: do-lockout | Lock out a machine before working on it
++ Finds every source of power, pressure and heat for the machine
++ Shuts each one off, locks and tags it, and releases what is stored
++ Tries to start the machine to prove that it is off
++ Removes only their own lock, and only when everyone is clear
 
 ## brewery-safety | The hazards that hurt people
 minutes: 9

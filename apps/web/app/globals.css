@@ -801,6 +801,11 @@ h1 .info-tip, h2 .info-tip { vertical-align:middle; }
 .lesson-form { display:grid; gap:12px; justify-items:stretch; }.lesson-form .card { display:grid; gap:10px; margin:0; }.lesson-form fieldset { border:1px solid var(--line); min-width:0; }.lesson-form>.tool-button { justify-self:start; }
 .lesson-form .form-row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }.lesson-form p { margin:0; }
 .option-row { display:grid; grid-template-columns:28px 1fr; align-items:center; gap:8px; }.option-row input[type="radio"] { width:20px; height:20px; min-height:0; }
+/* Academy: practical skills */
+.skill-list { list-style:none; margin:6px 0 0; padding:0; }.skill-list>li { border-top:1px solid var(--line); }.skill-list .tool-button { flex:none; }
+.skill-list summary { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; padding:6px 0; cursor:pointer; }.skill-list details { padding-bottom:0; }.skill-list details[open] { padding-bottom:14px; }.skill-list p { margin:0 0 10px; }
+.skill-list .lesson-status { flex:none; }.lesson-status.open { color:var(--muted); font-weight:600; }.look-for { margin:0 0 12px; padding-left:20px; display:grid; gap:4px; }
+.skill-person { display:grid; gap:4px; font-weight:650; font-size:.9rem; }
 @media (max-width:700px) {
   .learn-vitals { grid-template-columns:repeat(2,1fr); }.learn-top { grid-template-columns:1fr; gap:0; }
   .lesson-list li { grid-template-columns:1fr auto; }.lesson-list li>a { grid-column:1/-1; }

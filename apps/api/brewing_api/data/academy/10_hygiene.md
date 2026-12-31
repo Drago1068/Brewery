@@ -2,6 +2,19 @@
 id: hygiene
 topic: process
 summary: Clean first, sanitize second, and know the organisms you are fighting.
+skill: do-chemicals | Handle cleaning chemicals safely
++ Reads the label and the safety data sheet and wears goggles and gloves
++ Adds chemical to water, never water to chemical
++ Keeps acids and chlorine products apart and says why
++ Knows where to rinse eyes and skin and what to do about a spill
+skill: do-clean-vessel | Clean a vessel
++ Rinses first, then uses the right strength, temperature and time
++ Takes apart valves, gaskets and fittings
++ Inspects with a light and by smell, and checks the last rinse with pH paper
+skill: do-sanitize | Sanitize just before use
++ Sanitizes only what is already clean
++ Mixes the right strength and reaches every surface for the full contact time
++ Keeps sanitized parts from being touched or contaminated again
 
 ## hygiene-clean | Cleaning
 minutes: 9

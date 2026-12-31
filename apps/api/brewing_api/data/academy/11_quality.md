@@ -2,6 +2,14 @@
 id: quality
 topic: process
 summary: Keeping beer fresh, and using a few measurements to make the same beer twice.
+skill: do-batch-record | Keep a batch record that can be traced
++ Fills in the record during the work, not afterwards
++ Records the lots of malt, hops and yeast, the tanks used and any change from the plan
++ Starts from one package and traces it back to its ingredients
+skill: do-oxygen-check | Measure oxygen in packaged beer
++ Prepares and zeroes the meter the way its manual says
++ Takes samples from the start, the middle and the end of a run
++ Compares the result with the brewery's limit and acts if it is over
 
 ## quality-oxygen | Oxygen and staling
 minutes: 9

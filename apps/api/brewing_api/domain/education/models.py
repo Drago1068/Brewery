@@ -1,22 +1,26 @@
 """Education: placement quiz, study progress and a brewery's own lessons.
 
 What a person has learned belongs to the person (``account_id``) and follows them to every
-brewery they open. Lessons a brewery writes belong to the brewery (``owner_id``).
+brewery they open. Lessons a brewery writes, and the skills it signs off, belong to the brewery
+(``owner_id``).
 """
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     JSON,
     Boolean,
+    Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -98,3 +102,37 @@ class AcademyLesson(UuidTimestampMixin, Base):
     questions: Mapped[list] = mapped_column(JSON, nullable=False)
     revision: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class SkillSignOff(UuidTimestampMixin, Base):
+    """Someone saw a person show a skill in this brewery. Withdrawn ones are kept as a record."""
+
+    __tablename__ = "academy_sign_offs"
+    __table_args__ = (
+        Index(
+            "uq_academy_sign_offs_standing",
+            "owner_id",
+            "account_id",
+            "skill_id",
+            unique=True,
+            postgresql_where=text("withdrawn_at IS NULL"),
+            sqlite_where=text("withdrawn_at IS NULL"),
+        ),
+    )
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    skill_id: Mapped[str] = mapped_column(String(80), nullable=False)
+    shown_on: Mapped[date] = mapped_column(Date, nullable=False)
+    note: Mapped[str | None] = mapped_column(String(500))
+    signer_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("accounts.id", ondelete="SET NULL")
+    )
+    # The name at the time, so the record still says who signed it later.
+    signed_by: Mapped[str] = mapped_column(String(120), nullable=False)
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    withdrawn_by: Mapped[str | None] = mapped_column(String(120))

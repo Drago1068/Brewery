@@ -2,6 +2,11 @@
 id: water
 topic: water
 summary: The six ions that matter, why pH follows alkalinity, and how to adjust with salts and acid.
+skill: do-water | Treat the brewing water
++ Removes chlorine or chloramine first
++ Weighs the salts in grams for the water volume actually used
++ Adds acid in small steps and measures the mash pH before adding more
++ Explains what each addition does for this beer
 
 ## water-ions | The six ions that matter
 minutes: 9

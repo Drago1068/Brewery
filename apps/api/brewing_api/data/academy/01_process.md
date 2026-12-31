@@ -2,6 +2,15 @@
 id: process
 topic: process
 summary: How the steps fit together, the readings that matter and the math behind them.
+skill: do-gravity | Take a gravity reading you can trust
++ Checks the hydrometer or refractometer in plain water first
++ Cools and degasses the sample, then reads the scale at eye level
++ Corrects for temperature, and for alcohol if a refractometer is used after fermentation starts
++ Writes the number down with the time, the sample temperature and the tool used
+skill: do-ph | Calibrate a pH meter and measure a sample
++ Calibrates with 4.01 and 7.00 buffers on the day
++ Cools the sample to room temperature and waits for a steady reading
++ Rinses the probe after the sample and stores it wet in storage solution
 
 ## process-flow | From grain to glass
 minutes: 8

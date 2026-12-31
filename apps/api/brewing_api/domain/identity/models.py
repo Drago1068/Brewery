@@ -51,6 +51,10 @@ class Account(UuidTimestampMixin, Base):
     is_admin: Mapped[bool] = mapped_column(default=False, nullable=False)
     # Looks and comments, but changes nothing else: see presentation/dependencies.py.
     is_reviewer: Mapped[bool] = mapped_column(default=False, server_default=false(), nullable=False)
+    # May confirm that someone else has shown an Academy skill. The Admin always can.
+    can_sign_off: Mapped[bool] = mapped_column(
+        default=False, server_default=false(), nullable=False
+    )
     is_active: Mapped[bool] = mapped_column(default=True, nullable=False)
     # Opened again at the next sign-in.
     last_brewery_id: Mapped[uuid.UUID | None] = mapped_column(

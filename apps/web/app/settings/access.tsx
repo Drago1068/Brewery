@@ -5,7 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { apiFetch } from "@/lib/api";
 import { MAX_NAME, MIN_PASSWORD, breweriesChanged, breweryLabel, type BreweryRef, type Me } from "@/lib/brewery";
 
-type Person = { id: string; username: string; display_name: string | null; is_admin: boolean; is_reviewer: boolean; is_active: boolean; brewery_ids: string[] };
+type Person = { id: string; username: string; display_name: string | null; is_admin: boolean; is_reviewer: boolean; can_sign_off: boolean; is_active: boolean; brewery_ids: string[] };
 type Access = { breweries: BreweryRef[]; accounts: Person[] };
 
 /** Breweries kept apart from each other, and the people who can open each one. */
@@ -45,7 +45,7 @@ export function BreweriesAndPeople({ me, onSaved }: { me: Me; onSaved: (text: st
     const breweries = form.getAll("brewery");
     if (!breweries.length) { setError("Choose at least one brewery for this person."); return; }
     void send("Person added", "/accounts", "POST", {
-      display_name: form.get("display_name"), username: form.get("username"), password: form.get("password"), is_reviewer: form.has("is_reviewer"), brewery_ids: breweries,
+      display_name: form.get("display_name"), username: form.get("username"), password: form.get("password"), is_reviewer: form.has("is_reviewer"), can_sign_off: form.has("can_sign_off"), brewery_ids: breweries,
     });
   }
 
@@ -109,6 +109,12 @@ export function BreweriesAndPeople({ me, onSaved }: { me: Me; onSaved: (text: st
                       Review only
                     </label>
                   )}
+                  {!person.is_admin && (
+                    <label className="access-check">
+                      <input type="checkbox" checked={person.can_sign_off} onChange={() => void send("Access saved", `/accounts/${person.id}`, "PATCH", { can_sign_off: !person.can_sign_off })} />
+                      Can sign off skills
+                    </label>
+                  )}
                   {!self && passwordFor !== person.id && (
                     <span className="access-actions">
                       <button type="button" className="tool-button" onClick={() => setPasswordFor(person.id)}>New password</button>
@@ -141,6 +147,7 @@ export function BreweriesAndPeople({ me, onSaved }: { me: Me; onSaved: (text: st
                 ))}
               </span>
               <label className="access-check"><input type="checkbox" name="is_reviewer" />Review only: can look at everything and comment, but not change anything</label>
+              <label className="access-check"><input type="checkbox" name="can_sign_off" />Can sign off skills: confirms in the Academy that someone else has shown a skill</label>
               <p className="small muted">They can change the password themselves under Settings &gt; Profile.</p>
               <span className="access-actions">
                 <button type="submit" className="tool-button primary-tool">Add person</button>

@@ -2,6 +2,10 @@
 id: malt
 topic: design
 summary: What malting does, how to read a malt analysis, and choosing grains on purpose.
+skill: do-grain-bill | Check and weigh out a grain bill
++ Matches every bag to the recipe and records its lot
++ Chews and smells the malt, and sets aside any that is slack, stale or shows insects
++ Weighs each malt, then checks the total against the recipe before milling
 
 ## malt-making | How barley becomes malt
 minutes: 8

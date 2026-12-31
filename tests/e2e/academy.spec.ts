@@ -69,3 +69,43 @@ test("a recipe suggests lessons that fit it", async ({ page }) => {
   await card.getByRole("link").first().click();
   await expect(page).toHaveURL(/\/learn\/lesson\//);
 });
+
+test("a brewer signs off an apprentice's skill, and the apprentice sees it", async ({ page, browser }) => {
+  await signIn(page);
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "+ New person" }).click();
+  await page.getByLabel("Profile name").last().fill(`Alex ${stamp}`);
+  await page.getByLabel("Sign-in name").fill(`alex-${stamp}`);
+  await page.getByLabel(/^First password/).fill("apprentice-password-1");
+  await page.getByRole("group", { name: "Breweries for the new person" }).getByRole("checkbox").first().check();
+  await page.getByRole("button", { name: "Add person" }).click();
+  await expect(page.getByRole("list", { name: "People" }).getByText(`Alex ${stamp}`)).toBeVisible();
+
+  await page.goto("/learn/skills");
+  await page.getByLabel("Whose skills").selectOption({ label: `Alex ${stamp}` });
+  const mashIn = page.locator(".skill-list>li").filter({ hasText: "Dough in and hit the mash temperature" });
+  await mashIn.locator("summary").click();
+  await mashIn.getByRole("button", { name: "Sign off" }).click();
+  await mashIn.getByLabel("Note (optional)").fill("Hit 152 first time");
+  await mashIn.getByRole("button", { name: `I saw Alex ${stamp} do this` }).click();
+  await expect(mashIn).toContainText("✓ Signed off");
+  await expect(page.getByText(`Alex ${stamp} has 1 of`)).toBeVisible();
+
+  const other = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const phone = await other.newPage();
+  await phone.goto("/login");
+  await phone.getByLabel("Username").fill(`alex-${stamp}`);
+  await phone.getByLabel("Password").fill("apprentice-password-1");
+  await phone.getByRole("button", { name: "Sign in" }).click();
+  await expect(phone.getByRole("table", { name: "Recipes" })).toBeVisible();
+  await phone.goto("/learn/skills");
+  const mine = phone.locator(".skill-list>li").filter({ hasText: "Dough in and hit the mash temperature" });
+  await mine.locator("summary").click();
+  await expect(mine).toContainText("Hit 152 first time");
+  await expect(phone.getByRole("button", { name: /Sign off|Withdraw/ })).toHaveCount(0);
+  await other.close();
+
+  await mashIn.getByRole("button", { name: "Withdraw" }).click();
+  await mashIn.getByRole("button", { name: "Withdraw this sign-off" }).click();
+  await expect(mashIn).toContainText("Not yet");
+});

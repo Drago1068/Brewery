@@ -2,6 +2,11 @@
 id: design
 topic: design
 summary: Start from the glass and work back to grain, hops, yeast and water.
+skill: do-recipe | Design a recipe to a target
++ Describes the finished beer in one sentence before choosing ingredients
++ Reaches the planned gravity, bitterness and color for this brewery's own system
++ Gives a reason for every malt, hop, yeast and mash choice
++ Brews it and compares the result with the description
 
 ## design-target | Start from the glass
 minutes: 8

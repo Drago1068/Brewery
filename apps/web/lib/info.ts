@@ -85,7 +85,8 @@ export const INFO = {
   academy: "A brewing course in short lessons, from grain to glass. Each lesson has a check, each module a test, and there is one exam for the whole course. Recipes, brew days and batches point to the lessons that fit them. Your progress is your own; other people who sign in have theirs.",
   academyReview: "Questions you answered before come back after 1, 3, 7, 21, 60 and 120 days, as long as you get them right. A missed one comes back the next day. A few minutes a week keeps the whole course fresh.",
   academyRetention: "How many questions you still got right a week or more after you last saw them, over the last six months. It shows what stayed, not what you just read.",
-  academyTeam: "Progress of everyone who can open this brewery. Add people in Settings. Only you, the first sign-in, can see this.",
+  academyTeam: "Progress of everyone who can open this brewery. Press a skills number to see or sign off that person's skills. Add people in Settings. Only you, the first sign-in, can see this.",
+  skills: "Things to do, not only to know. Someone who can sign off watches you, checks each point and signs with their name and the date. The Admin can sign off and chooses who else can, in Settings. Nobody signs off their own. It is your brewery's own training record: it doesn't replace safety training or permits the law asks for.",
   ownLesson: "Your own lessons sit in the course next to the built-in ones. When you change the text or a question, people who passed it see that it was updated and its questions come back for review.",
 } as const;
 

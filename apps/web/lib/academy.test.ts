@@ -3,18 +3,22 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { LESSON_FOR, findLessons, forgetOpenTests, hasProgress, inline, openTestKey, parseBody, progressOf, type AcademyModule } from "./academy";
+import { LESSON_FOR, anyOf, findLessons, forgetOpenTests, hasProgress, inline, openTestKey, parseBody, progressOf, type AcademyModule } from "./academy";
 
 const lesson = (id: string, title: string, status: "new" | "done" | "updated" = "new") =>
   ({ id, module_id: "m", title, minutes: 5, level: 1, audience: "all", own: false, status });
 const modules: AcademyModule[] = [
-  { id: "water", title: "Water", summary: "Ions and pH", audience: "all", test: null, lessons: [lesson("a", "Six ions", "done"), lesson("b", "Mash pH", "updated")] },
-  { id: "hops", title: "Hops", summary: "Acids and oils", audience: "all", test: { correct: 9, out_of: 10, percent: 90, passed: true, taken_at: "" }, lessons: [lesson("c", "Dry hopping")] },
+  { id: "water", title: "Water", summary: "Ions and pH", audience: "all", test: null, skills: 1, skills_shown: 1, lessons: [lesson("a", "Six ions", "done"), lesson("b", "Mash pH", "updated")] },
+  { id: "hops", title: "Hops", summary: "Acids and oils", audience: "all", test: { correct: 9, out_of: 10, percent: 90, passed: true, taken_at: "" }, skills: 2, skills_shown: 0, lessons: [lesson("c", "Dry hopping")] },
 ];
 
 describe("academy", () => {
-  it("counts lessons learned and modules passed", () => {
-    expect(progressOf(modules)).toEqual({ done: 2, lessons: 3, passed: 1, modules: 2 });
+  it("counts lessons learned, modules passed and skills shown", () => {
+    expect(progressOf(modules)).toEqual({ done: 2, lessons: 3, passed: 1, modules: 2, skillsShown: 1, skills: 3 });
+  });
+
+  it("names who can sign off", () => {
+    expect([[], ["Ivan"], ["Ivan", "Noah"], ["Ivan", "Noah", "Sam"]].map(anyOf)).toEqual(["", "Ivan", "Ivan or Noah", "Ivan, Noah or Sam"]);
   });
 
   it("offers a reset only when there is something to clear", () => {

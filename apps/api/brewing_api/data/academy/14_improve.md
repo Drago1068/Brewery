@@ -2,6 +2,15 @@
 id: improve
 topic: design
 summary: Experiments, troubleshooting and competitions: turning each batch into the next one.
+skill: do-experiment | Run a fair side-by-side test
++ Changes one thing and keeps the rest the same
++ Writes down beforehand what result would change the recipe
++ Has it tasted blind, with coded glasses in random order
++ Draws a conclusion that is no stronger than the result
+skill: do-diagnose | Work out what went wrong with a batch
++ Collects readings and facts before naming a cause
++ Compares the batch with a good one and finds what changed
++ Picks the most likely cause, one test for it and one change for the next brew
 
 ## improve-experiment | One change at a time
 minutes: 8
