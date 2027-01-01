@@ -112,3 +112,20 @@ export function amountChanges(before: Record<string, string>[], lines: EditLine[
     return first === undefined || first === line.amount ? [] : [{ line, before: first }];
   });
 }
+
+/** The editor with a style and slider moves already made; opening it saves nothing. */
+export function editHref(versionId: string, style: string, steps: Step[]): string {
+  const query = new URLSearchParams();
+  if (style) query.set("style", style);
+  if (steps.length) query.set("steps", JSON.stringify(steps));
+  return `/recipes/${versionId}/edit${query.size ? `?${query}` : ""}`;
+}
+
+export function stepsFromSearch(search: string): Step[] {
+  try {
+    const steps: unknown = JSON.parse(new URLSearchParams(search).get("steps") ?? "[]");
+    return Array.isArray(steps) ? (steps as Step[]) : [];
+  } catch {
+    return [];
+  }
+}

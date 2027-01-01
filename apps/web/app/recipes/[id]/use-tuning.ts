@@ -11,6 +11,8 @@ import { previewLines } from "@/lib/recipeDesign";
 import { fromDisplay, toEditLines } from "@/lib/recipeEdit";
 import type { UnitSystem } from "@/lib/settings";
 
+import type { SaveChoice } from "./save-as";
+
 type Tuned = { steps: Step[]; result?: AdjustResult };
 
 const saccharification = (mash: MashStep[]) =>
@@ -85,11 +87,10 @@ export function useTuning(versionId: string, design: RecipeDesign | undefined, c
   }, [design, saved, tuned.result]);
 
   /** Save as: the same name is the next version of this recipe, another name a new recipe. */
-  async function saveAs(name: string): Promise<string | undefined> {
+  async function saveAs({ name, separate }: SaveChoice): Promise<string | undefined> {
     if (!design || !tunedDesign || !tuned.result) return undefined;
     setError("");
     setBusy(true);
-    const separate = name.trim() !== design.name.trim();
     const moved = changeSummary(tuned.result.changes, "sg") + (style ? `, as ${style}` : "");
     const fg = tuned.result.changes.some((change) => change.metric === "fg");
     try {
@@ -97,7 +98,7 @@ export function useTuning(versionId: string, design: RecipeDesign | undefined, c
         method: "POST",
         body: JSON.stringify({
           change_note: (separate ? `From ${design.name} v${design.version_number}: ${moved}` : moved).slice(0, 500),
-          ...(separate && { new_recipe_name: name.trim() }),
+          ...(separate && { new_recipe_name: name }),
           ...(style && { style_name: style }),
           ...(fg && { apparent_attenuation: tuned.result.apparent_attenuation }),
           ...(fg && { mash_steps: tunedDesign.process?.mash.steps.map((step) => ({ ...step, minutes: step.minutes ?? 0 })) }),

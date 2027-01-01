@@ -135,3 +135,24 @@ export function versionLabel(version: VersionSummary): string {
   const note = version.change_note ? ` · ${version.change_note}` : "";
   return `v${version.version_number} · ${date}${version.brewed ? " · brewed" : ""}${note}`;
 }
+
+/** What changed on the ingredient rows, one short phrase each: "Citra 2 to 3 oz",
+ * "Mosaic boil 10 min to whirlpool 20 min", "Chinook removed". */
+export function lineChanges(before: EditLine[], after: EditLine[], name: (ingredientId: string) => string, stage: (useStage: string) => string): string[] {
+  const old = new Map(before.map((line) => [line.key, line]));
+  const kept = new Set(after.map((line) => line.key));
+  const when = (line: EditLine) => `${stage(line.use_stage).toLowerCase()}${line.timing_minutes.trim() ? ` ${line.timing_minutes.trim()} min` : ""}`;
+  return [
+    ...after.flatMap((line) => {
+      const first = old.get(line.key);
+      const label = name(line.ingredient_id);
+      if (!first) return [`${label} ${line.amount ? `${line.amount} ${line.display_unit} ` : ""}added`];
+      return [
+        ...(first.amount !== line.amount ? [`${label} ${first.amount} to ${line.amount || "no"} ${line.display_unit}`] : []),
+        ...(when(first) !== when(line) ? [`${label} ${when(first)} to ${when(line)}`] : []),
+        ...(first.alpha !== line.alpha ? [`${label} alpha acid ${line.alpha || "from the library"}`] : []),
+      ];
+    }),
+    ...before.filter((line) => !kept.has(line.key)).map((line) => `${name(line.ingredient_id)} removed`),
+  ];
+}

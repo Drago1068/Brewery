@@ -877,3 +877,7 @@ h1 .info-tip, h2 .info-tip { vertical-align:middle; }
 }
 /* On a phone the sliders are too tall to stay on screen over the keyboard. */
 @media (max-width:620px) { .live-stats { position:static; }.vitals:has(.style-slider) { grid-template-columns:repeat(2,1fr); }.vitals:has(.style-slider) .unit-toggle { grid-column:span 1; }}
+.ingredients-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }.ingredients-head h2 { margin:0; }
+.save-bar { margin-top:12px; }.save-bar p { margin:4px 0 0; }.save-bar.changed { position:sticky; bottom:12px; z-index:6; box-shadow:var(--shadow); }
+.save-as .save-rename { flex:1 0 100%; display:flex; align-items:center; gap:8px; }.save-rename input { width:auto; min-height:0; }
+@media (max-width:860px) { .save-bar.changed { bottom:calc(68px + env(safe-area-inset-bottom)); } }

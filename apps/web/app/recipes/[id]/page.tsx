@@ -19,7 +19,7 @@ import {
 } from "@/lib/recipe";
 
 import type { StyleName } from "@/lib/aiReview";
-import { ADJUST_METRICS, changeNotes } from "@/lib/recipeAdjust";
+import { ADJUST_METRICS, changeNotes, editHref } from "@/lib/recipeAdjust";
 import { clientStorage, loadUnits } from "@/lib/settings";
 
 import { InfoTip } from "@/app/components/info-tip";
@@ -140,6 +140,8 @@ export default function RecipePage() {
 
   const tuned = tuning.design ?? design;
   const calc = tuned.calculations;
+  // Going on to edit keeps the picked style and what the sliders changed.
+  const edit = editHref(id, tuning.style, tuning.steps);
   const ownStyle = checks.style?.name ?? design.style_name ?? "";
   const judged = tuning.checks;
   const judgedStyle = tuning.style || ownStyle;
@@ -161,11 +163,11 @@ export default function RecipePage() {
   ];
   const shown: Tab = wide && tab === "recipe" ? "mash" : tab;
   const processProps = tuned.process
-    ? { process: tuned.process, calc, batchLiters: Number(design.batch_size_liters) || 0, editHref: `/recipes/${id}/edit`, units }
+    ? { process: tuned.process, calc, batchLiters: Number(design.batch_size_liters) || 0, editHref: edit, units }
     : null;
   const ingredients = (
     <section className="card compact-card" aria-labelledby="ingredients-heading">
-      <h2 id="ingredients-heading" className="compact-title">Ingredients <InfoTip topic="ingredients" label="ingredients" /></h2>
+      <div className="ingredients-head"><h2 id="ingredients-heading" className="compact-title">Ingredients <InfoTip topic="ingredients" label="ingredients" /></h2><Link className="tool-button" href={edit}>Change ingredients</Link></div>
       <div className="ingredient-list">
         {ingredientRows(tuned.ingredients, catalog, units).map((row) => {
           const before = savedAmounts.get(row.key);
@@ -197,7 +199,7 @@ export default function RecipePage() {
           </p>
         </div>
         <StartBrew versionId={id} batches={batches} />
-        <RecipeActions recipeId={design.recipe_id} versionId={id} name={design.name} equipmentId={design.equipment_profile_id} onAiReview={openAiReview} />
+        <RecipeActions recipeId={design.recipe_id} versionId={id} name={design.name} equipmentId={design.equipment_profile_id} editHref={edit} onAiReview={openAiReview} />
       </header>
 
       <div className="vitals" aria-label="Recipe numbers">
@@ -208,7 +210,7 @@ export default function RecipePage() {
         <div><span>Water<InfoTip topic="waterTotal" label="Water" /></span><strong>{formatVolume(calc.total_liquor_liters, units)}</strong></div>
         <label className="unit-toggle"><span>Gravity<InfoTip topic="gravityUnit" label="gravity unit" /></span><select aria-label="Gravity unit" value={gravityUnit} onChange={(event) => chooseGravityUnit(event.target.value as GravityUnit)}><option value="sg">SG</option><option value="plato">°P</option></select></label>
       </div>
-      <p className="small muted vitals-note">{judged?.style ? `Green is the ${judged.style.guide} range for ${judged.style.code} ${judged.style.name}.` : "Pick a BJCP style above to see its ranges."} {!tuning.canMove ? "Set the equipment and batch size in Edit to use the sliders." : tuning.result ? "" : tuning.style ? "Your recipe has not changed; move a slider to change it." : "Move a slider to change the recipe."}</p>
+      <p className="small muted vitals-note">{judged?.style ? `Green is the ${judged.style.guide} range for ${judged.style.code} ${judged.style.name}.` : "Pick a BJCP style above to see its ranges."} {!tuning.canMove ? "Set the equipment and batch size in Edit to use the sliders." : tuning.result ? "" : tuning.style ? "Your recipe has not changed; move a slider or change the ingredients." : "Move a slider to change the recipe."}</p>
       {tuning.error && <p className="field-error" role="alert">{tuning.error}</p>}
       {tuning.result && (
         <MoveNotes title="Changed, not saved yet" notes={changeNotes(tuning.result.changes, gravityUnit)} footer={saving && <SaveAs name={design.name} style={tuning.style} busy={tuning.busy} onSave={tuning.saveAs} />}>
