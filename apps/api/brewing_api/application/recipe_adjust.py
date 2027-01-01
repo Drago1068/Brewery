@@ -1,6 +1,6 @@
-"""Plus and minus on a recipe's OG, FG, ABV, IBU and color.
+"""Sliders on a recipe's OG, FG, ABV, IBU and color, and fitting a recipe to a style.
 
-Each press moves one number by one step and changes the amounts behind it, using the same
+Each step moves one number to a new value and changes the amounts behind it, using the same
 calculations that save a version. Nothing is saved here. The rules:
 
 - OG and ABV: every fermentable by the same percentage, so the grist keeps its make-up.
@@ -9,7 +9,10 @@ calculations that save a version. Nothing is saved here. The rules:
   their aroma. Without enough of those, all hops that add bitterness.
 - Color: the color malts (10 L and up), with the main base malt making up the gravity.
 - FG: grain amounts barely move it at a given OG, so the mash temperature and the expected
-  attenuation move instead.
+  attenuation move instead, as far as the mash range allows.
+
+Fitting to a style moves only the numbers outside its ranges, each to just inside the
+nearest end, and says what it could not reach.
 """
 
 from __future__ import annotations
@@ -27,14 +30,18 @@ from brewing_api.application.recipe_preview import BITTERING_USES, preview
 from brewing_api.domain.equipment.models import EquipmentProfile
 from brewing_api.domain.identity.models import User
 
-# metric: (preview output, shown decimals, step)
-STEPS = {
-    "og": ("og", 3, Decimal("0.002")),
-    "fg": ("fg_estimate", 3, Decimal("0.001")),
-    "abv": ("abv_percent_estimate", 1, Decimal("0.2")),
-    "ibu": ("ibu_estimate", 0, Decimal("2")),
-    "srm": ("color_srm_estimate", 1, Decimal("0.5")),
+# metric: (preview output, label, shown decimals)
+METRICS = {
+    "og": ("og", "OG", 3),
+    "fg": ("fg_estimate", "FG", 3),
+    "abv": ("abv_percent_estimate", "ABV", 1),
+    "ibu": ("ibu_estimate", "IBU", 0),
+    "srm": ("color_srm_estimate", "SRM", 1),
 }
+# FG first and again after OG and ABV, which move it; ABV before the hops, which it also moves.
+FIT_ORDER = ("fg", "og", "fg", "abv", "fg", "ibu", "srm")
+# How far inside a style range a fitted number lands, as a share of the range.
+FIT_MARGIN = Decimal("0.05")
 BITTERING_MINUTES = 30
 COLOR_MALT_LOVIBOND = Decimal("10")
 MOREY_EXPONENT = Decimal("0.6859")
@@ -119,7 +126,7 @@ class _Recipe:
         if not colored:
             raise ValidationConflictError(
                 "There is no color malt to adjust. Add one of 10 L or more, such as Crystal 40, "
-                "then use the buttons"
+                "then use the slider"
             )
         if not pale:
             raise ValidationConflictError("There is no base malt to balance the color malt with")
@@ -135,79 +142,176 @@ class _Recipe:
         wanted = total * (target / srm) ** (1 / MOREY_EXPONENT) - total
         # wanted = (c - 1) * color_c + (b - 1) * color_b, and the points must cancel out.
         change = wanted / (color_c - color_b * points_c / points_b)
+        short = ""
+        if 1 + change < SMALLEST_SHARE:
+            change, short = SMALLEST_SHARE - 1, ". The color malts can't take it any lower"
         factor, base_factor = 1 + change, 1 - change * points_c / points_b
-        if factor < SMALLEST_SHARE or base_factor < SMALLEST_SHARE:
-            raise ValidationConflictError("The color malts can't move the color any further")
+        if base_factor < SMALLEST_SHARE:
+            raise ValidationConflictError("There is not enough base malt to go any darker")
         for i in colored:
             self.factors[i] = factor
         self.factors[base] = base_factor
         return (
             f"Color malts {_percent(factor)}, "
-            f"{self.lines[base][1].name} {_percent(base_factor)} to hold the OG"
+            f"{self.lines[base][1].name} {_percent(base_factor)} to hold the OG{short}"
         )
+
+
+class _Session:
+    """The recipe as the steps change it."""
+
+    def __init__(self, db: Session, user: User, command) -> None:
+        self.db, self.user = db, user
+        self.command = command.model_copy(
+            update={
+                "ingredients": [line.model_copy() for line in command.ingredients],
+                "apparent_attenuation": command.apparent_attenuation or DEFAULT_ATTENUATION,
+            }
+        )
+        self.changes: list[dict] = []
+        self.problems: list[str] = []
+        self.refresh()
+
+    def refresh(self) -> None:
+        self.view = preview(self.db, self.user, self.command)
+        if self.view["outputs"] is None:
+            raise ValidationConflictError(
+                self.view["message"] or "The recipe can't be calculated yet"
+            )
+
+    def now(self, metric: str) -> Decimal:
+        return Decimal(self.view["outputs"][METRICS[metric][0]])
+
+    def move(self, metric: str, target: Decimal) -> None:
+        before = self.now(metric)
+        recipe = _Recipe(self.db, self.user, self.command)
+        notes = self._fg(target) if metric == "fg" else self._amounts(recipe, metric, target)
+        for line, factor in zip(self.command.ingredients, recipe.factors, strict=True):
+            if factor != 1:
+                line.amount = max(
+                    (line.amount * factor).quantize(Decimal("0.0001")), Decimal("0.0001")
+                )
+        self.refresh()
+        self.changes.append(
+            {
+                "metric": metric,
+                "before": str(before),
+                "after": str(self.now(metric)),
+                "explanation": ". ".join(note for note in notes if note),
+            }
+        )
+
+    def _amounts(self, recipe: _Recipe, metric: str, target: Decimal) -> list[str | None]:
+        og, ibu, now = self.now("og"), self.now("ibu"), self.now(metric)
+        if now <= 0:
+            raise ValidationConflictError(
+                "Add a boil or whirlpool hop first"
+                if metric == "ibu"
+                else f"There is no {METRICS[metric][1]} to adjust yet"
+            )
+        if metric == "ibu":
+            return [recipe.set_ibu(target, og)]
+        if metric == "srm":
+            return [recipe.set_color(now, target)]
+        # OG and ABV are both proportional to the gravity points.
+        factor = (target - 1) / (og - 1) if metric == "og" else target / now
+        held = recipe.set_ibu(ibu, 1 + (og - 1) * factor)
+        return [recipe.scale_grain(factor), f"{held} to hold {ibu:.0f} IBU" if held else None]
+
+    def _fg(self, target: Decimal) -> list[str | None]:
+        og, attenuation = self.now("og"), self.command.apparent_attenuation
+        if self.command.mash_temperature_c is None:
+            raise ValidationConflictError("Set a mash temperature first; it is what moves the FG")
+        mash_f = self.command.mash_temperature_c * Decimal("1.8") + 32
+        new_f = mash_f + (attenuation - 1 + (target - 1) / (og - 1)) / ATTENUATION_PER_F
+        # A mash already outside the span may move back in, never further out.
+        allowed = min(max(new_f, min(MASH_F[0], mash_f)), max(MASH_F[1], mash_f))
+        short = None
+        if allowed != new_f:
+            short = (
+                f"{allowed:.0f} F is as far as the mash goes; for more, pick a yeast with a "
+                "different attenuation"
+            )
+            if abs(allowed - mash_f) < Decimal("0.05"):
+                raise ValidationConflictError(f"The mash is at {mash_f:.0f} F. {short}")
+        new = attenuation - (allowed - mash_f) * ATTENUATION_PER_F
+        if not Decimal("0.3") <= new <= 1:
+            raise ValidationConflictError("That is outside what a yeast can do")
+        self.command.apparent_attenuation = new.quantize(Decimal("0.0001"))
+        self.command.mash_temperature_c = ((allowed - 32) / Decimal("1.8")).quantize(
+            Decimal("0.01")
+        )
+        return [
+            f"Mash {mash_f:.0f} to {allowed:.0f} F, expected attenuation "
+            f"{attenuation * 100:.0f} to {new * 100:.0f}%. Grain and hops unchanged",
+            short,
+        ]
+
+    def fit(self, style_name: str) -> None:
+        self.command.style_name = style_name
+        self.refresh()
+        if self.view["style"] is None:
+            raise ValidationConflictError(f"No BJCP ranges for style '{style_name}'")
+        moved, blocked = len(self.changes), {}
+        for metric in FIT_ORDER:
+            target = self._inside(metric)
+            if target is None:
+                continue
+            if metric == "abv":
+                # ABV moves the OG with it, so stop where the OG would leave its own range.
+                og = self.now("og")
+                low, high = self._range("og") or (Decimal("1"), Decimal("1.2"))
+                points = (og - 1) * target / self.now("abv")
+                points = min(max(points, low - 1), high - 1)
+                target = self.now("abv") * points / (og - 1)
+            try:
+                self.move(metric, target)
+            except ValidationConflictError as error:
+                blocked[metric] = error.message
+        explained = {change["metric"] for change in self.changes[moved:]}
+        for metric, (_output, label, places) in METRICS.items():
+            if self._inside(metric) is not None:
+                problem = f"{label} is still outside the style at {round(self.now(metric), places)}"
+                if metric in blocked and metric not in explained:
+                    problem += f". {blocked[metric]}"
+                self.problems.append(problem)
+
+    def _range(self, metric: str) -> tuple[Decimal, Decimal] | None:
+        low, high = self.view["style"]["ranges"][metric]
+        return None if low is None or high is None else (Decimal(low), Decimal(high))
+
+    def _inside(self, metric: str) -> Decimal | None:
+        """Where a number outside its range should go; None when it is fine as it is."""
+        limits = self._range(metric)
+        if limits is None:
+            return None
+        low, high = limits
+        margin = (high - low) * FIT_MARGIN
+        now = self.now(metric)
+        return low + margin if now < low else high - margin if now > high else None
 
 
 def adjust(db: Session, user: User, command) -> dict:
-    """New amounts, one per ingredient line (null = unchanged), after one press."""
-    before = preview(db, user, command)
-    outputs = before["outputs"]
-    if outputs is None:
-        raise ValidationConflictError(before["message"] or "The recipe can't be calculated yet")
-    output, places, step = STEPS[command.metric]
-    now = Decimal(outputs[output])
-    target = round(now, places) + (step if command.direction == "up" else -step)
-    og, ibu = Decimal(outputs["og"]), Decimal(outputs["ibu_estimate"])
-    attenuation = command.apparent_attenuation or DEFAULT_ATTENUATION
-    mash_c = command.mash_temperature_c
-    recipe = _Recipe(db, user, command)
-    notes: list[str | None] = []
-
-    if command.metric in ("og", "abv"):
-        # Both are proportional to the gravity points.
-        factor = (target - 1) / (og - 1) if command.metric == "og" else target / now
-        if factor <= 0:
-            raise ValidationConflictError("It can't go any lower")
-        notes.append(recipe.scale_grain(factor))
-        held = recipe.set_ibu(ibu, 1 + (og - 1) * factor)
-        if held:
-            notes.append(f"{held} to hold {ibu:.0f} IBU")
-    elif command.metric == "ibu":
-        if ibu <= 0:
-            raise ValidationConflictError("Add a boil or whirlpool hop first")
-        if target <= 0:
-            raise ValidationConflictError("It can't go any lower")
-        notes.append(recipe.set_ibu(target, og))
-    elif command.metric == "srm":
-        if target <= 0 or now <= 0:
-            raise ValidationConflictError("It can't go any lower")
-        notes.append(recipe.set_color(now, target))
-    else:
-        new = 1 - (target - 1) / (og - 1)
-        if not Decimal("0.3") <= new <= 1:
-            raise ValidationConflictError("That is outside what a yeast can do")
-        if mash_c is None:
-            raise ValidationConflictError("Set a mash temperature first; it is what moves the FG")
-        mash_f = mash_c * Decimal("1.8") + 32
-        new_f = mash_f + (attenuation - new) / ATTENUATION_PER_F
-        if (new_f < MASH_F[0] and new_f < mash_f) or (new_f > MASH_F[1] and new_f > mash_f):
-            raise ValidationConflictError(
-                f"The mash would be at {new_f:.0f} F, outside {MASH_F[0]}-{MASH_F[1]} F. "
-                "Pick a yeast with a different attenuation instead"
-            )
-        notes.append(
-            f"Mash {mash_f:.0f} to {new_f:.0f} F, expected attenuation "
-            f"{attenuation * 100:.0f} to {new * 100:.0f}%. Grain and hops unchanged"
-        )
-        attenuation, mash_c = new, ((new_f - 32) / Decimal("1.8")).quantize(Decimal("0.01"))
-
+    """The recipe after the steps: new amounts, one per line (null = unchanged), its new
+    numbers, and what each step did."""
+    session = _Session(db, user, command)
+    for step in command.steps:
+        session.problems = []  # only the latest fit's leftovers still matter
+        if step.metric == "fit":
+            session.fit(step.style)
+        else:
+            session.move(step.metric, step.value)
+    after = session.command
     return {
         "amounts": [
-            None
-            if factor == 1
-            else str(max((line.amount * factor).quantize(Decimal("0.0001")), Decimal("0.0001")))
-            for (line, _item), factor in zip(recipe.lines, recipe.factors, strict=True)
+            None if new.amount == old.amount else str(new.amount)
+            for old, new in zip(command.ingredients, after.ingredients, strict=True)
         ],
-        "apparent_attenuation": str(attenuation.quantize(Decimal("0.0001"))),
-        "mash_temperature_c": None if mash_c is None else str(mash_c),
-        "explanation": ". ".join(note for note in notes if note),
+        "apparent_attenuation": str(after.apparent_attenuation),
+        "mash_temperature_c": None
+        if after.mash_temperature_c is None
+        else str(after.mash_temperature_c),
+        "outputs": session.view["outputs"],
+        "changes": session.changes,
+        "problems": list(dict.fromkeys(session.problems)),
     }

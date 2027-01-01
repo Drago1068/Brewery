@@ -92,14 +92,6 @@ export function rangeMark(value: number | undefined, range: [string | null, stri
   };
 }
 
-export function formatRange(metric: string, range: [string | null, string | null] | undefined): string {
-  const low = num(range?.[0]);
-  const high = num(range?.[1]);
-  if (low === undefined || high === undefined) return "";
-  const f = (n: number) => (metric === "og" || metric === "fg" ? n.toFixed(3) : trim(n));
-  return `${f(low)}–${f(high)}`;
-}
-
 /** The rows that are complete enough to calculate, with their row keys in the same order. */
 export function previewLines(lines: EditLine[]): { ingredients: object[]; keys: string[] } {
   const ingredients: object[] = [];

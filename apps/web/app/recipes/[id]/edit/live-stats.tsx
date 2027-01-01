@@ -1,25 +1,17 @@
 "use client";
 
 import { InfoTip } from "@/app/components/info-tip";
-import { SrmSwatch } from "@/app/components/srm-swatch";
-import { formatRange, rangeMark, type Preview } from "@/lib/recipeDesign";
-import { METRIC_LABEL, STEP_LABEL, type AdjustMetric, type Direction } from "@/lib/recipeAdjust";
+import { StyleSlider } from "@/app/recipes/[id]/style-slider";
+import { ADJUST_METRICS, justFitted, outsideStyle, type Step } from "@/lib/recipeAdjust";
+import type { Preview } from "@/lib/recipeDesign";
 import type { UnitSystem } from "@/lib/settings";
-
-const METRICS = [
-  { key: "og", output: "og", label: "OG", places: 3, info: "og" },
-  { key: "fg", output: "fg_estimate", label: "FG", places: 3, info: "fg" },
-  { key: "abv", output: "abv_percent_estimate", label: "ABV %", places: 1, info: "abv" },
-  { key: "ibu", output: "ibu_estimate", label: "IBU", places: 0, info: "ibu" },
-  { key: "srm", output: "color_srm_estimate", label: "SRM", places: 1, info: "srm" },
-] as const;
 
 const LITERS_PER_GAL = 3.785411784;
 
-/** BeerSmith's live vitals: each number on its style range bar, updated as you edit. */
-export function LiveStats({ preview, units, busy, adjusting, onAdjust }: { preview?: Preview; units: UnitSystem; busy: boolean; adjusting: boolean; onAdjust: (metric: AdjustMetric, direction: Direction) => void }) {
+/** BeerSmith's live vitals: each number on its style range, updated as you edit, with a slider to change it. */
+export function LiveStats({ preview, units, busy, adjusting, lastMove, onMove }: { preview?: Preview; units: UnitSystem; busy: boolean; adjusting: boolean; lastMove?: Step; onMove: (step: Step) => Promise<void> }) {
   const outputs = preview?.outputs;
-  const ranges = preview?.style?.ranges;
+  const style = preview?.style;
   const volume = (key: string) => {
     const liters = Number(outputs?.[key]);
     if (!outputs?.[key] || !Number.isFinite(liters)) return "–";
@@ -28,30 +20,9 @@ export function LiveStats({ preview, units, busy, adjusting, onAdjust }: { previ
   return (
     <section className={busy ? "live-stats updating" : "live-stats"} aria-label="Recipe numbers" aria-live="polite">
       <div className="live-grid">
-        {METRICS.map((metric) => {
-          const raw = outputs?.[metric.output];
-          const value = raw === null || raw === undefined ? undefined : Number(raw);
-          const mark = rangeMark(value, ranges?.[metric.key]);
-          return (
-            <div key={metric.key} className={`live-metric ${mark.status}`}>
-              <span>{metric.label}<InfoTip topic={metric.info} label={metric.label} /></span>
-              <strong>
-                {value === undefined ? "–" : value.toFixed(metric.places)}
-                {metric.key === "srm" && value !== undefined && <SrmSwatch srm={value} size={16} />}
-              </strong>
-              {mark.status !== "none" && (
-                <div className="range-bar" title={`Style ${formatRange(metric.key, ranges?.[metric.key])}`}>
-                  <i className="range-band" style={{ left: `${mark.left}%`, width: `${mark.width}%` }} />
-                  <i className="range-marker" style={{ left: `${mark.marker}%` }} />
-                </div>
-              )}
-              {ranges && <small>{formatRange(metric.key, ranges[metric.key])}</small>}
-              <div className="adjust-buttons">
-                <button type="button" aria-label={`Lower ${METRIC_LABEL[metric.key]} by ${STEP_LABEL[metric.key]}`} disabled={adjusting || value === undefined} onClick={() => onAdjust(metric.key, "down")}>−</button>
-                <button type="button" aria-label={`Raise ${METRIC_LABEL[metric.key]} by ${STEP_LABEL[metric.key]}`} disabled={adjusting || value === undefined} onClick={() => onAdjust(metric.key, "up")}>+</button>
-              </div>
-            </div>
-          );
+        {ADJUST_METRICS.map(({ key, output }) => {
+          const raw = outputs?.[output];
+          return <StyleSlider key={key} metric={key} value={raw ? Number(raw) : undefined} range={preview?.style?.ranges[key]} unit="sg" busy={adjusting} onMove={(value) => onMove({ metric: key, value })} />;
         })}
         <div className="live-metric">
           <span>BU:GU<InfoTip topic="bugu" label="BU:GU" /></span>
@@ -59,6 +30,7 @@ export function LiveStats({ preview, units, busy, adjusting, onAdjust }: { previ
           <small>Pre-boil {volume("pre_boil_liters")}</small>
         </div>
       </div>
+      {style && !justFitted(lastMove, style.name) && outsideStyle(outputs, style.ranges) && <button type="button" className="tool-button live-fit" disabled={adjusting} onClick={() => void onMove({ metric: "fit", style: style.name })}>{adjusting ? "Working…" : `Fit recipe to ${style.name}`}</button>}
       <p className="small muted live-note">
         {preview?.message
           ? preview.message

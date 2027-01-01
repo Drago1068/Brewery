@@ -43,5 +43,5 @@ test("a recipe can be judged as another style, and the review answers questions"
   await expect(page.getByText("Softer, more juicy.")).toBeVisible();
   await expect(page.getByLabel("Your question")).toHaveValue("");
   await page.getByRole("link", { name: "Edit the recipe as Hazy IPA" }).click();
-  await expect(page.getByLabel("Style", { exact: false }).first()).toHaveValue("Hazy IPA");
+  await expect(page.getByRole("combobox", { name: "Style" })).toHaveValue("Hazy IPA");
 });

@@ -50,27 +50,36 @@ def _numbers(client, body):
     return {key: Decimal(outputs[key]) for key in outputs if outputs[key] is not None}
 
 
-def _press(client, body, metric, direction):
-    response = client.post(f"{API}/adjust", json={**body, "metric": metric, "direction": direction})
+def _post(client, body, *steps):
+    return client.post(f"{API}/adjust", json={**body, "steps": list(steps)})
+
+
+def _move(client, body, *steps):
+    """The answer, and the numbers a preview of the new recipe gives: they must agree."""
+    response = _post(client, body, *steps)
     assert response.status_code == 200, response.text
     result = response.json()
     lines = [
         {**line, "amount": amount or line["amount"]}
         for line, amount in zip(body["ingredients"], result["amounts"], strict=True)
     ]
-    after = {**body, "ingredients": lines, "apparent_attenuation": result["apparent_attenuation"]}
-    return result, _numbers(client, after)
+    after = _numbers(
+        client,
+        {**body, "ingredients": lines, "apparent_attenuation": result["apparent_attenuation"]},
+    )
+    assert after == {k: Decimal(v) for k, v in result["outputs"].items() if v is not None}
+    return result, after
 
 
 def _near(value, expected, within="0.0002"):
     return abs(value - Decimal(expected)) <= Decimal(within)
 
 
-@pytest.mark.parametrize("direction,sign", [("up", 1), ("down", -1)])
-def test_og_scales_all_grain_and_holds_ibu(authenticated_client, body, direction, sign):
+@pytest.mark.parametrize("target", ["1.080", "1.060"])
+def test_og_scales_all_grain_and_holds_ibu(authenticated_client, body, target):
     before = _numbers(authenticated_client, body)
-    result, after = _press(authenticated_client, body, "og", direction)
-    assert _near(after["og"], round(before["og"], 3) + sign * Decimal("0.002"))
+    result, after = _move(authenticated_client, body, {"metric": "og", "value": target})
+    assert _near(after["og"], target)
     assert _near(after["ibu_estimate"], before["ibu_estimate"], "0.05")
     malt, crystal, bittering, whirlpool, dry, yeast = result["amounts"]
     assert _near(Decimal(malt) / Decimal(crystal), 20, "0.001")
@@ -78,57 +87,82 @@ def test_og_scales_all_grain_and_holds_ibu(authenticated_client, body, direction
     assert whirlpool is dry is yeast is None
 
 
-def test_abv_moves_by_its_step(authenticated_client, body):
-    before = _numbers(authenticated_client, body)
-    _result, after = _press(authenticated_client, body, "abv", "up")
-    wanted = round(before["abv_percent_estimate"], 1) + Decimal("0.2")
-    assert _near(after["abv_percent_estimate"], wanted, "0.002")
-
-
 def test_ibu_moves_only_the_bittering_hop(authenticated_client, body):
     before = _numbers(authenticated_client, body)
-    result, after = _press(authenticated_client, body, "ibu", "up")
-    assert _near(after["ibu_estimate"], round(before["ibu_estimate"]) + 2, "0.01")
+    result, after = _move(authenticated_client, body, {"metric": "ibu", "value": "50"})
+    assert _near(after["ibu_estimate"], 50, "0.01")
     assert after["og"] == before["og"]
     assert [amount is not None for amount in result["amounts"]] == [0, 0, 1, 0, 0, 0]
 
     # With only late hops left, those move; dry hops never do.
     body["ingredients"].pop(2)
-    result, _after = _press(authenticated_client, body, "ibu", "down")
+    result, _after = _move(authenticated_client, body, {"metric": "ibu", "value": "3"})
     assert [amount is not None for amount in result["amounts"]] == [0, 0, 1, 0, 0]
 
 
 def test_color_swaps_color_malt_for_base_malt_at_the_same_og(authenticated_client, body):
     before = _numbers(authenticated_client, body)
-    result, after = _press(authenticated_client, body, "srm", "up")
-    wanted = round(before["color_srm_estimate"], 1) + Decimal("0.5")
-    assert _near(after["color_srm_estimate"], wanted, "0.002")
+    result, after = _move(authenticated_client, body, {"metric": "srm", "value": "12"})
+    assert _near(after["color_srm_estimate"], 12, "0.002")
     assert _near(after["og"], before["og"], "0.000001")
     assert Decimal(result["amounts"][0]) < 6000
     assert Decimal(result["amounts"][1]) > 300
 
+    # Base malt has color too, so a very pale target stops short and says so.
+    result, after = _move(authenticated_client, body, {"metric": "srm", "value": "2"})
+    assert after["color_srm_estimate"] > 2
+    assert "can't take it any lower" in result["changes"][0]["explanation"]
+
     body["ingredients"].pop(1)
-    response = authenticated_client.post(
-        f"{API}/adjust", json={**body, "metric": "srm", "direction": "up"}
-    )
+    response = _post(authenticated_client, body, {"metric": "srm", "value": "12"})
     assert response.status_code == 422
     assert "no color malt" in response.json()["detail"]
 
 
-def test_fg_moves_the_mash_and_attenuation_not_the_grain(authenticated_client, body):
+def test_fg_moves_the_mash_and_attenuation_within_the_mash_range(authenticated_client, body):
     before = _numbers(authenticated_client, body)
-    result, after = _press(authenticated_client, body, "fg", "down")
-    assert _near(after["fg_estimate"], round(before["fg_estimate"], 3) - Decimal("0.001"))
+    target = before["fg_estimate"] - Decimal("0.001")
+    result, after = _move(authenticated_client, body, {"metric": "fg", "value": str(target)})
+    assert _near(after["fg_estimate"], target)
     assert after["og"] == before["og"]
     assert set(result["amounts"]) == {None}
     assert Decimal("64") < Decimal(result["mash_temperature_c"]) < Decimal("66.67")
 
-    for change, words in (
-        ({"mash_temperature_c": "64.5"}, "outside 148-158 F"),
-        ({"mash_temperature_c": None}, "Set a mash temperature"),
-    ):
-        response = authenticated_client.post(
-            f"{API}/adjust", json={**body, **change, "metric": "fg", "direction": "down"}
-        )
+    low = {"metric": "fg", "value": "1.002"}
+    result, _after = _move(authenticated_client, body, low)
+    assert _near(Decimal(result["mash_temperature_c"]), "64.44", "0.01")  # 148 F
+    assert "as far as the mash goes" in result["changes"][0]["explanation"]
+    for mash, words in (("64.44", "The mash is at 148 F"), (None, "Set a mash temperature")):
+        response = _post(authenticated_client, {**body, "mash_temperature_c": mash}, low)
         assert response.status_code == 422
         assert words in response.json()["detail"]
+
+
+def test_steps_run_in_order(authenticated_client, body):
+    steps = [{"metric": "abv", "value": "6"}, {"metric": "ibu", "value": "40"}]
+    result, after = _move(authenticated_client, body, *steps)
+    assert _near(after["abv_percent_estimate"], 6, "0.002")
+    assert _near(after["ibu_estimate"], 40, "0.01")
+    assert [change["metric"] for change in result["changes"]] == ["abv", "ibu"]
+
+
+def test_fit_moves_only_what_is_outside_the_style(authenticated_client, body):
+    before = _numbers(authenticated_client, body)
+    assert before["ibu_estimate"] < 60  # Double IPA starts at 60
+    fit = {"metric": "fit", "style": "Double IPA"}
+    result, after = _move(authenticated_client, body, fit)
+    assert 60 < after["ibu_estimate"] < 100
+    assert Decimal("1.065") < after["og"] < Decimal("1.085")
+    assert result["problems"] == []
+    moved = {change["metric"] for change in result["changes"]}
+    assert "ibu" in moved
+
+    # Fitting what already fits changes nothing.
+    again, _after = _move(authenticated_client, body, fit, fit)
+    assert again["changes"] == result["changes"]
+
+    body["ingredients"].pop(1)
+    result, _after = _move(authenticated_client, body, {"metric": "fit", "style": "Irish Stout"})
+    assert any("SRM" in p and "no color malt" in p for p in result["problems"])
+    unknown = _post(authenticated_client, body, {"metric": "fit", "style": "Martian Ale"})
+    assert unknown.status_code == 422

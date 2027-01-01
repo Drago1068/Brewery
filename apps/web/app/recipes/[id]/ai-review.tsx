@@ -4,12 +4,12 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 
 import { InfoTip } from "@/app/components/info-tip";
-import { reviewLabel, styleRows, type Review, type ReviewMessage, type Suggestion } from "@/lib/aiReview";
+import { reviewLabel, styleRows, type Review, type ReviewMessage, type StyleName, type Suggestion } from "@/lib/aiReview";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { GravityUnit } from "@/lib/gravity";
 import { statusLabel, type Checks } from "@/lib/recipe";
 
-type StyleName = { name: string; code: string; category: string };
+import { StyleOptions } from "./style-slider";
 
 function Suggestions({ items }: { items: Suggestion[] }) {
   return (
@@ -43,7 +43,7 @@ function StylePreview({ own, asked, unit }: { own: Checks; asked: Checks; unit: 
         <thead><tr><th scope="col"></th><th scope="col">Recipe</th>{other && <th scope="col">{own.style?.name ?? "Own style"}</th>}<th scope="col">{asked.style.name}</th><th scope="col"><span className="sr-only">Result</span></th></tr></thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.key}><th scope="row">{row.label}</th><td><strong>{row.value}</strong></td>{other && <td>{row.own}</td>}<td>{row.asked}</td><td className={`check-row-status ${row.status}`}>{statusLabel(row.status)}</td></tr>
+            <tr key={row.key}><th scope="row">{row.label}</th><td><strong>{row.value}</strong></td>{other && <td>{row.own}</td>}<td>{row.asked}{row.mark.status !== "none" && <div className="range-bar" aria-hidden="true"><i className="range-band" style={{ left: `${row.mark.left}%`, width: `${row.mark.width}%` }} /><i className="range-marker" style={{ left: `${row.mark.marker}%` }} /></div>}</td><td className={`check-row-status ${row.status}`}>{statusLabel(row.status)}</td></tr>
           ))}
         </tbody>
       </table>
@@ -152,7 +152,6 @@ export function AiReview({ versionId, ownStyle, ownChecks, gravityUnit }: { vers
   const reviewed = reviews.some((item) => (item.what_if_style ?? "") === style);
   const action = style ? `Review as ${style}` : reviewed ? "Review again" : "Ask for a review";
   const others = styles.filter((item) => item.name.toLowerCase() !== ownStyle?.toLowerCase());
-  const categories = [...new Set(others.map((item) => item.category))];
   return (
     <section className="card" aria-labelledby="ai-review-heading">
       <div className="section-heading">
@@ -162,11 +161,7 @@ export function AiReview({ versionId, ownStyle, ownChecks, gravityUnit }: { vers
         <label>Judge it as
           <select value={style} disabled={busy} onChange={(event) => { setStyle(event.target.value); setStyleChecks(undefined); setError(""); }}>
             <option value="">{ownStyle ? `${ownStyle} (this recipe)` : "This recipe, no style set"}</option>
-            {categories.map((category) => (
-              <optgroup key={category} label={category}>
-                {others.filter((item) => item.category === category).map((item) => <option key={item.code + item.name} value={item.name}>{item.name}</option>)}
-              </optgroup>
-            ))}
+            <StyleOptions styles={others} />
           </select>
         </label>
         <button className="primary" onClick={ask} disabled={busy}>{busy ? "Reviewing… (can take a few minutes)" : action}</button>

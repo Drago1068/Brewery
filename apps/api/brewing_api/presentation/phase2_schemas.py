@@ -384,12 +384,29 @@ class RecipePreviewRequest(BaseModel):
     ingredients: list[RecipeIngredientInput] = Field(default_factory=list, max_length=80)
 
 
-class RecipeAdjustRequest(RecipePreviewRequest):
-    """One press of plus or minus on a recipe number."""
+class AdjustStep(BaseModel):
+    """One slider moved to a new value, or the whole recipe fitted to a style."""
 
-    metric: Literal["og", "fg", "abv", "ibu", "srm"]
-    direction: Literal["up", "down"]
-    # The main mash rest; the FG buttons move it.
+    metric: Literal["og", "fg", "abv", "ibu", "srm", "fit"]
+    value: Decimal | None = Field(default=None, gt=0, le=300)
+    style: str | None = Field(default=None, max_length=160)
+
+    @model_validator(mode="after")
+    def check(self):
+        if self.metric == "fit" and not self.style:
+            raise ValueError("Pick a style to fit the recipe to")
+        if self.metric != "fit" and self.value is None:
+            raise ValueError("A slider needs a value")
+        if self.metric in ("og", "fg") and not Decimal("1") < self.value <= Decimal("1.2"):
+            raise ValueError("Gravity must be between 1.000 and 1.200")
+        return self
+
+
+class RecipeAdjustRequest(RecipePreviewRequest):
+    """Unsaved recipe state and the slider moves to make on it, in order."""
+
+    steps: list[AdjustStep] = Field(min_length=1, max_length=40)
+    # The main mash rest; the FG slider moves it.
     mash_temperature_c: Decimal | None = Field(default=None, ge=0, le=100)
 
 

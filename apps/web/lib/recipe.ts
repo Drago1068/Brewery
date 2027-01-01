@@ -25,6 +25,7 @@ export type RecipeDesign = {
   version_number: number;
   name: string;
   style_name?: string | null;
+  boil_duration_minutes?: number | null;
   batch_size_liters: string;
   calculations: Record<string, string>;
   ingredients: DesignLine[];
