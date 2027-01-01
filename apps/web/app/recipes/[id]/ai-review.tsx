@@ -4,12 +4,12 @@ import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 
 import { InfoTip } from "@/app/components/info-tip";
-import { reviewLabel, styleRows, type Review, type ReviewMessage, type Suggestion } from "@/lib/aiReview";
+import { reviewLabel, styleRows, type Review, type ReviewMessage, type StyleName, type Suggestion } from "@/lib/aiReview";
 import { ApiError, apiFetch } from "@/lib/api";
 import type { GravityUnit } from "@/lib/gravity";
 import { statusLabel, type Checks } from "@/lib/recipe";
 
-type StyleName = { name: string; code: string; category: string };
+import { StyleOptions } from "./style-slider";
 
 function Suggestions({ items }: { items: Suggestion[] }) {
   return (
@@ -29,18 +29,21 @@ function Points({ title, items }: { title: string; items: string[] }) {
   return <><h3>{title}</h3><ul>{items.map((item) => <li key={item}>{item}</li>)}</ul></>;
 }
 
-/** The recipe's numbers against another style, from the app's own checks: instant and free. */
+/** The recipe's numbers against the BJCP style it is judged as, and its own style when that is
+ * another one. From the app's own checks: instant and free. */
 function StylePreview({ own, asked, unit }: { own: Checks; asked: Checks; unit: GravityUnit }) {
   const rows = styleRows(own, asked, unit);
+  const other = own !== asked;
+  if (!asked.style) return <p className="muted small">This recipe has no BJCP style to compare with. Pick one above, or set it in Edit.</p>;
   if (!rows.length) return <p className="muted small">This recipe has no calculated numbers to compare yet.</p>;
   return (
     <div className="style-preview">
       <table>
-        <caption>Your numbers as {asked.style?.name}</caption>
-        <thead><tr><th scope="col"></th><th scope="col">Recipe</th><th scope="col">{own.style?.name ?? "Own style"}</th><th scope="col">{asked.style?.name}</th><th scope="col"><span className="sr-only">Result</span></th></tr></thead>
+        <caption>Your numbers as {asked.style.name} <small>{asked.style.guide} {asked.style.code}</small></caption>
+        <thead><tr><th scope="col"></th><th scope="col">Recipe</th>{other && <th scope="col">{own.style?.name ?? "Own style"}</th>}<th scope="col">{asked.style.name}</th><th scope="col"><span className="sr-only">Result</span></th></tr></thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.key}><th scope="row">{row.label}</th><td><strong>{row.value}</strong></td><td>{row.own}</td><td>{row.asked}</td><td className={`check-row-status ${row.status}`}>{statusLabel(row.status)}</td></tr>
+            <tr key={row.key}><th scope="row">{row.label}</th><td><strong>{row.value}</strong></td>{other && <td>{row.own}</td>}<td>{row.asked}{row.mark.status !== "none" && <div className="range-bar" aria-hidden="true"><i className="range-band" style={{ left: `${row.mark.left}%`, width: `${row.mark.width}%` }} /><i className="range-marker" style={{ left: `${row.mark.marker}%` }} /></div>}</td><td className={`check-row-status ${row.status}`}>{statusLabel(row.status)}</td></tr>
           ))}
         </tbody>
       </table>
@@ -102,7 +105,10 @@ export function AiReview({ versionId, ownStyle, ownChecks, gravityUnit }: { vers
 
   useEffect(() => {
     apiFetch<Review[]>(`/recipe-versions/${versionId}/ai-reviews`)
-      .then(setReviews)
+      .then((loaded) => {
+        setReviews(loaded);
+        setStyle((picked) => picked || (loaded[0]?.what_if_style ?? ""));
+      })
       .catch((cause: Error) => setError(cause.message));
     apiFetch<StyleName[]>("/styles").then(setStyles).catch(() => undefined);
   }, [versionId]);
@@ -130,6 +136,14 @@ export function AiReview({ versionId, ownStyle, ownChecks, gravityUnit }: { vers
     }
   }
 
+  // The numbers on top follow the review that is showing.
+  function show(id: string) {
+    const picked = reviews.find((item) => item.id === id)?.what_if_style ?? "";
+    setShownId(id);
+    if (picked !== style) setStyleChecks(undefined);
+    setStyle(picked);
+  }
+
   function addMessage(reviewId: string, message: ReviewMessage) {
     setReviews((current) => current.map((item) => (item.id === reviewId ? { ...item, messages: [...item.messages, message] } : item)));
   }
@@ -138,7 +152,6 @@ export function AiReview({ versionId, ownStyle, ownChecks, gravityUnit }: { vers
   const reviewed = reviews.some((item) => (item.what_if_style ?? "") === style);
   const action = style ? `Review as ${style}` : reviewed ? "Review again" : "Ask for a review";
   const others = styles.filter((item) => item.name.toLowerCase() !== ownStyle?.toLowerCase());
-  const categories = [...new Set(others.map((item) => item.category))];
   return (
     <section className="card" aria-labelledby="ai-review-heading">
       <div className="section-heading">
@@ -148,23 +161,20 @@ export function AiReview({ versionId, ownStyle, ownChecks, gravityUnit }: { vers
         <label>Judge it as
           <select value={style} disabled={busy} onChange={(event) => { setStyle(event.target.value); setStyleChecks(undefined); setError(""); }}>
             <option value="">{ownStyle ? `${ownStyle} (this recipe)` : "This recipe, no style set"}</option>
-            {categories.map((category) => (
-              <optgroup key={category} label={category}>
-                {others.filter((item) => item.category === category).map((item) => <option key={item.code + item.name} value={item.name}>{item.name}</option>)}
-              </optgroup>
-            ))}
+            <StyleOptions styles={others} />
           </select>
         </label>
         <button className="primary" onClick={ask} disabled={busy}>{busy ? "Reviewing… (can take a few minutes)" : action}</button>
       </div>
-      {style && styleChecks?.style && <StylePreview own={ownChecks} asked={styleChecks} unit={gravityUnit} />}
+      {!style && <StylePreview own={ownChecks} asked={ownChecks} unit={gravityUnit} />}
+      {style && styleChecks && <StylePreview own={ownChecks} asked={styleChecks} unit={gravityUnit} />}
       {error && <p className="field-error" role="alert">{error}</p>}
       {!review && !error && <p className="muted">The review reads the numbers, checks, taste target and every tasting of this version, and suggests up to five changes for the next one. Pick another style above to see how the feedback would change.</p>}
       {review && (
         <div className="ai-review">
           {reviews.length > 1 && (
             <label className="review-pick">Showing
-              <select value={review.id} onChange={(event) => setShownId(event.target.value)}>
+              <select value={review.id} onChange={(event) => show(event.target.value)}>
                 {reviews.map((item) => <option key={item.id} value={item.id}>{reviewLabel(item, ownStyle)}</option>)}
               </select>
             </label>

@@ -240,16 +240,23 @@ def _recalculate(db: Session, user: User, version: RecipeVersion, lines: list[Re
 
 def save_new_version(db: Session, user: User, version_id: uuid.UUID, command) -> RecipeVersion:
     """Edit = a new version built from ``version_id`` with the changes applied.
-    The source version is never changed."""
+    The source version is never changed. With ``new_recipe_name`` the result is version 1
+    of a separate recipe, and the source recipe stays as it is."""
     source = get_owned_version(db, user, version_id)
     recipe = db.get(Recipe, source.recipe_id)
+    new_name = (command.new_recipe_name or "").strip()
+    if new_name:
+        recipe = Recipe(owner_id=user.id, name=new_name)
+        db.add(recipe)
+        db.flush()
     latest = db.scalar(
         select(func.max(RecipeVersion.version_number)).where(RecipeVersion.recipe_id == recipe.id)
     )
     version = _new_version_row(source, recipe.id, (latest or 0) + 1)
-    version.source_record = source.source_record  # same recipe: keep its import link
+    if not new_name:
+        version.source_record = source.source_record  # same recipe: keep its import link
     version.change_note = command.change_note.strip()
-    if command.name and command.name.strip() != recipe.name:
+    if not new_name and command.name and command.name.strip() != recipe.name:
         recipe.name = command.name.strip()[:160]
     for field in ("style_name", "batch_size_liters", "boil_duration_minutes", "notes"):
         if field in command.model_fields_set:

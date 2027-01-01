@@ -844,3 +844,36 @@ h1 .info-tip, h2 .info-tip { vertical-align:middle; }
 .review-chat textarea { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--ink); font:inherit; line-height:1.5; resize:vertical; }
 .review-exchange { margin-bottom:16px; }.review-question { width:fit-content; max-width:88%; margin:0 0 8px auto; padding:8px 12px; border-radius:12px; background:var(--surface-2); white-space:pre-wrap; overflow-wrap:anywhere; }.review-answer { margin:0 0 8px; white-space:pre-wrap; }
 .ai-review .review-edit { margin-top:14px; }
+.style-preview caption small { color:var(--muted); font-weight:600; }
+.style-preview .range-bar { min-width:72px; margin:5px 0 2px; }
+
+/* Style slider: a native range input over a rail that shows the BJCP range */
+.style-slider { --thumb:18px; min-width:0; }
+.style-slider>span { display:block; white-space:nowrap; color:var(--muted); font-size:.7rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; }
+.style-slider .info-tip { display:inline-flex; margin-left:4px; }.style-slider .info-pop { display:block; white-space:normal; text-transform:none; letter-spacing:0; font-size:.82rem; font-weight:400; color:var(--ink); }
+.style-slider>strong { display:flex; align-items:center; gap:6px; font-size:1.15rem; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.style-slider.ok>strong { color:var(--ok-ink); }.style-slider.low>strong,.style-slider.high>strong { color:var(--warn-ink); }
+.style-slider>small { display:block; color:var(--muted); font-size:.72rem; font-variant-numeric:tabular-nums; }.style-slider>small b { color:var(--warn-ink); }
+.slider-track { position:relative; height:30px; }
+.slider-rail { position:absolute; top:50%; left:calc(var(--thumb) / 2); right:calc(var(--thumb) / 2); height:8px; margin-top:-4px; border-radius:4px; background:var(--surface-2); box-shadow:0 0 0 1px var(--line); }
+.slider-rail i { position:absolute; top:0; bottom:0; background:var(--ok-bg); border-left:2px solid var(--ok-ink); border-right:2px solid var(--ok-ink); }
+.slider-track input[type=range] { position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; padding:0; border:0; background:none; appearance:none; -webkit-appearance:none; cursor:pointer; touch-action:pan-y; }
+.slider-track input[type=range]::-webkit-slider-runnable-track { background:none; }
+.slider-track input[type=range]::-moz-range-track { background:none; }
+.slider-track input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:var(--thumb); height:var(--thumb); border:3px solid var(--surface); border-radius:50%; background:var(--ink); box-shadow:0 0 0 1px var(--ink); }
+.slider-track input[type=range]::-moz-range-thumb { box-sizing:border-box; width:var(--thumb); height:var(--thumb); border:3px solid var(--surface); border-radius:50%; background:var(--ink); box-shadow:0 0 0 1px var(--ink); }
+.slider-track input[type=range]:disabled { cursor:default; }
+.vitals-note { margin:-4px 0 12px; }
+.recipe-facts .nowrap { white-space:nowrap; }.style-pick { display:inline-flex; align-items:center; gap:6px; font-weight:inherit; }.style-pick select { width:auto; max-width:230px; min-height:34px; padding:4px 8px; }
+
+/* What the sliders changed */
+.adjustments { margin-bottom:12px; }.adjustments p { margin:6px 0 0; }.adjust-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px 12px; }.adjust-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.save-as { display:flex; flex-wrap:wrap; align-items:end; gap:8px; margin-top:12px; padding-top:12px; border-top:1px solid var(--line); }.save-as label { flex:0 1 420px; min-width:220px; display:grid; gap:4px; }.save-as .primary { width:auto; }.save-as p { flex:1 0 100%; margin:0; }
+.ingredient-list .tuned { background:var(--ok-bg); }.ingredient-list .tuned .amt { color:var(--ok-ink); }.ingredient-list .use em { font-style:normal; font-weight:700; }
+.adjustments ul { list-style:none; margin:8px 0 0; padding:0; font-size:.88rem; font-variant-numeric:tabular-nums; }.adjustments li { display:flex; justify-content:space-between; gap:12px; padding:4px 0; border-top:1px solid var(--line); }
+@media (max-width:860px) {
+  .style-slider { --thumb:24px; }.slider-track { height:34px; }
+  .live-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px 10px; }.live-grid .info-tip { display:none; }.live-grid .style-slider>strong { font-size:1rem; }.live-grid .slider-track { height:30px; }
+}
+/* On a phone the sliders are too tall to stay on screen over the keyboard. */
+@media (max-width:620px) { .live-stats { position:static; }.vitals:has(.style-slider) { grid-template-columns:repeat(2,1fr); }.vitals:has(.style-slider) .unit-toggle { grid-column:span 1; }}

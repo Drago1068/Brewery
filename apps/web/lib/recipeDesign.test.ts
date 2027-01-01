@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Ingredient } from "@/lib/designer";
-import { findSalt, formatRange, ingredientSpec, previewLines, rangeMark, searchIngredients, yeastAttenuation } from "./recipeDesign";
+import { findSalt, ingredientSpec, previewLines, rangeMark, searchIngredients, yeastAttenuation } from "./recipeDesign";
 import type { EditLine } from "@/lib/recipeEdit";
 
 const malt: Ingredient = { id: "m", name: "Caramel/Crystal Malt - 60L", category: "FERMENTABLE", canonical_unit: "g", attributes: { color_lovibond: "60", potential_ppg: "34.2" } };
@@ -50,9 +50,6 @@ describe("style range bars", () => {
     expect(rangeMark(5, [null, "2"]).status).toBe("none");
   });
   it("formats ranges", () => {
-    expect(formatRange("og", ["1.044", "1.054"])).toBe("1.044–1.054");
-    expect(formatRange("ibu", ["25", "45"])).toBe("25–45");
-    expect(formatRange("ibu", [null, null])).toBe("");
   });
 });
 

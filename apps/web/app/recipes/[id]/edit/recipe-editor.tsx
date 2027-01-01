@@ -8,21 +8,24 @@ import { apiFetch } from "@/lib/api";
 import { USE_STAGES, type Ingredient } from "@/lib/designer";
 import { applyDraft, type BatchDiagnosis, type DraftChange } from "@/lib/diagnosis";
 import { ideaFromSearch, ideaNotes, ideaProcess, type IdeaSource, type NewIdea } from "@/lib/ideas";
-import { presetMash, MASH_PRESETS } from "@/lib/process";
+import { presetMash, tempInput, tempToC, MASH_PRESETS } from "@/lib/process";
 import { type RecipeDesign } from "@/lib/recipe";
 import { SALT_LIBRARY_NAME, findSalt, previewLines, yeastAttenuation, type Preview } from "@/lib/recipeDesign";
+import { amountChanges, applyAmounts, changeNotes, mainRest, type AdjustResult, type Move, type Step } from "@/lib/recipeAdjust";
 import { newEditLine, toDisplay, toEditLines, toPayloadLines, volumeToLiters, type EditLine } from "@/lib/recipeEdit";
+import type { StyleName } from "@/lib/aiReview";
 import { clientStorage, loadUnits } from "@/lib/settings";
 
 import { IngredientPicker } from "./ingredient-picker";
 import { LiveStats } from "./live-stats";
+import { MoveNotes } from "@/app/recipes/[id]/move-notes";
+import { StyleOptions } from "@/app/recipes/[id]/style-slider";
 import { InfoTip } from "@/app/components/info-tip";
 import { LearnCard } from "@/app/components/learn-card";
 
 import { ProcessEditor, draftPayload, toDraft, type ProcessDraft, type SaltPlan } from "./process-editor";
 
 type Equipment = { id: string; name: string; is_default: boolean; default_batch_liters: string };
-type StyleName = { name: string; code: string; category: string };
 type Design = RecipeDesign & { style_name: string | null; boil_duration_minutes: number | null; notes: string | null };
 
 const STAGE_LABEL: Record<string, string> = {
@@ -72,6 +75,9 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
   const [previewKeys, setPreviewKeys] = useState<string[]>([]);
   const [calculating, setCalculating] = useState(false);
   const previewRun = useRef(0);
+  const [moves, setMoves] = useState<Move[]>([]);
+  const [adjusting, setAdjusting] = useState(false);
+  const [adjustError, setAdjustError] = useState("");
 
   function changeProcess(key: string, next: Partial<ProcessDraft>) {
     setDraft((current) => (current ? { ...current, ...next } : current));
@@ -163,6 +169,60 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
     }, 350);
     return () => window.clearTimeout(timer);
   }, [design, lines, equipmentId, batch, boil, attenuation, style, units]);
+
+  /** A slider moved: the server works out the amounts, the rows show them. */
+  async function adjust(step: Step) {
+    const liters = volumeToLiters(batch, units);
+    const { ingredients, keys } = previewLines(lines);
+    const att = Number(attenuation);
+    if (!liters || !equipmentId) { setAdjustError("Set the equipment and batch size first."); return; }
+    const rest = draft ? mainRest(draft.mash, units === "metric") : -1;
+    setAdjusting(true);
+    setAdjustError("");
+    try {
+      const result = await apiFetch<AdjustResult>("/recipe-calculations/adjust", {
+        method: "POST",
+        body: JSON.stringify({
+          equipment_profile_id: equipmentId,
+          batch_size_liters: liters,
+          boil_duration_minutes: Number(boil) || 0,
+          apparent_attenuation: Number.isFinite(att) && att >= 30 && att <= 100 ? (att / 100).toFixed(3) : null,
+          source_version_id: design?.version_id || null,
+          ingredients,
+          mash_temperature_c: draft && rest >= 0 ? tempToC(draft.mash[rest].temp, units) : null,
+          steps: [step],
+        }),
+      });
+      const applied = applyAmounts(lines, keys, result.amounts);
+      const move: Move = { notes: changeNotes(result.changes, "sg"), amounts: applied.before, attenuation };
+      setLines(applied.lines);
+      setPreview((current) => (current ? { ...current, outputs: result.outputs } : current));
+      if (draft && rest >= 0 && result.changes.some((change) => change.metric === "fg")) {
+        move.mash = { index: rest, temp: draft.mash[rest].temp };
+        setAttenuation(String(Number((Number(result.apparent_attenuation) * 100).toFixed(1))));
+        setAttenuationTouched(true);
+        changeProcess("mash", { mash: draft.mash.map((step, index) => (index === rest ? { ...step, temp: tempInput(result.mash_temperature_c, units) } : step)) });
+      }
+      setMoves((current) => [...current, move]);
+    } catch (cause) {
+      setAdjustError((cause as Error).message);
+    } finally {
+      setAdjusting(false);
+    }
+  }
+
+  function undoAdjust() {
+    const last = moves[moves.length - 1];
+    if (!last) return;
+    setAdjustError("");
+    setLines((current) => current.map((line) => (line.key in last.amounts ? { ...line, amount: last.amounts[line.key] } : line)));
+    if (last.mash && draft) {
+      const { index, temp } = last.mash;
+      setAttenuation(last.attenuation);
+      changeProcess("mash", { mash: draft.mash.map((step, at) => (at === index ? { ...step, temp } : step)) });
+    }
+    setMoves(moves.slice(0, -1));
+  }
 
   function patch(key: string, change: Partial<EditLine>) {
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...change } : line)));
@@ -280,8 +340,10 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
           )}
           <div className="edit-fields">
             <label className="wide">Name<input name="name" defaultValue={design.name} maxLength={160} required placeholder={creating ? "e.g. House Pale Ale" : undefined} /></label>
-            <label className="wide"><span>Style <InfoTip topic="style" label="style" /></span><input name="style_name" list="bjcp-styles" value={style} onChange={(e) => setStyle(e.target.value)} maxLength={160} placeholder="Pick a BJCP style" /></label>
-            <datalist id="bjcp-styles">{styles.map((item) => <option key={item.name} value={item.name}>{item.code} · {item.category}</option>)}</datalist>
+            <label className="wide"><span>Style <InfoTip topic="style" label="style" /></span><select name="style_name" aria-label="Style" value={style} onChange={(e) => setStyle(e.target.value)}>
+              <option value="">No style</option>
+              <StyleOptions styles={styles} current={style} />
+            </select></label>
             <label className="wide"><span>Equipment <InfoTip topic="equipment" label="equipment" /></span>
               <select aria-label="Equipment profile" value={equipmentId} onChange={(e) => setEquipmentId(e.target.value)}>
                 {!equipmentId && <option value="">No equipment</option>}
@@ -294,7 +356,13 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
           </div>
         </div>
 
-        <LiveStats preview={preview} units={units} busy={calculating} />
+        <LiveStats preview={preview} units={units} busy={calculating} adjusting={adjusting} onMove={adjust} />
+        {adjustError && <p className="field-error" role="alert">{adjustError}</p>}
+        {moves.length > 0 && (
+          <MoveNotes title="Not saved yet" notes={moves[moves.length - 1].notes} changes={amountChanges(moves.map((move) => move.amounts), lines)} catalog={byId}>
+            <button type="button" className="tool-button" disabled={adjusting} onClick={undoAdjust}>Undo</button>
+          </MoveNotes>
+        )}
 
         <section className="card compact-card">
           <div className="edit-table" role="table" aria-label="Ingredients">

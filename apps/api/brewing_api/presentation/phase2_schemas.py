@@ -325,6 +325,8 @@ class RecipeNewVersionRequest(BaseModel):
     """Edit: the full ingredient list plus any changed fields; saved as a new version."""
 
     change_note: str = Field(min_length=1, max_length=500)
+    # Save as: a separate recipe with this name instead of the next version of this one.
+    new_recipe_name: str | None = Field(default=None, min_length=1, max_length=160)
     name: str | None = Field(default=None, min_length=1, max_length=160)
     style_name: str | None = Field(default=None, max_length=160)
     batch_size_liters: Decimal | None = Field(default=None, gt=0)
@@ -382,6 +384,27 @@ class RecipePreviewRequest(BaseModel):
     style_name: str | None = Field(default=None, max_length=160)
     source_version_id: uuid.UUID | None = None
     ingredients: list[RecipeIngredientInput] = Field(default_factory=list, max_length=80)
+
+
+class AdjustStep(BaseModel):
+    """One slider moved to a new value."""
+
+    metric: Literal["og", "fg", "abv", "ibu", "srm"]
+    value: Decimal = Field(gt=0, le=300)
+
+    @model_validator(mode="after")
+    def check(self):
+        if self.metric in ("og", "fg") and not Decimal("1") < self.value <= Decimal("1.2"):
+            raise ValueError("Gravity must be between 1.000 and 1.200")
+        return self
+
+
+class RecipeAdjustRequest(RecipePreviewRequest):
+    """Unsaved recipe state and the slider moves to make on it, in order."""
+
+    steps: list[AdjustStep] = Field(min_length=1, max_length=40)
+    # The main mash rest; the FG slider moves it.
+    mash_temperature_c: Decimal | None = Field(default=None, ge=0, le=100)
 
 
 class AvailabilityLine(BaseModel):

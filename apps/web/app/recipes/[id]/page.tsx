@@ -18,20 +18,25 @@ import {
   type RecipeDesign,
 } from "@/lib/recipe";
 
+import type { StyleName } from "@/lib/aiReview";
+import { ADJUST_METRICS, changeNotes } from "@/lib/recipeAdjust";
 import { clientStorage, loadUnits } from "@/lib/settings";
 
 import { InfoTip } from "@/app/components/info-tip";
 import { LearnCard } from "@/app/components/learn-card";
 import { RecipeStars } from "@/app/components/recipe-stars";
-import { SrmSwatch } from "@/app/components/srm-swatch";
 
 import { AiReview } from "./ai-review";
 import { HistoryTab } from "./history";
+import { MoveNotes } from "./move-notes";
 import { FermentTab, MashTab, WaterTab, YeastTab } from "./process-tabs";
 import { RecipeActions } from "./recipe-actions";
+import { SaveAs } from "./save-as";
 import { StartBrew } from "./start-brew";
+import { StyleOptions, StyleSlider } from "./style-slider";
 import { TasteTarget } from "./taste-target";
 import { BuyStrip, ToBuyTab } from "./to-buy";
+import { useTuning } from "./use-tuning";
 
 type Tab = "recipe" | "buy" | "mash" | "ferment" | "water" | "yeast" | "checks" | "batches" | "history" | "target" | "ai";
 
@@ -50,11 +55,6 @@ function useWide(query = "(min-width: 1000px)") {
   return wide;
 }
 
-function estimate(value: string | undefined, places: number) {
-  const number = Number(value);
-  return value === undefined || !Number.isFinite(number) ? "Not calculated" : number.toFixed(places);
-}
-
 export default function RecipePage() {
   const { id } = useParams<{ id: string }>();
   const [design, setDesign] = useState<RecipeDesign>();
@@ -67,7 +67,10 @@ export default function RecipePage() {
   const [batchError, setBatchError] = useState("");
   const [busy, setBusy] = useState(false);
   const [units] = useState(() => loadUnits(clientStorage()));
+  const [styles, setStyles] = useState<StyleName[]>([]);
+  const tuning = useTuning(id, design, checks, catalog, units);
   const [tab, setTab] = useState<Tab>("recipe");
+  const [saving, setSaving] = useState(false);
   const wide = useWide();
   const panel = useRef<HTMLDivElement>(null);
   // Only shown after the data loads on the client, so the server render never reads storage.
@@ -90,6 +93,7 @@ export default function RecipePage() {
         apiFetch<RecipeRating>(`/recipes/${loadedDesign.recipe_id}/rating`).then(setRating).catch(() => undefined);
       })
       .catch((cause: Error) => setError(cause.message));
+    apiFetch<StyleName[]>("/styles").then(setStyles).catch(() => undefined);
     apiFetch<{ lines: NeedLine[] }>(`/recipe-versions/${id}/stock`).then((body) => setNeeds(body.lines)).catch(() => undefined);
   }, [id]);
 
@@ -134,7 +138,12 @@ export default function RecipePage() {
   if (error) return <div className="page-shell recipe-page"><div className="alert error" role="alert">{error}</div><Link href="/">Back to recipes</Link></div>;
   if (!design || !checks) return <div className="page-shell recipe-page"><p>Loading recipe…</p></div>;
 
-  const calc = design.calculations;
+  const tuned = tuning.design ?? design;
+  const calc = tuned.calculations;
+  const ownStyle = checks.style?.name ?? design.style_name ?? "";
+  const judged = tuning.checks;
+  const judgedStyle = tuning.style || ownStyle;
+  const savedAmounts = new Map(ingredientRows(design.ingredients, catalog, units).map((row) => [row.key, row.amount]));
   const problems = checks.summary.high + checks.summary.low + checks.summary.missing;
   const missing = needs?.filter((line) => Number(line.short) > 0).length ?? 0;
   const tabs: [Tab, string][] = [
@@ -151,16 +160,17 @@ export default function RecipePage() {
     ["ai", "AI review"],
   ];
   const shown: Tab = wide && tab === "recipe" ? "mash" : tab;
-  const processProps = design.process
-    ? { process: design.process, calc, batchLiters: Number(design.batch_size_liters) || 0, editHref: `/recipes/${id}/edit`, units }
+  const processProps = tuned.process
+    ? { process: tuned.process, calc, batchLiters: Number(design.batch_size_liters) || 0, editHref: `/recipes/${id}/edit`, units }
     : null;
   const ingredients = (
     <section className="card compact-card" aria-labelledby="ingredients-heading">
       <h2 id="ingredients-heading" className="compact-title">Ingredients <InfoTip topic="ingredients" label="ingredients" /></h2>
       <div className="ingredient-list">
-        {ingredientRows(design.ingredients, catalog, units).map((row) => (
-          <div key={row.key}><span className="amt">{row.amount}</span><strong>{row.name}</strong><span className="use">{row.use}</span></div>
-        ))}
+        {ingredientRows(tuned.ingredients, catalog, units).map((row) => {
+          const before = savedAmounts.get(row.key);
+          return <div key={row.key} className={before === row.amount ? undefined : "tuned"}><span className="amt">{row.amount}</span><strong>{row.name}</strong><span className="use">{before !== row.amount && <em>was {before} · </em>}{row.use}</span></div>;
+        })}
       </div>
     </section>
   );
@@ -176,8 +186,13 @@ export default function RecipePage() {
               <InfoTip topic="recipeStars" label="recipe stars" />
             </p>
           )}
-          <p className="muted">
-            {checks.style ? `${checks.style.code} ${checks.style.name}` : "No style matched"} · {design.batch_size_liters ? formatVolume(design.batch_size_liters, units) : "no batch size"}
+          <p className="muted recipe-facts">
+            <label className="style-pick">{judged?.style ? `${judged.style.guide} ${judged.style.code}` : "BJCP style"}
+              <select aria-label="Style" value={judgedStyle} onChange={(event) => tuning.pickStyle(event.target.value === ownStyle ? "" : event.target.value)}>
+                {!ownStyle && <option value="">No style set</option>}
+                <StyleOptions styles={styles} current={ownStyle} />
+              </select>
+            </label> · <span className="nowrap">{design.batch_size_liters ? formatVolume(design.batch_size_liters, units) : "no batch size"}</span>
             {design.process?.equipment ? <> · <Link href="/equipment">{design.process.equipment.name}</Link></> : null}
           </p>
         </div>
@@ -186,14 +201,22 @@ export default function RecipePage() {
       </header>
 
       <div className="vitals" aria-label="Recipe numbers">
-        <div><span>OG<InfoTip topic="og" label="OG" /></span><strong>{formatGravity(calc.og, gravityUnit)}</strong></div>
-        <div><span>FG<InfoTip topic="fg" label="FG" /></span><strong>{formatGravity(calc.fg_estimate, gravityUnit)}</strong></div>
-        <div><span>ABV<InfoTip topic="abv" label="ABV" /></span><strong>{estimate(calc.abv_percent_estimate, 1)}%</strong></div>
-        <div><span>IBU<InfoTip topic="ibu" label="IBU" /></span><strong>{estimate(calc.ibu_estimate, 0)}</strong></div>
-        <div><span>SRM<InfoTip topic="srm" label="SRM" /></span><strong className="srm-vital"><SrmSwatch srm={calc.color_srm_estimate} />{estimate(calc.color_srm_estimate, 1)}</strong></div>
+        {ADJUST_METRICS.map(({ key, output }) => {
+          const raw = calc[output];
+          return <StyleSlider key={key} metric={key} value={raw ? Number(raw) : undefined} range={judged?.style?.ranges?.[key]} unit={gravityUnit} busy={tuning.busy} onMove={tuning.canMove ? (value) => tuning.move({ metric: key, value }) : undefined} />;
+        })}
         <div><span>Water<InfoTip topic="waterTotal" label="Water" /></span><strong>{formatVolume(calc.total_liquor_liters, units)}</strong></div>
         <label className="unit-toggle"><span>Gravity<InfoTip topic="gravityUnit" label="gravity unit" /></span><select aria-label="Gravity unit" value={gravityUnit} onChange={(event) => chooseGravityUnit(event.target.value as GravityUnit)}><option value="sg">SG</option><option value="plato">°P</option></select></label>
       </div>
+      <p className="small muted vitals-note">{judged?.style ? `Green is the ${judged.style.guide} range for ${judged.style.code} ${judged.style.name}.` : "Pick a BJCP style above to see its ranges."} {!tuning.canMove ? "Set the equipment and batch size in Edit to use the sliders." : tuning.result ? "" : tuning.style ? "Your recipe has not changed; move a slider to change it." : "Move a slider to change the recipe."}</p>
+      {tuning.error && <p className="field-error" role="alert">{tuning.error}</p>}
+      {tuning.result && (
+        <MoveNotes title="Changed, not saved yet" notes={changeNotes(tuning.result.changes, gravityUnit)} footer={saving && <SaveAs name={design.name} style={tuning.style} busy={tuning.busy} onSave={tuning.saveAs} />}>
+          <button type="button" className="tool-button" disabled={tuning.busy} onClick={() => { setSaving(false); void tuning.undo(); }}>Undo</button>
+          <button type="button" className="tool-button" disabled={tuning.busy} onClick={() => { setSaving(false); void tuning.reset(); }}>Reset</button>
+          <button type="button" className="tool-button primary-tool" aria-expanded={saving} onClick={() => setSaving(!saving)}>Save As</button>
+        </MoveNotes>
+      )}
 
       {needs && needs.length > 0 && <BuyStrip lines={needs} units={units} onOpen={() => setTab("buy")} />}
 

@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+
+import { addStep, amountChanges, applyAmounts, changeNotes, changeSummary, mainRest, sliderSpan, type Step } from "./recipeAdjust";
+import type { EditLine } from "./recipeEdit";
+
+const line = (key: string, amount: string, unit: EditLine["display_unit"]): EditLine => ({
+  key, ingredient_id: key, unit: "g", display_unit: unit, amount, use_stage: "MASH", timing_minutes: "", alpha: "", whirlpool_temperature_c: null,
+});
+
+describe("recipe adjust", () => {
+  it("fills new amounts on the right rows, rounded to what you can weigh", () => {
+    const { lines, before } = applyAmounts([line("malt", "28", "lb"), line("empty", "", "oz"), line("hop", "2", "oz")], ["malt", "hop"], ["13000", null]);
+    expect(lines.map((l) => l.amount)).toEqual(["28.66", "", "2"]);
+    expect(before).toEqual({ malt: "28" });
+  });
+
+  it("shows the change from before the first move", () => {
+    const lines = [line("malt", "29", "lb"), line("hop", "2", "oz")];
+    expect(amountChanges([{ malt: "28" }, { malt: "28.5" }], lines)).toEqual([{ line: lines[0], before: "28" }]);
+  });
+
+  it("finds the saccharification rest, not the mash out or protein rest", () => {
+    const steps = [{ name: "Protein", temp: "122", minutes: "90" }, { name: "Sacch", temp: "152", minutes: "60" }, { name: "Out", temp: "168", minutes: "10" }];
+    expect(mainRest(steps, false)).toBe(1);
+    expect(mainRest([], false)).toBe(-1);
+  });
+
+  it("reaches half a range past the style, and always to the recipe's own number", () => {
+    expect(sliderSpan("og", 1.07, ["1.060", "1.080"])).toEqual({ min: 1.05, max: 1.09, step: 0.001, band: { left: expect.closeTo(25), width: expect.closeTo(50) } });
+    expect(sliderSpan("ibu", 120, ["25", "60"])).toMatchObject({ min: 7, max: 120 });
+    expect(sliderSpan("fg", 1.02, null as never)).toEqual({ min: 1.014, max: 1.026, step: 0.001, band: undefined });
+    expect(sliderSpan("ibu", 0, ["5", "15"])).toMatchObject({ min: 1, max: 20 });
+  });
+
+  it("keeps one step while the same slider moves", () => {
+    const og = (value: string): Step => ({ metric: "og", value });
+    expect(addStep([og("1.070")], og("1.075"))).toEqual([og("1.075")]);
+    expect(addStep([og("1.070")], { metric: "ibu", value: "50" })).toHaveLength(2);
+  });
+
+  it("says what a move did", () => {
+    const changes = [{ metric: "abv" as const, before: "8.21", after: "7.9", explanation: "All grain down 4%" }];
+    expect(changeNotes(changes, "sg")).toEqual(["ABV 8.2% to 7.9%. All grain down 4%."]);
+    expect(changeSummary([...changes, { metric: "ibu", before: "63.2", after: "58", explanation: "" }], "sg")).toBe("ABV 8.2% to 7.9%, IBU 63 to 58");
+  });
+});
