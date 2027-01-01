@@ -1,7 +1,7 @@
 import uuid
 
 from sqlalchemy import JSON, ForeignKey, Integer, String, Uuid
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from brewing_api.domain.common import UuidTimestampMixin
 from brewing_api.platform.database import Base
@@ -23,6 +23,27 @@ class AiReview(UuidTimestampMixin, Base):
     review: Mapped[dict] = mapped_column(JSON, nullable=False)
     # What the model was shown, so a review can be audited and re-run later.
     context: Mapped[dict] = mapped_column(JSON, nullable=False)
+    # Set when the brewer asked "what if this were a ...?"; the recipe keeps its own style.
+    what_if_style: Mapped[str | None] = mapped_column(String(160))
+    messages: Mapped[list["AiReviewMessage"]] = relationship(
+        order_by="AiReviewMessage.created_at", cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class AiReviewMessage(UuidTimestampMixin, Base):
+    """One follow-up question about a review, with the AI's answer."""
+
+    __tablename__ = "ai_review_messages"
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    review_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("ai_reviews.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    model: Mapped[str] = mapped_column(String(80), nullable=False)
+    question: Mapped[str] = mapped_column(String(1000), nullable=False)
+    answer: Mapped[dict] = mapped_column(JSON, nullable=False)
 
 
 class BatchDiagnosis(UuidTimestampMixin, Base):

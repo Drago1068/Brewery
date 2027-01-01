@@ -39,7 +39,7 @@ export const INFO = {
   batches: "Brews of this recipe. Log a finished batch with its measured OG and FG, or start a brew day with a checklist.",
   history: "Every saved version of this recipe with what changed, and how the batches of each version turned out.",
   target: "How the beer should look, smell and taste. Tastings and QA panels compare against it.",
-  aiReview: "The AI reads the recipe and suggests changes. It never edits the recipe itself.",
+  aiReview: "The AI reads the recipe and suggests changes. Pick another style to see how the feedback changes, or ask it a question about the review. It never edits the recipe itself.",
   recipes: "All your recipes. Search by name or style; open one to see its numbers, process and batches.",
   batchList: "Every batch you brewed, newest first, with its tasting score and rating.",
   tastings: "Tasting notes and BJCP-style scoresheets for this batch, with off-flavors.",

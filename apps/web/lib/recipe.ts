@@ -24,6 +24,7 @@ export type RecipeDesign = {
   version_id: string;
   version_number: number;
   name: string;
+  style_name?: string | null;
   batch_size_liters: string;
   calculations: Record<string, string>;
   ingredients: DesignLine[];
