@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Ingredient } from "./designer";
-import { fromDisplay, toDisplay, toEditLines, toPayloadLines, versionLabel, volumeToLiters } from "./recipeEdit";
+import { fromDisplay, toDisplay, toEditLines, toPayloadLines, versionLabel, volumeToLiters, lineChanges, type EditLine } from "./recipeEdit";
 
 const catalog: Ingredient[] = [
   { id: "malt", name: "2-Row", category: "FERMENTABLE", canonical_unit: "g" },
@@ -51,5 +51,23 @@ describe("recipe edit helpers", () => {
   it("labels versions with date, brewed flag and change note", () => {
     expect(versionLabel({ version_id: "x", version_number: 3, created_at: "2026-12-17T10:00:00Z", change_note: "More Citra", brewed: true }))
       .toBe("v3 · 2026-12-17 · brewed · More Citra");
+  });
+});
+
+describe("lineChanges", () => {
+  const line = (key: string, change: Partial<EditLine> = {}): EditLine => ({
+    key, ingredient_id: key, unit: "g", display_unit: "oz", amount: "2", use_stage: "BOIL", timing_minutes: "60", alpha: "", whirlpool_temperature_c: null, ...change,
+  });
+  const describeLines = (before: EditLine[], after: EditLine[]) => lineChanges(before, after, (id) => id, (stage) => stage);
+
+  it("names amounts, timing, additions and removals", () => {
+    const after = [line("Citra", { amount: "3" }), line("Mosaic", { use_stage: "WHIRLPOOL", timing_minutes: "20" }), line("Simcoe", { amount: "1", timing_minutes: "5" })];
+    expect(describeLines([line("Citra"), line("Mosaic"), line("Chinook")], after)).toEqual([
+      "Citra 2 to 3 oz", "Mosaic boil 60 min to whirlpool 20 min", "Simcoe 1 oz added", "Chinook removed",
+    ]);
+  });
+
+  it("finds nothing when nothing changed", () => {
+    expect(describeLines([line("Citra")], [line("Citra")])).toEqual([]);
   });
 });

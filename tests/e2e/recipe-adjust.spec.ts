@@ -66,14 +66,40 @@ test("a style changes only the ranges, sliders change the recipe, and Save As ke
   await expect(page.getByRole("heading", { name: `Renamed ${stamp}` })).toBeVisible();
   await expect(page.locator(".version-pill")).toHaveText("v1");
 
-  // The editor has the same sliders.
-  await page.goto(`/recipes/${recipe.version_id}/edit`);
-  const malts = page.getByLabel(`Malt ${stamp} amount`);
+  // Slider changes come along to the editor.
+  await page.goto(`/recipes/${recipe.version_id}`);
   await og.press("ArrowLeft");
+  await expect(changed).toContainText("All grain down");
+  await page.getByRole("link", { name: "Change ingredients" }).click();
+  const malts = page.getByLabel(`Malt ${stamp} amount`);
   await expect(changed).toContainText("All grain down");
   await expect(malts).not.toHaveValue("28.66");
   await changed.getByRole("button", { name: "Undo" }).click();
   await expect(malts).toHaveValue("28.66");
+  await expect(saveAs).toBeHidden();
   await page.getByRole("slider", { name: "Set SRM" }).press("ArrowRight");
   await expect(page.getByText("There is no color malt to adjust")).toBeVisible();
+
+  // Changing a hop's timing by hand brings up the same Save As, and changing it back hides it.
+  const minutes = page.getByLabel(`Hop ${stamp} minutes`);
+  await minutes.fill("15");
+  await expect(page.getByText(`Hop ${stamp} boil 60 min to boil 15 min`)).toBeVisible();
+  await minutes.fill("60");
+  await expect(saveAs).toBeHidden();
+  await minutes.fill("15");
+  await saveAs.click();
+  await page.getByLabel("Recipe name").fill(`Late hops ${stamp}`);
+  await page.getByRole("button", { name: "Save new recipe" }).click();
+  await expect(page.getByRole("heading", { name: `Late hops ${stamp}` })).toBeVisible();
+  await expect(ingredients).toContainText("15 min");
+
+  // A new name can also rename the recipe instead.
+  await page.getByRole("link", { name: "Edit", exact: true }).click();
+  await page.getByLabel(`Hop ${stamp} amount`).fill("4");
+  await saveAs.click();
+  await page.getByLabel("Recipe name").fill(`Later hops ${stamp}`);
+  await page.getByRole("checkbox", { name: /Rename Late hops/ }).check();
+  await page.getByRole("button", { name: "Save new version" }).click();
+  await expect(page.getByRole("heading", { name: `Later hops ${stamp}` })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Recipe version" })).toContainText("v2");
 });

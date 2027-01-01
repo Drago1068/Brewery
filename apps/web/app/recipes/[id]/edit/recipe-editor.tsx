@@ -11,13 +11,14 @@ import { ideaFromSearch, ideaNotes, ideaProcess, type IdeaSource, type NewIdea }
 import { presetMash, tempInput, tempToC, MASH_PRESETS } from "@/lib/process";
 import { type RecipeDesign } from "@/lib/recipe";
 import { SALT_LIBRARY_NAME, findSalt, previewLines, yeastAttenuation, type Preview } from "@/lib/recipeDesign";
-import { amountChanges, applyAmounts, changeNotes, mainRest, type AdjustResult, type Move, type Step } from "@/lib/recipeAdjust";
-import { newEditLine, toDisplay, toEditLines, toPayloadLines, volumeToLiters, type EditLine } from "@/lib/recipeEdit";
+import { amountChanges, applyAmounts, changeNotes, mainRest, stepsFromSearch, type AdjustResult, type Move, type Step } from "@/lib/recipeAdjust";
+import { lineChanges, newEditLine, toDisplay, toEditLines, toPayloadLines, volumeToLiters, type EditLine } from "@/lib/recipeEdit";
 import type { StyleName } from "@/lib/aiReview";
 import { clientStorage, loadUnits } from "@/lib/settings";
 
 import { IngredientPicker } from "./ingredient-picker";
 import { LiveStats } from "./live-stats";
+import { SaveAs, type SaveChoice } from "@/app/recipes/[id]/save-as";
 import { MoveNotes } from "@/app/recipes/[id]/move-notes";
 import { StyleOptions } from "@/app/recipes/[id]/style-slider";
 import { InfoTip } from "@/app/components/info-tip";
@@ -34,6 +35,9 @@ const STAGE_LABEL: Record<string, string> = {
 };
 const CATEGORY_ORDER = ["FERMENTABLE", "HOP", "YEAST"];
 const PROCESS_KEYS = ["mash", "mashPh", "fermentation", "carbonation", "starter", "water"];
+
+/** Everything a save stores, to tell what differs from the version that was opened. */
+type Start = { lines: EditLine[]; style: string; equipmentId: string; batch: string; boil: string; attenuation: string; draft?: ProcessDraft };
 
 /** A blank recipe: default equipment's batch, 60 min boil, single infusion at 152°F. */
 function blankProcess() {
@@ -78,6 +82,10 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
   const [moves, setMoves] = useState<Move[]>([]);
   const [adjusting, setAdjusting] = useState(false);
   const [adjustError, setAdjustError] = useState("");
+  const replayed = useRef(false);
+  const [opened, setOpened] = useState<Start>();
+  const [saving, setSaving] = useState(false);
+  const [name, setName] = useState("");
 
   function changeProcess(key: string, next: Partial<ProcessDraft>) {
     setDraft((current) => (current ? { ...current, ...next } : current));
@@ -113,10 +121,13 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
         // A recipe without equipment starts on the default profile (BeerSmith pattern).
         setEquipmentId(start.equipment_profile_id ?? fallback?.id ?? "");
         setStyle(askedStyle || (start.style_name ?? ""));
-        setBatch(start.batch_size_liters ? toDisplay(start.batch_size_liters, units === "metric" ? "L" : "gal") : "");
-        setBoil(start.boil_duration_minutes === null ? "" : String(start.boil_duration_minutes));
+        const startBatch = start.batch_size_liters ? toDisplay(start.batch_size_liters, units === "metric" ? "L" : "gal") : "";
+        const startBoil = start.boil_duration_minutes === null ? "" : String(start.boil_duration_minutes);
+        setBatch(startBatch);
+        setBoil(startBoil);
         const savedAttenuation = Number(start.calculations.apparent_attenuation_assumption);
-        if (Number.isFinite(savedAttenuation) && savedAttenuation > 0) setAttenuation(String(Number((savedAttenuation * 100).toFixed(1))));
+        const startAttenuation = Number.isFinite(savedAttenuation) && savedAttenuation > 0 ? String(Number((savedAttenuation * 100).toFixed(1))) : "75";
+        setAttenuation(startAttenuation);
         const rank = (ingredientId: string) => {
           const index = CATEGORY_ORDER.indexOf(items.find((item) => item.id === ingredientId)?.category ?? "");
           return index === -1 ? CATEGORY_ORDER.length : index;
@@ -124,6 +135,8 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
         let startLines = toEditLines([...start.ingredients].sort((a, b) => rank(a.ingredient_id) - rank(b.ingredient_id)), items, units);
         let startDraft = loaded ? (loaded.process ? toDraft(loaded.process, units) : undefined) : toDraft(suggested ? ideaProcess(suggested) : blankProcess(), units);
         if (!loaded) setDirty(new Set(PROCESS_KEYS));
+        setName(start.name);
+        setOpened({ lines: startLines, style: start.style_name ?? "", equipmentId: start.equipment_profile_id ?? fallback?.id ?? "", batch: startBatch, boil: startBoil, attenuation: startAttenuation, draft: startDraft });
         if (loaded && diagnosed && diagnosed.recipe_version_id === loaded.version_id) {
           const applied = applyDraft(startLines, startDraft, diagnosed.draft, units);
           startLines = applied.lines;
@@ -170,8 +183,8 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
     return () => window.clearTimeout(timer);
   }, [design, lines, equipmentId, batch, boil, attenuation, style, units]);
 
-  /** A slider moved: the server works out the amounts, the rows show them. */
-  async function adjust(step: Step) {
+  /** Sliders moved: the server works out the amounts, the rows show them. */
+  async function adjust(...steps: Step[]) {
     const liters = volumeToLiters(batch, units);
     const { ingredients, keys } = previewLines(lines);
     const att = Number(attenuation);
@@ -190,7 +203,7 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
           source_version_id: design?.version_id || null,
           ingredients,
           mash_temperature_c: draft && rest >= 0 ? tempToC(draft.mash[rest].temp, units) : null,
-          steps: [step],
+          steps,
         }),
       });
       const applied = applyAmounts(lines, keys, result.amounts);
@@ -223,6 +236,14 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
     }
     setMoves(moves.slice(0, -1));
   }
+
+  // Slider moves made on the recipe page come along to the editor.
+  useEffect(() => {
+    if (!design || replayed.current) return;
+    replayed.current = true;
+    const steps = versionId ? stepsFromSearch(window.location.search) : [];
+    if (steps.length) window.setTimeout(() => void adjust(...steps));
+  });
 
   function patch(key: string, change: Partial<EditLine>) {
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...change } : line)));
@@ -267,19 +288,24 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
     }
   }
 
-  async function save(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!creating) return; // an existing recipe is saved with Save As
+    const created = await save({ name: name.trim(), separate: false, note: "" });
+    if (created) router.push(`/recipes/${created}`);
+  }
+
+  /** The id of the saved version, or nothing when something has to be fixed first. */
+  async function save(choice: SaveChoice): Promise<string | undefined> {
     if (!design) return;
-    const form = new FormData(event.currentTarget);
-    const text = (name: string) => String(form.get(name) ?? "").trim();
     const payload = toPayloadLines(lines, catalog);
     if (payload.error) { setError(payload.error); return; }
     const body: Record<string, unknown> = {
-      name: text("name") || undefined,
+      ...(choice.separate ? { new_recipe_name: choice.name } : { name: choice.name || undefined }),
       style_name: style.trim() || null,
       ingredients: payload.lines,
     };
-    if (!creating) body.change_note = text("change_note");
+    if (!creating) body.change_note = (choice.separate ? `From ${design.name} v${design.version_number}: ${choice.note}` : choice.note).slice(0, 500);
     if (diagnosis) body.diagnosis_id = diagnosis.id;
     if (idea) { Object.assign(body, idea.source); body.notes = ideaNotes(idea.idea); }
     const liters = volumeToLiters(batch, units);
@@ -307,7 +333,7 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
       const created = creating
         ? await apiFetch<{ version_id: string }>("/recipe-designs", { method: "POST", body: JSON.stringify(body) })
         : await apiFetch<{ version_id: string }>(`/recipe-versions/${versionId}/new-version`, { method: "POST", body: JSON.stringify(body) });
-      router.push(`/recipes/${created.version_id}`);
+      return created.version_id;
     } catch (cause) {
       setError((cause as Error).message);
       setBusy(false);
@@ -316,12 +342,22 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
 
   if (!design) return <div className="page-shell recipe-page">{error ? <div className="alert error" role="alert">{error}</div> : <p>Loading recipe…</p>}</div>;
   const byId = new Map(catalog.map((item) => [item.id, item]));
+  const renamed = name.trim() && name.trim() !== design.name ? [`name ${name.trim()}`] : [];
+  const settings = opened && [
+    opened.style !== style && `style ${style || "none"}`,
+    opened.equipmentId !== equipmentId && "equipment",
+    opened.batch !== batch && `batch ${batch} ${volumeUnit}`,
+    opened.boil !== boil && `boil ${boil} min`,
+    opened.attenuation !== attenuation && `attenuation ${attenuation}%`,
+    JSON.stringify(opened.draft) !== JSON.stringify(draft) && "mash, fermentation or water",
+  ].filter((item): item is string => Boolean(item));
+  const changes = opened ? [...lineChanges(opened.lines, lines, (id) => byId.get(id)?.name ?? "Ingredient", (stage) => STAGE_LABEL[stage] ?? stage), ...(settings ?? []), ...renamed] : [];
   const firstTemp = Number(draft?.fermentation?.steps[0]?.temp);
   const info = new Map(previewKeys.map((key, index) => [key, preview?.lines[index]]));
 
   return (
     <div className="page-shell recipe-page">
-      <form className="edit-form" onSubmit={save}>
+      <form className="edit-form" onSubmit={submit}>
         <div className="edit-head">
           <div className="eyebrow">
             {creating ? <><Link href="/">Recipe Design</Link> · new recipe</> : <><Link href={`/recipes/${versionId}`}>{design.name}</Link> · editing v{design.version_number}</>}
@@ -339,7 +375,7 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
             </div>
           )}
           <div className="edit-fields">
-            <label className="wide">Name<input name="name" defaultValue={design.name} maxLength={160} required placeholder={creating ? "e.g. House Pale Ale" : undefined} /></label>
+            <label className="wide">Name<input name="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={160} required placeholder="e.g. House Pale Ale" /></label>
             <label className="wide"><span>Style <InfoTip topic="style" label="style" /></span><select name="style_name" aria-label="Style" value={style} onChange={(e) => setStyle(e.target.value)}>
               <option value="">No style</option>
               <StyleOptions styles={styles} current={style} />
@@ -359,7 +395,7 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
         <LiveStats preview={preview} units={units} busy={calculating} adjusting={adjusting} onMove={adjust} />
         {adjustError && <p className="field-error" role="alert">{adjustError}</p>}
         {moves.length > 0 && (
-          <MoveNotes title="Not saved yet" notes={moves[moves.length - 1].notes} changes={amountChanges(moves.map((move) => move.amounts), lines)} catalog={byId}>
+          <MoveNotes title="What the sliders changed" notes={moves[moves.length - 1].notes} changes={amountChanges(moves.map((move) => move.amounts), lines)} catalog={byId}>
             <button type="button" className="tool-button" disabled={adjusting} onClick={undoAdjust}>Undo</button>
           </MoveNotes>
         )}
@@ -431,15 +467,30 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
           }}
         />
 
-        <div className="edit-save">
-          {!creating && <label>What changed (saved with v-next)<input name="change_note" required maxLength={500} defaultValue={diagnosis?.diagnosis.change_note.slice(0, 500) ?? ""} placeholder="e.g. +1 oz Citra whirlpool, mash 2°F lower" /></label>}
-          {error && <p className="field-error" role="alert">{error}</p>}
-          <div className="edit-buttons">
-            <button className="primary" disabled={busy}>{busy ? "Saving…" : creating ? "Create recipe" : "Save as new version"}</button>
-            <Link className="tool-button" href={idea ? "/recipes/from-stock" : creating ? "/" : `/recipes/${versionId}`}>Cancel</Link>
+        {creating && (
+          <div className="edit-save">
+            {error && <p className="field-error" role="alert">{error}</p>}
+            <div className="edit-buttons">
+              <button className="primary" disabled={busy}>{busy ? "Saving…" : "Create recipe"}</button>
+              <Link className="tool-button" href={idea ? "/recipes/from-stock" : "/"}>Cancel</Link>
+            </div>
           </div>
-        </div>
+        )}
       </form>
+      {!creating && (
+        <section className={changes.length ? "card compact-card save-bar changed" : "card compact-card save-bar"} aria-label="Save">
+          <div className="adjust-head">
+            <strong>{changes.length ? "Changed, not saved yet" : "No changes yet"}</strong>
+            <div className="adjust-actions">
+              <Link className="tool-button" href={`/recipes/${versionId}`}>Cancel</Link>
+              {changes.length > 0 && <button type="button" className="tool-button primary-tool" aria-expanded={saving} onClick={() => setSaving(!saving)}>Save As</button>}
+            </div>
+          </div>
+          {changes.length > 0 && <p className="small muted">{changes.slice(0, 3).join(", ")}{changes.length > 3 && ` and ${changes.length - 3} more`}</p>}
+          {error && <p className="field-error" role="alert">{error}</p>}
+          {saving && changes.length > 0 && <SaveAs key={name} name={design.name} startName={name.trim() || design.name} startRename={renamed.length === changes.length} style={opened?.style === style ? "" : style} busy={busy} summary={changes.join(", ").slice(0, 400)} startNote={diagnosis?.diagnosis.change_note.slice(0, 500)} onSave={save} />}
+        </section>
+      )}
     </div>
   );
 }

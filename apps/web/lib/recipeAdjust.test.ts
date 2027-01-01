@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addStep, amountChanges, applyAmounts, changeNotes, changeSummary, mainRest, sliderSpan, type Step } from "./recipeAdjust";
+import { addStep, amountChanges, applyAmounts, changeNotes, changeSummary, editHref, mainRest, sliderSpan, stepsFromSearch, type Step } from "./recipeAdjust";
 import type { EditLine } from "./recipeEdit";
 
 const line = (key: string, amount: string, unit: EditLine["display_unit"]): EditLine => ({
@@ -36,6 +36,15 @@ describe("recipe adjust", () => {
     const og = (value: string): Step => ({ metric: "og", value });
     expect(addStep([og("1.070")], og("1.075"))).toEqual([og("1.075")]);
     expect(addStep([og("1.070")], { metric: "ibu", value: "50" })).toHaveLength(2);
+  });
+
+  it("carries slider moves to the editor in the link", () => {
+    const steps: Step[] = [{ metric: "og", value: "1.075" }, { metric: "ibu", value: "45" }];
+    const href = editHref("v1", "Hazy IPA", steps);
+    expect(stepsFromSearch(href.slice(href.indexOf("?")))).toEqual(steps);
+    expect(new URLSearchParams(href.slice(href.indexOf("?"))).get("style")).toBe("Hazy IPA");
+    expect(editHref("v1", "", [])).toBe("/recipes/v1/edit");
+    expect(stepsFromSearch("?steps=oops")).toEqual([]);
   });
 
   it("says what a move did", () => {
