@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { csrfHeaders, postJson, signIn } from "./helpers";
 
-test("sliders and the style list change the amounts, and undo puts them back", async ({ page }) => {
+test("a style changes only the ranges, sliders change the recipe, and Save As keeps or changes the name", async ({ page }) => {
   await signIn(page);
   const headers = await csrfHeaders(page);
   const post = (path: string, data: unknown) => postJson(page.request, `/api/v1${path}`, data, headers);
@@ -26,35 +26,54 @@ test("sliders and the style list change the amounts, and undo puts them back", a
   });
   await page.goto(`/recipes/${recipe.version_id}`);
   const changed = page.getByRole("region", { name: "What the sliders changed" });
+  const ingredients = page.getByRole("region", { name: "Ingredients" });
+  const style = page.getByRole("combobox", { name: "Style" });
   const og = page.getByRole("slider", { name: "Set OG" });
+  const saveAs = page.getByRole("button", { name: "Save As", exact: true });
   const start = await og.inputValue();
+
+  // Another style: its ranges show, the recipe stays as it is, and there is nothing to save.
+  await style.selectOption("Hazy IPA");
+  await expect(page.getByText("Green is the BJCP 2021 range for 21C Hazy IPA. Your recipe has not changed")).toBeVisible();
+  await expect(og).toHaveValue(start);
+  await expect(ingredients).not.toContainText("was");
+  await expect(saveAs).toBeHidden();
+
+  // A slider changes the recipe on the page; Undo puts it back.
   await og.press("ArrowRight");
   await og.press("ArrowRight");
   await expect(changed).toContainText("All grain up");
-  await expect(changed).toContainText(`Malt ${stamp}`);
+  await expect(ingredients).toContainText("was 28.66 lb");
   await changed.getByRole("button", { name: "Undo" }).click();
-  await expect(changed).toBeHidden();
+  await expect(saveAs).toBeHidden();
   await expect(og).toHaveValue(start);
 
-  // Another style: its ranges show first, then one click fits the recipe to it.
-  await page.getByRole("combobox", { name: "Style" }).selectOption("American Pale Ale");
-  await expect(page.getByText("Green is the BJCP 2021 range for 18B")).toBeVisible();
-  await expect(changed).toContainText("Your recipe is the same");
-  await page.getByRole("button", { name: "Fit recipe to American Pale Ale" }).click();
-  await expect(changed).toContainText("All grain down");
-  const fitted = await og.inputValue();
-  expect(Number(fitted)).toBeLessThanOrEqual(1.06);
+  // Same name: the next version, in the new style.
+  await og.press("ArrowRight");
+  await saveAs.click();
+  await expect(page.getByLabel("Recipe name")).toHaveValue(`Sliders ${stamp}`);
+  await page.getByRole("button", { name: "Save new version" }).click();
+  await expect(page.getByRole("combobox", { name: "Recipe version" })).toContainText("v2");
+  await expect(style).toHaveValue("Hazy IPA");
+  await expect(saveAs).toBeHidden();
+  await expect(ingredients).not.toContainText("28.66 lb");
 
-  // The editor opens with the same style and amounts, still unsaved.
-  await changed.getByRole("link", { name: "Open in editor to save" }).click();
-  await expect(changed).toContainText("All grain down");
-  await expect(page.getByRole("combobox", { name: "Style" })).toHaveValue("American Pale Ale");
-  await expect(og).toHaveValue(fitted);
+  // Another name: a separate recipe.
+  await page.getByRole("slider", { name: "Set IBU" }).press("ArrowLeft");
+  await saveAs.click();
+  await page.getByLabel("Recipe name").fill(`Renamed ${stamp}`);
+  await page.getByRole("button", { name: "Save new recipe" }).click();
+  await expect(page.getByRole("heading", { name: `Renamed ${stamp}` })).toBeVisible();
+  await expect(page.locator(".version-pill")).toHaveText("v1");
+
+  // The editor has the same sliders.
+  await page.goto(`/recipes/${recipe.version_id}/edit`);
   const malts = page.getByLabel(`Malt ${stamp} amount`);
+  await og.press("ArrowLeft");
+  await expect(changed).toContainText("All grain down");
   await expect(malts).not.toHaveValue("28.66");
   await changed.getByRole("button", { name: "Undo" }).click();
   await expect(malts).toHaveValue("28.66");
-  await expect(changed).toBeHidden();
   await page.getByRole("slider", { name: "Set SRM" }).press("ArrowRight");
   await expect(page.getByText("There is no color malt to adjust")).toBeVisible();
 });

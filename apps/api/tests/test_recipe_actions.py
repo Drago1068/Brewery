@@ -161,3 +161,26 @@ def test_actions_are_owner_only(authenticated_client, design):
     assert (
         authenticated_client.post(f"{API}/recipe-versions/{design['version_id']}/copy", json={})
     ).status_code == 404
+
+
+def test_save_as_a_new_name_makes_a_separate_recipe(authenticated_client, design):
+    original = authenticated_client.get(f"/api/v1/recipe-designs/{design['version_id']}").json()
+    response = authenticated_client.post(
+        f"/api/v1/recipe-versions/{design['version_id']}/new-version",
+        json={
+            "change_note": "OG 1.050 to 1.060",
+            "new_recipe_name": " Hazy Cousin ",
+            "style_name": "Hazy IPA",
+            "ingredients": _lines(original),
+        },
+    )
+    assert response.status_code == 201, response.text
+    created = response.json()
+    assert created["version_number"] == 1
+    assert created["recipe_id"] != original["recipe_id"]
+    saved = authenticated_client.get(f"/api/v1/recipe-designs/{created['version_id']}").json()
+    assert (saved["name"], saved["style_name"]) == ("Hazy Cousin", "Hazy IPA")
+    after = authenticated_client.get(f"/api/v1/recipe-designs/{design['version_id']}").json()
+    assert after == original
+    versions = authenticated_client.get(f"/api/v1/recipes/{original['recipe_id']}/versions")
+    assert len(versions.json()) == 1

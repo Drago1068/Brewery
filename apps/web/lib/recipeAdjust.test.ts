@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addStep, amountChanges, applyAmounts, changeNotes, editHref, mainRest, outsideStyle, sliderSpan, stepsFromSearch, type Step } from "./recipeAdjust";
+import { addStep, amountChanges, applyAmounts, changeNotes, changeSummary, mainRest, sliderSpan, type Step } from "./recipeAdjust";
 import type { EditLine } from "./recipeEdit";
 
 const line = (key: string, amount: string, unit: EditLine["display_unit"]): EditLine => ({
@@ -32,26 +32,15 @@ describe("recipe adjust", () => {
     expect(sliderSpan("ibu", 0, ["5", "15"])).toMatchObject({ min: 1, max: 20 });
   });
 
-  it("knows when fitting would change something", () => {
-    const ranges: Record<string, [string, string]> = { og: ["1.060", "1.080"], ibu: ["25", "60"] };
-    expect(outsideStyle({ og: "1.070", ibu_estimate: "63" }, ranges)).toBe(true);
-    expect(outsideStyle({ og: "1.070", ibu_estimate: "50" }, ranges)).toBe(false);
-    expect(outsideStyle(null, ranges)).toBe(false);
-  });
-
-  it("carries the moves to the editor in the link", () => {
-    const first: Step = { metric: "og", value: "1.070" };
-    const second: Step = { metric: "fit", style: "Hazy IPA" };
-    const steps = addStep(addStep([first], { metric: "og", value: "1.075" }), second);
-    expect(steps).toEqual([{ metric: "og", value: "1.075" }, second]);
-    const href = editHref("v1", "Hazy IPA", steps);
-    expect(stepsFromSearch(href.slice(href.indexOf("?")))).toEqual(steps);
-    expect(editHref("v1", "", [])).toBe("/recipes/v1/edit");
-    expect(stepsFromSearch("?steps=oops")).toEqual([]);
+  it("keeps one step while the same slider moves", () => {
+    const og = (value: string): Step => ({ metric: "og", value });
+    expect(addStep([og("1.070")], og("1.075"))).toEqual([og("1.075")]);
+    expect(addStep([og("1.070")], { metric: "ibu", value: "50" })).toHaveLength(2);
   });
 
   it("says what a move did", () => {
     const changes = [{ metric: "abv" as const, before: "8.21", after: "7.9", explanation: "All grain down 4%" }];
-    expect(changeNotes({ changes, problems: ["FG is still outside"] }, "sg")).toEqual(["ABV 8.2% to 7.9%. All grain down 4%.", "FG is still outside."]);
+    expect(changeNotes(changes, "sg")).toEqual(["ABV 8.2% to 7.9%. All grain down 4%."]);
+    expect(changeSummary([...changes, { metric: "ibu", before: "63.2", after: "58", explanation: "" }], "sg")).toBe("ABV 8.2% to 7.9%, IBU 63 to 58");
   });
 });

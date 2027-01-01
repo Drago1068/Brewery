@@ -1,4 +1,4 @@
-"""Sliders on a recipe's OG, FG, ABV, IBU and color, and fitting a recipe to a style.
+"""Sliders on a recipe's OG, FG, ABV, IBU and color.
 
 Each step moves one number to a new value and changes the amounts behind it, using the same
 calculations that save a version. Nothing is saved here. The rules:
@@ -10,9 +10,6 @@ calculations that save a version. Nothing is saved here. The rules:
 - Color: the color malts (10 L and up), with the main base malt making up the gravity.
 - FG: grain amounts barely move it at a given OG, so the mash temperature and the expected
   attenuation move instead, as far as the mash range allows.
-
-Fitting to a style moves only the numbers outside its ranges, each to just inside the
-nearest end, and says what it could not reach.
 """
 
 from __future__ import annotations
@@ -38,10 +35,6 @@ METRICS = {
     "ibu": ("ibu_estimate", "IBU", 0),
     "srm": ("color_srm_estimate", "SRM", 1),
 }
-# FG first and again after OG and ABV, which move it; ABV before the hops, which it also moves.
-FIT_ORDER = ("fg", "og", "fg", "abv", "fg", "ibu", "srm")
-# How far inside a style range a fitted number lands, as a share of the range.
-FIT_MARGIN = Decimal("0.05")
 BITTERING_MINUTES = 30
 COLOR_MALT_LOVIBOND = Decimal("10")
 MOREY_EXPONENT = Decimal("0.6859")
@@ -169,7 +162,6 @@ class _Session:
             }
         )
         self.changes: list[dict] = []
-        self.problems: list[str] = []
         self.refresh()
 
     def refresh(self) -> None:
@@ -247,60 +239,13 @@ class _Session:
             short,
         ]
 
-    def fit(self, style_name: str) -> None:
-        self.command.style_name = style_name
-        self.refresh()
-        if self.view["style"] is None:
-            raise ValidationConflictError(f"No BJCP ranges for style '{style_name}'")
-        moved, blocked = len(self.changes), {}
-        for metric in FIT_ORDER:
-            target = self._inside(metric)
-            if target is None:
-                continue
-            if metric == "abv":
-                # ABV moves the OG with it, so stop where the OG would leave its own range.
-                og = self.now("og")
-                low, high = self._range("og") or (Decimal("1"), Decimal("1.2"))
-                points = (og - 1) * target / self.now("abv")
-                points = min(max(points, low - 1), high - 1)
-                target = self.now("abv") * points / (og - 1)
-            try:
-                self.move(metric, target)
-            except ValidationConflictError as error:
-                blocked[metric] = error.message
-        explained = {change["metric"] for change in self.changes[moved:]}
-        for metric, (_output, label, places) in METRICS.items():
-            if self._inside(metric) is not None:
-                problem = f"{label} is still outside the style at {round(self.now(metric), places)}"
-                if metric in blocked and metric not in explained:
-                    problem += f". {blocked[metric]}"
-                self.problems.append(problem)
-
-    def _range(self, metric: str) -> tuple[Decimal, Decimal] | None:
-        low, high = self.view["style"]["ranges"][metric]
-        return None if low is None or high is None else (Decimal(low), Decimal(high))
-
-    def _inside(self, metric: str) -> Decimal | None:
-        """Where a number outside its range should go; None when it is fine as it is."""
-        limits = self._range(metric)
-        if limits is None:
-            return None
-        low, high = limits
-        margin = (high - low) * FIT_MARGIN
-        now = self.now(metric)
-        return low + margin if now < low else high - margin if now > high else None
-
 
 def adjust(db: Session, user: User, command) -> dict:
     """The recipe after the steps: new amounts, one per line (null = unchanged), its new
     numbers, and what each step did."""
     session = _Session(db, user, command)
     for step in command.steps:
-        session.problems = []  # only the latest fit's leftovers still matter
-        if step.metric == "fit":
-            session.fit(step.style)
-        else:
-            session.move(step.metric, step.value)
+        session.move(step.metric, step.value)
     after = session.command
     return {
         "amounts": [
@@ -313,5 +258,4 @@ def adjust(db: Session, user: User, command) -> dict:
         else str(after.mash_temperature_c),
         "outputs": session.view["outputs"],
         "changes": session.changes,
-        "problems": list(dict.fromkeys(session.problems)),
     }

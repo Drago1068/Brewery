@@ -11,7 +11,7 @@ import { ideaFromSearch, ideaNotes, ideaProcess, type IdeaSource, type NewIdea }
 import { presetMash, tempInput, tempToC, MASH_PRESETS } from "@/lib/process";
 import { type RecipeDesign } from "@/lib/recipe";
 import { SALT_LIBRARY_NAME, findSalt, previewLines, yeastAttenuation, type Preview } from "@/lib/recipeDesign";
-import { applyAmounts, changeNotes, mainRest, stepsFromSearch, type AdjustResult, type Move, type Step } from "@/lib/recipeAdjust";
+import { amountChanges, applyAmounts, changeNotes, mainRest, type AdjustResult, type Move, type Step } from "@/lib/recipeAdjust";
 import { newEditLine, toDisplay, toEditLines, toPayloadLines, volumeToLiters, type EditLine } from "@/lib/recipeEdit";
 import type { StyleName } from "@/lib/aiReview";
 import { clientStorage, loadUnits } from "@/lib/settings";
@@ -78,7 +78,6 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
   const [moves, setMoves] = useState<Move[]>([]);
   const [adjusting, setAdjusting] = useState(false);
   const [adjustError, setAdjustError] = useState("");
-  const linkedAdjust = useRef(false);
 
   function changeProcess(key: string, next: Partial<ProcessDraft>) {
     setDraft((current) => (current ? { ...current, ...next } : current));
@@ -171,8 +170,8 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
     return () => window.clearTimeout(timer);
   }, [design, lines, equipmentId, batch, boil, attenuation, style, units]);
 
-  /** Slider moves, or a fit to a style: the server works out the amounts, the rows show them. */
-  async function adjust(steps: Step[]) {
+  /** A slider moved: the server works out the amounts, the rows show them. */
+  async function adjust(step: Step) {
     const liters = volumeToLiters(batch, units);
     const { ingredients, keys } = previewLines(lines);
     const att = Number(attenuation);
@@ -191,11 +190,11 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
           source_version_id: design?.version_id || null,
           ingredients,
           mash_temperature_c: draft && rest >= 0 ? tempToC(draft.mash[rest].temp, units) : null,
-          steps,
+          steps: [step],
         }),
       });
       const applied = applyAmounts(lines, keys, result.amounts);
-      const move: Move = { last: steps[steps.length - 1], notes: changeNotes(result, "sg"), amounts: applied.before, attenuation };
+      const move: Move = { notes: changeNotes(result.changes, "sg"), amounts: applied.before, attenuation };
       setLines(applied.lines);
       setPreview((current) => (current ? { ...current, outputs: result.outputs } : current));
       if (draft && rest >= 0 && result.changes.some((change) => change.metric === "fg")) {
@@ -224,14 +223,6 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
     }
     setMoves(moves.slice(0, -1));
   }
-
-  // The sliders on the saved recipe open the editor with the same moves already made.
-  useEffect(() => {
-    if (!design || linkedAdjust.current) return;
-    linkedAdjust.current = true;
-    const asked = versionId ? stepsFromSearch(window.location.search) : [];
-    if (asked.length) window.setTimeout(() => void adjust(asked));
-  });
 
   function patch(key: string, change: Partial<EditLine>) {
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...change } : line)));
@@ -365,10 +356,10 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
           </div>
         </div>
 
-        <LiveStats preview={preview} units={units} busy={calculating} adjusting={adjusting} lastMove={moves.at(-1)?.last} onMove={(step) => adjust([step])} />
+        <LiveStats preview={preview} units={units} busy={calculating} adjusting={adjusting} onMove={adjust} />
         {adjustError && <p className="field-error" role="alert">{adjustError}</p>}
         {moves.length > 0 && (
-          <MoveNotes title="Not saved yet" notes={moves[moves.length - 1].notes} before={moves.map((move) => move.amounts)} lines={lines} catalog={byId}>
+          <MoveNotes title="Not saved yet" notes={moves[moves.length - 1].notes} changes={amountChanges(moves.map((move) => move.amounts), lines)} catalog={byId}>
             <button type="button" className="tool-button" disabled={adjusting} onClick={undoAdjust}>Undo</button>
           </MoveNotes>
         )}

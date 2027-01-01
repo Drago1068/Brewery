@@ -325,6 +325,8 @@ class RecipeNewVersionRequest(BaseModel):
     """Edit: the full ingredient list plus any changed fields; saved as a new version."""
 
     change_note: str = Field(min_length=1, max_length=500)
+    # Save as: a separate recipe with this name instead of the next version of this one.
+    new_recipe_name: str | None = Field(default=None, min_length=1, max_length=160)
     name: str | None = Field(default=None, min_length=1, max_length=160)
     style_name: str | None = Field(default=None, max_length=160)
     batch_size_liters: Decimal | None = Field(default=None, gt=0)
@@ -385,18 +387,13 @@ class RecipePreviewRequest(BaseModel):
 
 
 class AdjustStep(BaseModel):
-    """One slider moved to a new value, or the whole recipe fitted to a style."""
+    """One slider moved to a new value."""
 
-    metric: Literal["og", "fg", "abv", "ibu", "srm", "fit"]
-    value: Decimal | None = Field(default=None, gt=0, le=300)
-    style: str | None = Field(default=None, max_length=160)
+    metric: Literal["og", "fg", "abv", "ibu", "srm"]
+    value: Decimal = Field(gt=0, le=300)
 
     @model_validator(mode="after")
     def check(self):
-        if self.metric == "fit" and not self.style:
-            raise ValueError("Pick a style to fit the recipe to")
-        if self.metric != "fit" and self.value is None:
-            raise ValueError("A slider needs a value")
         if self.metric in ("og", "fg") and not Decimal("1") < self.value <= Decimal("1.2"):
             raise ValueError("Gravity must be between 1.000 and 1.200")
         return self

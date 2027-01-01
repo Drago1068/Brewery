@@ -2,16 +2,15 @@
 
 import { InfoTip } from "@/app/components/info-tip";
 import { StyleSlider } from "@/app/recipes/[id]/style-slider";
-import { ADJUST_METRICS, justFitted, outsideStyle, type Step } from "@/lib/recipeAdjust";
+import { ADJUST_METRICS, type Step } from "@/lib/recipeAdjust";
 import type { Preview } from "@/lib/recipeDesign";
 import type { UnitSystem } from "@/lib/settings";
 
 const LITERS_PER_GAL = 3.785411784;
 
 /** BeerSmith's live vitals: each number on its style range, updated as you edit, with a slider to change it. */
-export function LiveStats({ preview, units, busy, adjusting, lastMove, onMove }: { preview?: Preview; units: UnitSystem; busy: boolean; adjusting: boolean; lastMove?: Step; onMove: (step: Step) => Promise<void> }) {
+export function LiveStats({ preview, units, busy, adjusting, onMove }: { preview?: Preview; units: UnitSystem; busy: boolean; adjusting: boolean; onMove: (step: Step) => Promise<void> }) {
   const outputs = preview?.outputs;
-  const style = preview?.style;
   const volume = (key: string) => {
     const liters = Number(outputs?.[key]);
     if (!outputs?.[key] || !Number.isFinite(liters)) return "–";
@@ -30,7 +29,6 @@ export function LiveStats({ preview, units, busy, adjusting, lastMove, onMove }:
           <small>Pre-boil {volume("pre_boil_liters")}</small>
         </div>
       </div>
-      {style && !justFitted(lastMove, style.name) && outsideStyle(outputs, style.ranges) && <button type="button" className="tool-button live-fit" disabled={adjusting} onClick={() => void onMove({ metric: "fit", style: style.name })}>{adjusting ? "Working…" : `Fit recipe to ${style.name}`}</button>}
       <p className="small muted live-note">
         {preview?.message
           ? preview.message

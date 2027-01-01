@@ -144,25 +144,3 @@ def test_steps_run_in_order(authenticated_client, body):
     assert _near(after["abv_percent_estimate"], 6, "0.002")
     assert _near(after["ibu_estimate"], 40, "0.01")
     assert [change["metric"] for change in result["changes"]] == ["abv", "ibu"]
-
-
-def test_fit_moves_only_what_is_outside_the_style(authenticated_client, body):
-    before = _numbers(authenticated_client, body)
-    assert before["ibu_estimate"] < 60  # Double IPA starts at 60
-    fit = {"metric": "fit", "style": "Double IPA"}
-    result, after = _move(authenticated_client, body, fit)
-    assert 60 < after["ibu_estimate"] < 100
-    assert Decimal("1.065") < after["og"] < Decimal("1.085")
-    assert result["problems"] == []
-    moved = {change["metric"] for change in result["changes"]}
-    assert "ibu" in moved
-
-    # Fitting what already fits changes nothing.
-    again, _after = _move(authenticated_client, body, fit, fit)
-    assert again["changes"] == result["changes"]
-
-    body["ingredients"].pop(1)
-    result, _after = _move(authenticated_client, body, {"metric": "fit", "style": "Irish Stout"})
-    assert any("SRM" in p and "no color malt" in p for p in result["problems"])
-    unknown = _post(authenticated_client, body, {"metric": "fit", "style": "Martian Ale"})
-    assert unknown.status_code == 422

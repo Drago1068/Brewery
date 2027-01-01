@@ -1,11 +1,10 @@
 import { formatGravity, type GravityUnit } from "./gravity";
-import { rangeMark } from "./recipeDesign";
 import { toDisplay, type EditLine } from "./recipeEdit";
 
 /** Sliders on the recipe numbers (POST /recipe-calculations/adjust). */
 export type AdjustMetric = "og" | "fg" | "abv" | "ibu" | "srm";
-/** One slider moved to a value, or the recipe fitted to a style. */
-export type Step = { metric: AdjustMetric; value: string } | { metric: "fit"; style: string };
+/** One slider moved to a value. */
+export type Step = { metric: AdjustMetric; value: string };
 export type Change = { metric: AdjustMetric; before: string; after: string; explanation: string };
 export type AdjustResult = {
   amounts: (string | null)[];
@@ -13,10 +12,8 @@ export type AdjustResult = {
   mash_temperature_c: string | null;
   outputs: Record<string, string | null>;
   changes: Change[];
-  problems: string[];
 };
 type Range = [string | null, string | null];
-type Ranges = Record<string, Range>;
 
 export const ADJUST_METRICS = [
   { key: "og", output: "og", label: "OG", places: 3, floor: 1.001 },
@@ -52,39 +49,26 @@ export function sliderSpan(metric: AdjustMetric, value: number, range: Range | u
   return { min, max, step, band: known ? { left: pct(low), width: pct(high) - pct(low) } : undefined };
 }
 
-/** True when a number is outside the style, so fitting would change something. */
-export function outsideStyle(outputs: Record<string, string | null | undefined> | null | undefined, ranges: Ranges | undefined): boolean {
-  return ADJUST_METRICS.some(({ key, output }) => {
-    const raw = outputs?.[output];
-    return ["low", "high"].includes(rangeMark(raw ? Number(raw) : undefined, ranges?.[key]).status);
-  });
-}
-
 /** Moving the same slider again replaces its last move, so a drag back and forth is one step. */
 export function addStep(steps: Step[], step: Step): Step[] {
   return [...(steps.at(-1)?.metric === step.metric ? steps.slice(0, -1) : steps), step];
 }
 
-/** True right after fitting to this style, when fitting again would do nothing. */
-export function justFitted(last: Step | undefined, style: string): boolean {
-  return last?.metric === "fit" && last.style === style;
+/** What the moves did, in sentences: "OG 1.082 to 1.075. All grain down 8.5%." */
+export function changeNotes(changes: Change[], unit: GravityUnit): string[] {
+  return changes.map((change) => `${changeSummary([change], unit)}. ${change.explanation}.`);
 }
 
-/** What a move did, in sentences: "OG 1.082 to 1.075. All grain down 8.5%." */
-export function changeNotes(result: Pick<AdjustResult, "changes" | "problems">, unit: GravityUnit): string[] {
-  return [
-    ...result.changes.map((change) => {
-      const shown = (value: string) => formatMetric(change.metric, Number(value), unit);
-      return `${metricInfo(change.metric).label} ${shown(change.before)} to ${shown(change.after)}. ${change.explanation}.`;
-    }),
-    ...result.problems.map((problem) => `${problem}.`),
-  ];
+/** The numbers alone, for the version history: "OG 1.082 to 1.075, IBU 63 to 58". */
+export function changeSummary(changes: Change[], unit: GravityUnit): string {
+  return changes
+    .map(({ metric, before, after }) => `${metricInfo(metric).label} ${formatMetric(metric, Number(before), unit)} to ${formatMetric(metric, Number(after), unit)}`)
+    .join(", ");
 }
 
 type MashRow = { name: string; temp: string; minutes: string };
 /** One move in the editor, with what it replaced, so it can be undone. */
 export type Move = {
-  last: Step;
   notes: string[];
   amounts: Record<string, string>;
   attenuation: string;
@@ -127,21 +111,4 @@ export function amountChanges(before: Record<string, string>[], lines: EditLine[
     const first = before.find((amounts) => line.key in amounts)?.[line.key];
     return first === undefined || first === line.amount ? [] : [{ line, before: first }];
   });
-}
-
-/** The editor with a style and slider moves already made; nothing is saved by opening it. */
-export function editHref(versionId: string, style: string, steps: Step[]): string {
-  const query = new URLSearchParams();
-  if (style) query.set("style", style);
-  if (steps.length) query.set("steps", JSON.stringify(steps));
-  return `/recipes/${versionId}/edit${query.size ? `?${query}` : ""}`;
-}
-
-export function stepsFromSearch(search: string): Step[] {
-  try {
-    const steps: unknown = JSON.parse(new URLSearchParams(search).get("steps") ?? "[]");
-    return Array.isArray(steps) ? (steps as Step[]) : [];
-  } catch {
-    return [];
-  }
 }
