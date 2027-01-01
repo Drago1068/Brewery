@@ -844,3 +844,14 @@ h1 .info-tip, h2 .info-tip { vertical-align:middle; }
 .review-chat textarea { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface); color:var(--ink); font:inherit; line-height:1.5; resize:vertical; }
 .review-exchange { margin-bottom:16px; }.review-question { width:fit-content; max-width:88%; margin:0 0 8px auto; padding:8px 12px; border-radius:12px; background:var(--surface-2); white-space:pre-wrap; overflow-wrap:anywhere; }.review-answer { margin:0 0 8px; white-space:pre-wrap; }
 .ai-review .review-edit { margin-top:14px; }
+.style-preview caption small { color:var(--muted); font-weight:600; }
+.vitals .range-bar { margin:6px 0 4px; }.style-range { display:block; color:var(--muted); font-size:.72rem; font-variant-numeric:tabular-nums; }.style-range b { color:var(--bad-ink); }
+.vitals-note { margin:-6px 0 12px; }
+
+/* Plus and minus on the recipe numbers */
+.adjust-buttons { display:flex; gap:6px; margin-top:6px; }
+.adjust-buttons>a,.adjust-buttons>button { flex:1 1 0; max-width:48px; min-height:34px; display:grid; place-items:center; padding:0; border:1px solid var(--line); border-radius:9px; background:var(--surface-2); color:var(--ink); font-size:1.1rem; font-weight:800; line-height:1; text-decoration:none; cursor:pointer; }
+.adjust-buttons>button:disabled { opacity:.5; cursor:default; }
+.adjustments p { margin:0; }.adjust-head { display:flex; justify-content:space-between; align-items:start; gap:12px; }.adjust-head .tool-button { flex:none; }
+.adjustments ul { list-style:none; margin:8px 0; padding:0; font-size:.88rem; font-variant-numeric:tabular-nums; }.adjustments li { display:flex; justify-content:space-between; gap:12px; padding:4px 0; border-top:1px solid var(--line); }
+@media (max-width:860px) { .live-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px 10px; }.adjust-buttons { margin-top:3px; }.adjust-buttons>a,.adjust-buttons>button { max-width:none; min-height:36px; } }

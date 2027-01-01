@@ -34,6 +34,7 @@ test("a recipe can be judged as another style, and the review answers questions"
     route.fulfill({ status: 201, json: { id: "m1", created_at: review.created_at, model: "fake", question: route.request().postDataJSON().question, answer: { answer: "Softer, more juicy.", suggestions: [] } } }));
   await page.goto(`/recipes/${recipe.version_id}`);
   await page.getByRole("button", { name: "AI review", exact: true }).click();
+  await expect(page.getByText("This recipe has no BJCP style to compare with")).toBeVisible();
   await page.getByLabel("Judge it as").selectOption("Hazy IPA");
   await page.getByRole("button", { name: "Review as Hazy IPA" }).click();
   await expect(page.getByText("Haze is now wanted")).toBeVisible();

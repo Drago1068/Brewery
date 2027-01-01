@@ -31,6 +31,7 @@ REVIEWER_SAVES = {
     ("POST", "/api/v1/academy/sign-offs"),
     ("DELETE", "/api/v1/academy/sign-offs/{sign_off_id}"),
     ("POST", "/api/v1/recipe-calculations/preview"),
+    ("POST", "/api/v1/recipe-calculations/adjust"),
 }
 
 

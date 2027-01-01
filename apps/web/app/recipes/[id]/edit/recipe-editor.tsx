@@ -8,12 +8,14 @@ import { apiFetch } from "@/lib/api";
 import { USE_STAGES, type Ingredient } from "@/lib/designer";
 import { applyDraft, type BatchDiagnosis, type DraftChange } from "@/lib/diagnosis";
 import { ideaFromSearch, ideaNotes, ideaProcess, type IdeaSource, type NewIdea } from "@/lib/ideas";
-import { presetMash, MASH_PRESETS } from "@/lib/process";
+import { presetMash, tempInput, tempToC, MASH_PRESETS } from "@/lib/process";
 import { type RecipeDesign } from "@/lib/recipe";
 import { SALT_LIBRARY_NAME, findSalt, previewLines, yeastAttenuation, type Preview } from "@/lib/recipeDesign";
+import { adjustFromSearch, applyAmounts, mainRest, type AdjustMetric, type AdjustResult, type Direction, type Press } from "@/lib/recipeAdjust";
 import { newEditLine, toDisplay, toEditLines, toPayloadLines, volumeToLiters, type EditLine } from "@/lib/recipeEdit";
 import { clientStorage, loadUnits } from "@/lib/settings";
 
+import { Adjustments } from "./adjustments";
 import { IngredientPicker } from "./ingredient-picker";
 import { LiveStats } from "./live-stats";
 import { InfoTip } from "@/app/components/info-tip";
@@ -72,6 +74,10 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
   const [previewKeys, setPreviewKeys] = useState<string[]>([]);
   const [calculating, setCalculating] = useState(false);
   const previewRun = useRef(0);
+  const [presses, setPresses] = useState<Press[]>([]);
+  const [adjusting, setAdjusting] = useState(false);
+  const [adjustError, setAdjustError] = useState("");
+  const linkedAdjust = useRef(false);
 
   function changeProcess(key: string, next: Partial<ProcessDraft>) {
     setDraft((current) => (current ? { ...current, ...next } : current));
@@ -163,6 +169,68 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
     }, 350);
     return () => window.clearTimeout(timer);
   }, [design, lines, equipmentId, batch, boil, attenuation, style, units]);
+
+  /** Plus or minus on a number: the server works out the amounts, the rows show them. */
+  async function adjust(metric: AdjustMetric, direction: Direction) {
+    const liters = volumeToLiters(batch, units);
+    const { ingredients, keys } = previewLines(lines);
+    const att = Number(attenuation);
+    if (!liters || !equipmentId) { setAdjustError("Set the equipment and batch size first."); return; }
+    const rest = draft ? mainRest(draft.mash, units === "metric") : -1;
+    setAdjusting(true);
+    setAdjustError("");
+    try {
+      const result = await apiFetch<AdjustResult>("/recipe-calculations/adjust", {
+        method: "POST",
+        body: JSON.stringify({
+          equipment_profile_id: equipmentId,
+          batch_size_liters: liters,
+          boil_duration_minutes: Number(boil) || 0,
+          apparent_attenuation: Number.isFinite(att) && att >= 30 && att <= 100 ? (att / 100).toFixed(3) : null,
+          source_version_id: design?.version_id || null,
+          ingredients,
+          mash_temperature_c: draft && rest >= 0 ? tempToC(draft.mash[rest].temp, units) : null,
+          metric,
+          direction,
+        }),
+      });
+      const applied = applyAmounts(lines, keys, result.amounts);
+      const press: Press = { metric, direction, explanation: result.explanation, amounts: applied.before, attenuation };
+      setLines(applied.lines);
+      if (metric === "fg" && draft && rest >= 0) {
+        press.mash = { index: rest, temp: draft.mash[rest].temp };
+        setAttenuation(String(Number((Number(result.apparent_attenuation) * 100).toFixed(1))));
+        setAttenuationTouched(true);
+        changeProcess("mash", { mash: draft.mash.map((step, index) => (index === rest ? { ...step, temp: tempInput(result.mash_temperature_c, units) } : step)) });
+      }
+      setPresses((current) => [...current, press]);
+    } catch (cause) {
+      setAdjustError((cause as Error).message);
+    } finally {
+      setAdjusting(false);
+    }
+  }
+
+  function undoAdjust() {
+    const last = presses[presses.length - 1];
+    if (!last) return;
+    setAdjustError("");
+    setLines((current) => current.map((line) => (line.key in last.amounts ? { ...line, amount: last.amounts[line.key] } : line)));
+    if (last.mash && draft) {
+      const { index, temp } = last.mash;
+      setAttenuation(last.attenuation);
+      changeProcess("mash", { mash: draft.mash.map((step, at) => (at === index ? { ...step, temp } : step)) });
+    }
+    setPresses(presses.slice(0, -1));
+  }
+
+  // A button on the saved recipe opens the editor with that press already made.
+  useEffect(() => {
+    if (!design || linkedAdjust.current) return;
+    linkedAdjust.current = true;
+    const asked = versionId ? adjustFromSearch(window.location.search) : null;
+    if (asked) window.setTimeout(() => void adjust(asked.metric, asked.direction));
+  });
 
   function patch(key: string, change: Partial<EditLine>) {
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...change } : line)));
@@ -294,7 +362,9 @@ export function RecipeEditor({ versionId }: { versionId?: string }) {
           </div>
         </div>
 
-        <LiveStats preview={preview} units={units} busy={calculating} />
+        <LiveStats preview={preview} units={units} busy={calculating} adjusting={adjusting} onAdjust={adjust} />
+        {adjustError && <p className="field-error" role="alert">{adjustError}</p>}
+        <Adjustments presses={presses} lines={lines} catalog={byId} onUndo={undoAdjust} />
 
         <section className="card compact-card">
           <div className="edit-table" role="table" aria-label="Ingredients">

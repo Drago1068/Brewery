@@ -30,6 +30,7 @@ import { HistoryTab } from "./history";
 import { FermentTab, MashTab, WaterTab, YeastTab } from "./process-tabs";
 import { RecipeActions } from "./recipe-actions";
 import { StartBrew } from "./start-brew";
+import { AdjustLinks, StyleVital } from "./style-vital";
 import { TasteTarget } from "./taste-target";
 import { BuyStrip, ToBuyTab } from "./to-buy";
 
@@ -186,14 +187,15 @@ export default function RecipePage() {
       </header>
 
       <div className="vitals" aria-label="Recipe numbers">
-        <div><span>OG<InfoTip topic="og" label="OG" /></span><strong>{formatGravity(calc.og, gravityUnit)}</strong></div>
-        <div><span>FG<InfoTip topic="fg" label="FG" /></span><strong>{formatGravity(calc.fg_estimate, gravityUnit)}</strong></div>
-        <div><span>ABV<InfoTip topic="abv" label="ABV" /></span><strong>{estimate(calc.abv_percent_estimate, 1)}%</strong></div>
-        <div><span>IBU<InfoTip topic="ibu" label="IBU" /></span><strong>{estimate(calc.ibu_estimate, 0)}</strong></div>
-        <div><span>SRM<InfoTip topic="srm" label="SRM" /></span><strong className="srm-vital"><SrmSwatch srm={calc.color_srm_estimate} />{estimate(calc.color_srm_estimate, 1)}</strong></div>
+        <div><span>OG<InfoTip topic="og" label="OG" /></span><strong>{formatGravity(calc.og, gravityUnit)}</strong><StyleVital metric="og" value={calc.og} checks={checks} unit={gravityUnit} /><AdjustLinks versionId={id} metric="og" /></div>
+        <div><span>FG<InfoTip topic="fg" label="FG" /></span><strong>{formatGravity(calc.fg_estimate, gravityUnit)}</strong><StyleVital metric="fg" value={calc.fg_estimate} checks={checks} unit={gravityUnit} /><AdjustLinks versionId={id} metric="fg" /></div>
+        <div><span>ABV<InfoTip topic="abv" label="ABV" /></span><strong>{estimate(calc.abv_percent_estimate, 1)}%</strong><StyleVital metric="abv" value={calc.abv_percent_estimate} checks={checks} unit={gravityUnit} /><AdjustLinks versionId={id} metric="abv" /></div>
+        <div><span>IBU<InfoTip topic="ibu" label="IBU" /></span><strong>{estimate(calc.ibu_estimate, 0)}</strong><StyleVital metric="ibu" value={calc.ibu_estimate} checks={checks} unit={gravityUnit} /><AdjustLinks versionId={id} metric="ibu" /></div>
+        <div><span>SRM<InfoTip topic="srm" label="SRM" /></span><strong className="srm-vital"><SrmSwatch srm={calc.color_srm_estimate} />{estimate(calc.color_srm_estimate, 1)}</strong><StyleVital metric="srm" value={calc.color_srm_estimate} checks={checks} unit={gravityUnit} /><AdjustLinks versionId={id} metric="srm" /></div>
         <div><span>Water<InfoTip topic="waterTotal" label="Water" /></span><strong>{formatVolume(calc.total_liquor_liters, units)}</strong></div>
         <label className="unit-toggle"><span>Gravity<InfoTip topic="gravityUnit" label="gravity unit" /></span><select aria-label="Gravity unit" value={gravityUnit} onChange={(event) => chooseGravityUnit(event.target.value as GravityUnit)}><option value="sg">SG</option><option value="plato">°P</option></select></label>
       </div>
+      <p className="small muted vitals-note">{checks.style ? `Ranges: ${checks.style.guide} ${checks.style.code} ${checks.style.name}.` : "Pick a BJCP style in Edit to see its ranges here."} The − and + buttons open the editor with new grain and hop amounts; nothing is saved until you save.</p>
 
       {needs && needs.length > 0 && <BuyStrip lines={needs} units={units} onOpen={() => setTab("buy")} />}
 

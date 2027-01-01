@@ -3,6 +3,7 @@
 import { InfoTip } from "@/app/components/info-tip";
 import { SrmSwatch } from "@/app/components/srm-swatch";
 import { formatRange, rangeMark, type Preview } from "@/lib/recipeDesign";
+import { METRIC_LABEL, STEP_LABEL, type AdjustMetric, type Direction } from "@/lib/recipeAdjust";
 import type { UnitSystem } from "@/lib/settings";
 
 const METRICS = [
@@ -16,7 +17,7 @@ const METRICS = [
 const LITERS_PER_GAL = 3.785411784;
 
 /** BeerSmith's live vitals: each number on its style range bar, updated as you edit. */
-export function LiveStats({ preview, units, busy }: { preview?: Preview; units: UnitSystem; busy: boolean }) {
+export function LiveStats({ preview, units, busy, adjusting, onAdjust }: { preview?: Preview; units: UnitSystem; busy: boolean; adjusting: boolean; onAdjust: (metric: AdjustMetric, direction: Direction) => void }) {
   const outputs = preview?.outputs;
   const ranges = preview?.style?.ranges;
   const volume = (key: string) => {
@@ -45,6 +46,10 @@ export function LiveStats({ preview, units, busy }: { preview?: Preview; units: 
                 </div>
               )}
               {ranges && <small>{formatRange(metric.key, ranges[metric.key])}</small>}
+              <div className="adjust-buttons">
+                <button type="button" aria-label={`Lower ${METRIC_LABEL[metric.key]} by ${STEP_LABEL[metric.key]}`} disabled={adjusting || value === undefined} onClick={() => onAdjust(metric.key, "down")}>−</button>
+                <button type="button" aria-label={`Raise ${METRIC_LABEL[metric.key]} by ${STEP_LABEL[metric.key]}`} disabled={adjusting || value === undefined} onClick={() => onAdjust(metric.key, "up")}>+</button>
+              </div>
             </div>
           );
         })}

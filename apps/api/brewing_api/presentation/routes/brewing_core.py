@@ -19,6 +19,7 @@ from brewing_api.presentation.phase2_schemas import (
     InventoryTransactionCreate,
     LocationCreate,
     LocationResponse,
+    RecipeAdjustRequest,
     RecipeCreateRequest,
     RecipeDesignResponse,
     RecipePreviewRequest,
@@ -144,6 +145,14 @@ def preview_recipe(command: RecipePreviewRequest, db: Db, user: CurrentUser) -> 
     from brewing_api.application.recipe_preview import preview
 
     return preview(db, user, command)
+
+
+@router.post("/recipe-calculations/adjust")
+def adjust_recipe(command: RecipeAdjustRequest, db: Db, user: CurrentUser) -> dict:
+    """New grain and hop amounts after plus or minus on one number (nothing is saved)."""
+    from brewing_api.application.recipe_adjust import adjust
+
+    return adjust(db, user, command)
 
 
 @router.get("/recipe-designs/{version_id}", response_model=RecipeDesignResponse)

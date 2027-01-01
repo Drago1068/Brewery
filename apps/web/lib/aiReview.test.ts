@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { styleRows } from "./aiReview";
+import { formatStyleRange, styleRows } from "./aiReview";
 import type { Checks } from "./recipe";
 
 const checks = (name: string, ranges: Record<string, [string | null, string | null]>, findings: Checks["findings"]): Checks => ({
@@ -21,6 +21,11 @@ describe("styleRows", () => {
       { key: "og", label: "OG", value: "1.078", own: "1.065-1.085", asked: "1.060-1.085", status: "ok" },
       { key: "ibu", label: "IBU", value: "85", own: "60-100", asked: "25-60", status: "high" },
     ]);
+  });
+
+  it("reads open-ended or missing ranges as a dash", () => {
+    expect(formatStyleRange("ibu", ["60", null], "sg")).toBe("–");
+    expect(formatStyleRange("fg", ["1.008", "1.018"], "sg")).toBe("1.008-1.018");
   });
 
   it("uses Plato when chosen, and a dash when the recipe has no style", () => {

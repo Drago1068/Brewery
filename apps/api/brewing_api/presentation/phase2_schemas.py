@@ -384,6 +384,15 @@ class RecipePreviewRequest(BaseModel):
     ingredients: list[RecipeIngredientInput] = Field(default_factory=list, max_length=80)
 
 
+class RecipeAdjustRequest(RecipePreviewRequest):
+    """One press of plus or minus on a recipe number."""
+
+    metric: Literal["og", "fg", "abv", "ibu", "srm"]
+    direction: Literal["up", "down"]
+    # The main mash rest; the FG buttons move it.
+    mash_temperature_c: Decimal | None = Field(default=None, ge=0, le=100)
+
+
 class AvailabilityLine(BaseModel):
     ingredient_id: uuid.UUID
     ingredient_name: str
